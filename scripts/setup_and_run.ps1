@@ -14,7 +14,9 @@ function Find-Tesseract {
     $candidates = @(
         "$env:ProgramFiles\Tesseract-OCR\tesseract.exe",
         "${env:ProgramFiles(x86)}\Tesseract-OCR\tesseract.exe",
-        "$env:LOCALAPPDATA\Programs\Tesseract-OCR\tesseract.exe"
+        "$env:LOCALAPPDATA\Programs\Tesseract-OCR\tesseract.exe",
+        "$env:ProgramData\chocolatey\bin\tesseract.exe",
+        "C:\tools\Tesseract-OCR\tesseract.exe"
     )
     foreach ($candidate in $candidates) {
         if (Test-Path $candidate) { return $candidate }
@@ -28,8 +30,11 @@ try {
     Write-Host "Project folder: $ProjectRoot"
 
     Write-Step "Checking Windows package manager"
-    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
-        throw "winget was not found. Install or update 'App Installer' from Microsoft Store, then run this file again."
+    $wingetAvailable = [bool](Get-Command winget -ErrorAction SilentlyContinue)
+    if ($wingetAvailable) {
+        Write-Host "winget is available."
+    } else {
+        Write-Host "winget is unavailable. Existing Python and Tesseract installations will still be used."
     }
 
     Write-Step "Checking Python 3.11"
@@ -41,6 +46,9 @@ try {
     }
 
     if (-not $python311) {
+        if (-not $wingetAvailable) {
+            throw "Python 3.11 is missing and winget is unavailable. Install Python 3.11, then rerun this launcher."
+        }
         Write-Host "Python 3.11 is missing. Installing it with winget..." -ForegroundColor Yellow
         winget install --id Python.Python.3.11 -e --accept-package-agreements --accept-source-agreements
         if ($LASTEXITCODE -ne 0) { throw "Python 3.11 installation failed. Check the winget message and retry." }
@@ -56,6 +64,9 @@ try {
     Write-Step "Checking Tesseract OCR"
     $tesseractPath = Find-Tesseract
     if (-not $tesseractPath) {
+        if (-not $wingetAvailable) {
+            throw "Tesseract was not found and winget is unavailable. Install Tesseract OCR, then rerun this launcher."
+        }
         Write-Host "Tesseract is missing. Installing the Windows OCR engine..." -ForegroundColor Yellow
         winget install --id UB-Mannheim.TesseractOCR -e --accept-package-agreements --accept-source-agreements
         if ($LASTEXITCODE -ne 0) { throw "Tesseract installation failed. You can retry this launcher after resolving the winget error." }
@@ -64,8 +75,10 @@ try {
     if ($tesseractPath) {
         $tesseractDir = Split-Path -Parent $tesseractPath
         if (($env:PATH -split ';') -notcontains $tesseractDir) { $env:PATH = "$tesseractDir;$env:PATH" }
+        $env:TESSERACT_CMD = $tesseractPath
         Write-Host "Tesseract found: $tesseractPath" -ForegroundColor Green
         & $tesseractPath --version | Select-Object -First 1
+        & $tesseractPath --list-langs
     } else {
         Write-Host "Tesseract installation was not detected. App can open, but OCR may be unavailable until PATH is refreshed." -ForegroundColor Yellow
     }
