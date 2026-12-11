@@ -7,6 +7,7 @@ from desktop.services.reference_compare import (
     compare_ocr_to_reference,
     load_reference_labels,
     normalize_label,
+    save_comparison_report,
 )
 
 
@@ -14,6 +15,15 @@ class ReferenceCompareTests(unittest.TestCase):
     def test_normalize_only_case_and_whitespace(self):
         self.assertEqual(normalize_label(" w 101 "), "W101")
         self.assertNotEqual(normalize_label("WO1"), normalize_label("W01"))
+
+    def test_comparison_reports_are_separate_per_photo(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            first = save_comparison_report({"ocr_source": "photo_a_ocr.json"}, root)
+            second = save_comparison_report({"ocr_source": "photo_b_ocr.json"}, root)
+            self.assertNotEqual(first, second)
+            self.assertTrue(first.exists())
+            self.assertTrue(second.exists())
 
     def test_csv_load_and_exact_line_comparison(self):
         with tempfile.TemporaryDirectory() as folder:
