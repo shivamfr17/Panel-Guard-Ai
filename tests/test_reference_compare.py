@@ -1,0 +1,44 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from desktop.services.reference_compare import (
+    compare_ocr_to_reference,
+    load_reference_labels,
+    normalize_label,
+)
+
+
+class ReferenceCompareTests(unittest.TestCase):
+    def test_normalize_only_case_and_whitespace(self):
+        self.assertEqual(normalize_label(" w 101 "), "W101")
+        self.assertNotEqual(normalize_label("WO1"), normalize_label("W01"))
+
+    def test_csv_load_and_exact_line_comparison(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            reference = root / "reference.csv"
+            reference.write_text(
+                "expected_label,description\nW101,Supply\nW102,Control\n",
+                encoding="utf-8",
+            )
+            ocr = root / "ocr.json"
+            ocr.write_text(json.dumps({
+                "text": "W101\nW10Z",
+                "words": [
+                    {"text": "W101", "block": 1, "paragraph": 1, "line": 1},
+                    {"text": "W10Z", "block": 1, "paragraph": 1, "line": 2},
+                ],
+            }), encoding="utf-8")
+            labels = load_reference_labels(reference)
+            self.assertEqual(len(labels), 2)
+            report = compare_ocr_to_reference(ocr, reference)
+            self.assertEqual(report["summary"]["matched_count"], 1)
+            self.assertEqual(report["summary"]["review_count"], 1)
+            self.assertEqual(report["results"][1]["status"], "NOT_FOUND_IN_OCR_REVIEW")
+            self.assertIn("does not prove", report["results"][1]["note"])
+
+
+if __name__ == "__main__":
+    unittest.main()
