@@ -69,6 +69,12 @@ The desktop shell is designed to start without downloading AI models. The Python
 
 OCR currently extracts visible English text, word boxes and engine confidence values. It does not identify damaged wires, verify connections or certify electrical safety. Model runtimes and weights will be installed as a separate, documented setup step.
 
+## Tesseract OCR troubleshooting
+
+The desktop app checks Tesseract when OCR starts. It searches the current PATH, the standard Windows installation folders and common Linux/macOS locations. It also verifies that the executable starts and that English language data (\`eng\`) is installed. The full executable path and version are shown in **Settings → Hardware & AI diagnostics**. See [docs/TESSERACT_TROUBLESHOOTING.md](docs/TESSERACT_TROUBLESHOOTING.md) when OCR is not detected.
+
+The \`preview/index.html\` page is a static browser interface preview only. OCR, local storage, model inference and reports run in the Python desktop app, not in that HTML preview.
+
 ## AI model setup
 
 Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.md). Run the read-only preflight script with ` .\\scripts\\check_ai_setup.ps1` from the repository root. It checks local prerequisites without installing or downloading anything.
