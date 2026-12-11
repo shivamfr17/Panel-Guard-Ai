@@ -5,6 +5,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from desktop.services.ai_device import select_execution_device
 from desktop.services.component_catalog import DISPLAY_NAMES, REVIEW_SENSITIVE_CLASSES
 
 DEFAULT_MODEL_PATH = Path("models") / "panel_components.pt"
@@ -55,9 +56,11 @@ def detect_components(
 
     try:
         from ultralytics import YOLO
+        import torch
     except ImportError as exc:
         raise RuntimeError(
-            "Ultralytics is not installed. Install the approved local YOLO runtime first."
+            "Ultralytics and its PyTorch dependency are not installed. "
+            "Install the approved local YOLO runtime first."
         ) from exc
 
     if not 0.0 < confidence_threshold < 1.0:
@@ -65,9 +68,11 @@ def detect_components(
     if image_size < 320 or image_size > 2048:
         raise ValueError("image_size must be between 320 and 2048.")
 
+    execution = select_execution_device("auto", torch_module=torch)
     model = YOLO(str(weights))
     predictions = model.predict(
-        source=str(image), conf=confidence_threshold, imgsz=image_size, verbose=False
+        source=str(image), conf=confidence_threshold, imgsz=image_size,
+        verbose=False, device=execution.device,
     )
     detections: list[ComponentDetection] = []
     for result in predictions:
