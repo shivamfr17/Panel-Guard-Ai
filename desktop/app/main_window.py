@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from PySide6.QtCore import Qt, QThread, Signal
+from PySide6.QtCore import Qt, QThread, Signal, Slot
 from PySide6.QtGui import QPixmap
 from pathlib import Path
 from desktop.services.image_store import create_inspection_folder, import_original_image
@@ -207,6 +207,7 @@ class HardwareDiagnosticsPage(QWidget):
         worker.finished.connect(worker.deleteLater)
         worker.start()
 
+    @Slot(object)
     def _show_report(self, result) -> None:
         report, checks = result
         ram_text = "Unknown" if report.ram_gb is None else f"{report.ram_gb:.1f} GB"
@@ -241,9 +242,11 @@ class HardwareDiagnosticsPage(QWidget):
             lines.extend(f"- {detail}" for detail in check.details)
         self.details.setPlainText("\n".join(lines))
 
+    @Slot(str)
     def _show_failure(self, message: str) -> None:
         self.details.setPlainText(f"Hardware scan could not complete: {message}")
 
+    @Slot()
     def _finish_refresh(self) -> None:
         self._worker = None
         self.refresh_button.setEnabled(True)
@@ -413,14 +416,17 @@ class NewInspectionPage(QWidget):
         worker.finished.connect(worker.deleteLater)
         worker.start()
 
+    @Slot(object)
     def _handle_task_success(self, result) -> None:
         if self._worker_success_callback is not None:
             self._worker_success_callback(result)
 
+    @Slot(str)
     def _handle_task_failure(self, message: str) -> None:
         if self._worker_failure_callback is not None:
             self._worker_failure_callback(message)
 
+    @Slot()
     def _handle_task_finished(self) -> None:
         self._finish_background_task()
 
