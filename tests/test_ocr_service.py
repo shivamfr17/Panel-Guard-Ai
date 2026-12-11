@@ -1,4 +1,6 @@
 import json
+import os
+import stat
 
 import pytest
 from PIL import Image
@@ -17,6 +19,8 @@ def _mock_engine(monkeypatch, languages=("eng",)):
 def test_configure_tesseract_uses_explicit_environment_path(tmp_path, monkeypatch):
     executable = tmp_path / "tesseract.exe"
     executable.write_bytes(b"test executable")
+    if os.name != "nt":
+        executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setenv("TESSERACT_CMD", str(executable))
     monkeypatch.setattr(ocr_service.shutil, "which", lambda name: None)
     _mock_engine(monkeypatch)
@@ -42,7 +46,7 @@ def test_configure_tesseract_reports_missing_english_data(tmp_path, monkeypatch)
 
 def test_configure_tesseract_gives_actionable_error_when_not_found(monkeypatch):
     monkeypatch.delenv("TESSERACT_CMD", raising=False)
-    monkeypatch.setattr(ocr_service.shutil, "which", lambda name: None)
+    monkeypatch.setattr(ocr_service, "_candidate_tesseract_paths", lambda: [])
 
     with pytest.raises(RuntimeError, match="TESSERACT_CMD"):
         ocr_service.configure_tesseract()
