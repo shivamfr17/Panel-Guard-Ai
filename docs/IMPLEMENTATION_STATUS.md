@@ -29,7 +29,7 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [ ] Train and validate cabinet-specific YOLO weights for the taxonomy.
 - [x] Optional Grounding DINO third-layer open-vocabulary component proposal adapter and New Inspection UI action.
 - [ ] Install/checkpoint Grounding DINO on target laptops and validate proposals against labelled cabinet photos.
-- [ ] Integrate annotated component boxes into the inspection UI.
+- [x] Show Grounding DINO candidate boxes and labels in a separate review overlay; preserve original photo.
 - [ ] Wire/component/label detection dataset and evaluation.
 - [x] Tesseract OCR adapter: word text, bounding boxes, confidence values, JSON and annotated-image output.
 - [ ] PaddleOCR adapter and OCR benchmark harness.
