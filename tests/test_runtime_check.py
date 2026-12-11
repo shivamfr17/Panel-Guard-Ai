@@ -1,12 +1,26 @@
 from desktop.services.runtime_check import (
     EXPECTED_VLM_MODEL,
     check_ollama_runtime,
+    check_tesseract_runtime,
     check_yolo_runtime,
 )
 
 
 def test_expected_vlm_is_the_selected_model():
     assert EXPECTED_VLM_MODEL == "qwen3-vl:2b"
+
+
+def test_tesseract_check_returns_a_structured_result(monkeypatch):
+    import desktop.services.runtime_check as runtime_check
+
+    monkeypatch.setattr(
+        runtime_check, "configure_tesseract",
+        lambda: {"path": "tesseract", "version": "5.4.0", "language": "eng"},
+    )
+    result = check_tesseract_runtime()
+    assert result.name == "Tesseract OCR"
+    assert result.available is True
+    assert result.status == "READY"
 
 
 def test_yolo_check_returns_a_structured_result():
