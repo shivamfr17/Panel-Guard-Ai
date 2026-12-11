@@ -18,7 +18,8 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [x] Image import for JPG/JPEG/PNG/BMP/WEBP with a 40 MB per-file limit.
 - [x] Original-image copy into a local inspection workspace.
 - [x] Basic image preview and imported-file list.
-- [ ] Inspection metadata and project naming.
+- [x] Create local inspection records and track imported photographs in SQLite.
+- [ ] Inspection metadata and editable project naming.
 - [ ] Add reference-document import.
 
 ## Milestone 3 — Layer 1 inspection
@@ -41,8 +42,9 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Milestone 5 — Records and reporting
 
-- [ ] SQLite schema and migrations.
-- [ ] Inspection history.
+- [x] Initial SQLite schema with inspection and photo records.
+- [x] Inspection history page reads saved local records.
+- [ ] Schema migration/versioning.
 - [ ] PDF/JSON report generation.
 
 ## Milestone 6 — Mobile scanner
@@ -61,4 +63,4 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Current truth
 
-The desktop shell, local photograph import/preview and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. Object detection, PaddleOCR benchmarking, desktop UI integration for reference comparison, database, report generation and mobile transfer remain unimplemented. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
+The desktop shell, local photograph import/preview, SQLite inspection records/history and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. Object detection, PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
