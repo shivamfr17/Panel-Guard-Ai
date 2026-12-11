@@ -1,0 +1,100 @@
+from __future__ import annotations
+
+import os
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any
+
+from desktop.services.component_catalog import DISPLAY_NAMES, REVIEW_SENSITIVE_CLASSES
+
+DEFAULT_MODEL_PATH = Path("models") / "panel_components.pt"
+
+
+@dataclass
+class ComponentDetection:
+    class_name: str
+    display_name: str
+    confidence: float
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    review_required: bool
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def configured_model_path() -> Path:
+    """Read a local model path. No model is downloaded automatically."""
+    configured = os.environ.get("PANEL_GUARD_YOLO_MODEL")
+    return Path(configured).expanduser() if configured else DEFAULT_MODEL_PATH
+
+
+def detect_components(
+    image_path: str | Path,
+    model_path: str | Path | None = None,
+    confidence_threshold: float = 0.35,
+    image_size: int = 960,
+) -> list[ComponentDetection]:
+    """Run a locally supplied Ultralytics YOLO model on one cabinet image.
+
+    Weights must be trained for this project's component taxonomy. This adapter
+    never downloads weights and does not infer connectivity, ratings or safety.
+    """
+    image = Path(image_path)
+    if not image.is_file():
+        raise FileNotFoundError(f"Image not found: {image}")
+
+    weights = Path(model_path) if model_path else configured_model_path()
+    if not weights.is_file():
+        raise FileNotFoundError(
+            f"Trained component model not found: {weights}. "
+            "A labelled cabinet-photo dataset and trained weights are required."
+        )
+
+    try:
+        from ultralytics import YOLO
+    except ImportError as exc:
+        raise RuntimeError(
+            "Ultralytics is not installed. Install the approved local YOLO runtime first."
+        ) from exc
+
+    if not 0.0 < confidence_threshold < 1.0:
+        raise ValueError("confidence_threshold must be between 0 and 1.")
+    if image_size < 320 or image_size > 2048:
+        raise ValueError("image_size must be between 320 and 2048.")
+
+    model = YOLO(str(weights))
+    predictions = model.predict(
+        source=str(image), conf=confidence_threshold, imgsz=image_size, verbose=False
+    )
+    detections: list[ComponentDetection] = []
+    for result in predictions:
+        boxes = getattr(result, "boxes", None)
+        if boxes is None:
+            continue
+        names = getattr(result, "names", {})
+        for box in boxes:
+            class_id = int(box.cls[0].item())
+            raw_name = names.get(class_id, str(class_id))
+            class_name = str(raw_name).strip().lower().replace(" ", "_").replace("-", "_")
+            confidence = float(box.conf[0].item())
+            coords = box.xyxy[0].tolist()
+            if len(coords) != 4:
+                continue
+            detections.append(
+                ComponentDetection(
+                    class_name=class_name,
+                    display_name=DISPLAY_NAMES.get(
+                        class_name, class_name.replace("_", " ").title()
+                    ),
+                    confidence=confidence,
+                    x1=float(coords[0]), y1=float(coords[1]),
+                    x2=float(coords[2]), y2=float(coords[3]),
+                    review_required=(
+                        class_name in REVIEW_SENSITIVE_CLASSES or confidence < 0.60
+                    ),
+                )
+            )
+    return detections
