@@ -6,6 +6,7 @@ from pathlib import Path
 from desktop.services.image_store import create_inspection_folder, import_original_image
 from desktop.services.sqlite_store import initialize_database, create_inspection, add_inspection_photo, list_inspections
 from desktop.services.hardware_info import get_hardware_report
+from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from PySide6.QtWidgets import (
@@ -183,6 +184,10 @@ class HardwareDiagnosticsPage(QWidget):
                 "This scan reports hardware information only. It does not benchmark GPU support, "
                 "available VRAM, model speed or guarantee that the optional VLM can run."
             ]
+            lines.extend(["", "AI RUNTIME CHECKS"])
+            for check in run_ai_runtime_checks():
+                lines.extend(["", f"{check.name}: {check.status}"])
+                lines.extend(f"- {detail}" for detail in check.details)
             self.details.setPlainText("\\n".join(lines))
         except Exception as exc:
             self.details.setPlainText(f"Hardware scan could not complete: {exc}")
