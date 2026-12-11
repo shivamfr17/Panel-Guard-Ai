@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QPixmap
+from desktop.services.image_store import create_inspection_folder, import_original_image
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem,
-    QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget,
+    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QFileDialog,
+    QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget, QMessageBox,
 )
 
 APP_STYLE = """
@@ -105,6 +107,105 @@ class PlaceholderPage(QWidget):
         layout.addStretch(1)
 
 
+
+
+class NewInspectionPage(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        self.inspection_folder = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(14)
+
+        title = QLabel("New inspection")
+        title.setObjectName("page_title")
+        subtitle = QLabel("Import original panel photographs. Files are copied to local storage; nothing is uploaded.")
+        subtitle.setObjectName("muted")
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+
+        toolbar = QHBoxLayout()
+        self.add_button = QPushButton("＋  Add photographs")
+        self.add_button.clicked.connect(self.add_photographs)
+        toolbar.addWidget(self.add_button)
+        self.count_label = QLabel("No photographs added")
+        self.count_label.setObjectName("muted")
+        toolbar.addWidget(self.count_label)
+        toolbar.addStretch(1)
+        layout.addLayout(toolbar)
+
+        content = QHBoxLayout()
+        self.file_list = QListWidget()
+        self.file_list.setMinimumWidth(300)
+        self.file_list.currentItemChanged.connect(self.show_preview)
+        self.preview = QLabel("Select a photograph to preview")
+        self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview.setMinimumSize(420, 300)
+        self.preview.setStyleSheet("background: #FFFFFF; border: 1px solid #E1E6EC; color: #687789;")
+        content.addWidget(self.file_list, 1)
+        content.addWidget(self.preview, 2)
+        layout.addLayout(content, 1)
+
+        self.info_label = QLabel("Supported formats: JPG, JPEG, PNG, BMP and WEBP. Maximum 40 MB per image.")
+        self.info_label.setObjectName("muted")
+        layout.addWidget(self.info_label)
+
+    def add_photographs(self) -> None:
+        paths, _ = QFileDialog.getOpenFileNames(
+            self,
+            "Select electrical panel photographs",
+            "",
+            "Images (*.jpg *.jpeg *.png *.bmp *.webp)",
+        )
+        if not paths:
+            return
+
+        if self.inspection_folder is None:
+            self.inspection_folder = create_inspection_folder()
+
+        imported = 0
+        errors = []
+        for source in paths:
+            try:
+                saved = import_original_image(source, self.inspection_folder / "originals")
+                item = QListWidgetItem(saved.name)
+                item.setData(Qt.ItemDataRole.UserRole, str(saved))
+                self.file_list.addItem(item)
+                imported += 1
+            except (OSError, ValueError) as exc:
+                errors.append(f"{source}: {exc}")
+
+        self.count_label.setText(f"{self.file_list.count()} photograph(s) in this workspace")
+        if self.file_list.count() and self.file_list.currentRow() < 0:
+            self.file_list.setCurrentRow(0)
+        if errors:
+            QMessageBox.warning(self, "Some images were not imported", "\n".join(errors[:8]))
+        elif imported:
+            self.info_label.setText(
+                f"Imported {imported} original image(s) into local storage. No AI analysis has run."
+            )
+
+    def show_preview(self, current, previous=None) -> None:
+        if current is None:
+            self.preview.setText("Select a photograph to preview")
+            self.preview.setPixmap(QPixmap())
+            return
+        path = current.data(Qt.ItemDataRole.UserRole)
+        pixmap = QPixmap(path)
+        if pixmap.isNull():
+            self.preview.setText("Preview unavailable")
+            return
+        self.preview.setPixmap(pixmap.scaled(
+            self.preview.size(),
+            Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        ))
+
+    def resizeEvent(self, event) -> None:
+        super().resizeEvent(event)
+        self.show_preview(self.file_list.currentItem())
+
+
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
         ("▦", "Dashboard"),
@@ -155,7 +256,7 @@ class MainWindow(QMainWindow):
 
         self.pages = QStackedWidget()
         self.pages.addWidget(DashboardPage(lambda: self.navigation.setCurrentRow(1)))
-        self.pages.addWidget(PlaceholderPage("New inspection", "Add panel photographs and approved reference files. Image validation and local storage are next."))
+        self.pages.addWidget(NewInspectionPage())
         self.pages.addWidget(PlaceholderPage("Inspection history", "Inspection records will be stored locally in SQLite. This page will show saved records once the database module is implemented."))
         self.pages.addWidget(PlaceholderPage("Mobile scanner", "Pair the Android companion using a temporary QR code and transfer photographs over the same local Wi-Fi network. The receiver is not active yet."))
         self.pages.addWidget(PlaceholderPage("Settings", "Configure local model paths, OCR engines, storage folders, privacy and application preferences."))
