@@ -26,7 +26,10 @@ def inspection_root() -> Path:
     elif sys.platform == "darwin":
         base = home / "Library" / "Application Support"
     else:
-        base = Path(os.environ.get("XDG_DATA_HOME", home / ".local" / "share")).expanduser()
+        data_home = os.environ.get("XDG_DATA_HOME") or str(home / ".local" / "share")
+        base = Path(data_home).expanduser()
+        if not base.is_absolute():
+            base = home / ".local" / "share"
 
     root = base / "Panel Guard AI" / "inspections"
     root.mkdir(parents=True, exist_ok=True)
