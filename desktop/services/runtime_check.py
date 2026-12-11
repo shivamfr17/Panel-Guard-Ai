@@ -7,6 +7,8 @@ import urllib.error
 import urllib.request
 from dataclasses import asdict, dataclass
 
+from desktop.services.ai_device import select_execution_device
+
 
 OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
 EXPECTED_VLM_MODEL = "qwen3-vl:2b"
@@ -50,14 +52,10 @@ def check_yolo_runtime() -> RuntimeCheck:
 
         version = getattr(torch, "__version__", "unknown")
         details.append(f"PyTorch version: {version}")
-        cuda_available = bool(torch.cuda.is_available())
-        if cuda_available:
-            try:
-                device_name = torch.cuda.get_device_name(0)
-            except Exception:
-                device_name = "CUDA device detected"
-            details.append(f"CUDA available: yes ({device_name})")
-            details.append("Suggested execution device: CUDA (subject to model/runtime compatibility).")
+        execution = select_execution_device("auto", torch_module=torch)
+        details.extend(execution.details)
+        details.append(f"Selected execution device: {execution.device}.")
+        if execution.accelerated:
             return RuntimeCheck(
                 name="YOLO / PyTorch",
                 installed=True,
@@ -65,8 +63,7 @@ def check_yolo_runtime() -> RuntimeCheck:
                 status="GPU RUNTIME AVAILABLE",
                 details=details,
             )
-        details.append("CUDA available: no.")
-        details.append("Suggested execution device: CPU. Inference may be slower.")
+        details.append("YOLO can use CPU mode; inference may be slower.")
         return RuntimeCheck(
             name="YOLO / PyTorch",
             installed=True,
@@ -76,7 +73,7 @@ def check_yolo_runtime() -> RuntimeCheck:
         )
     except Exception as exc:
         details.append(f"PyTorch could not initialize: {type(exc).__name__}: {exc}")
-        details.append("Use CPU fallback only after checking the installation.")
+        details.append("Check the optional runtime installation; the desktop app remains usable.")
         return RuntimeCheck(
             name="YOLO / PyTorch",
             installed=True,
