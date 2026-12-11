@@ -2,6 +2,8 @@
 
 Last updated: 2026-12-11
 
+Zero-cost policy: all required software and services must remain free; see [ZERO_COST_POLICY.md](ZERO_COST_POLICY.md).
+
 ## Milestone 1 — Desktop foundation
 
 - [x] Initialize new repository and project documentation.
