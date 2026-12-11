@@ -79,7 +79,7 @@ def _match_class(phrase: str) -> str:
         "wire_marker": ("wire marker", "cable marker", "ferrule"),
         "cable_gland": ("cable gland",),
         "cable_connector": ("cable connector",),
-        "earth_bar": ("earth bar",", "ground bar"),
+        "earth_bar": ("earth bar", "ground bar"),
         "selector_switch": ("selector switch",),
         "cabinet_fan": ("cabinet fan", "panel fan"),
         "cabinet_thermostat": ("thermostat",),
