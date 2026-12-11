@@ -20,6 +20,10 @@ Target minimum is Windows 10/11 64-bit, 8 GB RAM, and integrated or dedicated gr
 - Reports: PDF generated locally with ReportLab.
 - Packaging: free local tooling such as PyInstaller.
 
+## Runtime diagnostics
+
+The Settings diagnostics page checks whether the optional Ultralytics/PyTorch runtime is installed and whether PyTorch reports CUDA availability, otherwise recommending CPU execution. It also checks the local Ollama API and whether the exact `qwen3-vl:2b` tag is already present. These checks do not download weights, pull models, launch services or guarantee inference performance. Model execution adapters and hardware benchmarks remain separate tasks.
+
 ## Two-layer inspection
 
 1. Layer 1 runs specialized local detectors, OCR and deterministic reference checks. It stores evidence, coordinates, model versions and confidence values.
