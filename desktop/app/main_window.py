@@ -152,6 +152,7 @@ class InspectionHistoryPage(QWidget):
 class HardwareDiagnosticsPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
+        self._worker = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(14)
@@ -171,46 +172,59 @@ class HardwareDiagnosticsPage(QWidget):
         layout.addWidget(self.details, 1)
 
     def refresh(self) -> None:
+        if self._worker is not None and self._worker.isRunning():
+            return
         self.refresh_button.setEnabled(False)
         self.refresh_button.setText("Scanning…")
-        try:
-            report = get_hardware_report()
-            ram_text = "Unknown" if report.ram_gb is None else f"{report.ram_gb:.1f} GB"
-            ram_status = "INFORMATION ONLY — no fixed RAM gate"
-            gpu_lines = report.graphics_adapters or ["No graphics adapter detected"]
-            lines = [
-                "SYSTEM",
-                f"Operating system: {report.operating_system}",
-                f"Architecture: {report.architecture}",
-                f"Processor logical cores: {report.processors}",
-                "",
-                "MEMORY",
-                f"Installed RAM: {ram_text}",
-                f"RAM policy: {ram_status}",
-                "",
-                "GRAPHICS",
-                f"Graphics category: {report.graphics_type}",
-                *[f"- {name}" for name in gpu_lines],
-                "",
-                "COMPATIBILITY GUIDANCE",
-                report.execution_guidance,
-                "",
-                "IMPORTANT NOTES",
-                *[f"- {note}" for note in report.notes],
-                "",
-                "This scan reports hardware information only. CPU mode is the baseline; GPU acceleration is optional. It does not benchmark GPU support, "
-                "available VRAM, model speed or guarantee that the optional VLM can run."
-            ]
-            lines.extend(["", "AI RUNTIME CHECKS"])
-            for check in run_ai_runtime_checks():
-                lines.extend(["", f"{check.name}: {check.status}"])
-                lines.extend(f"- {detail}" for detail in check.details)
-            self.details.setPlainText("\n".join(lines))
-        except Exception as exc:
-            self.details.setPlainText(f"Hardware scan could not complete: {exc}")
-        finally:
-            self.refresh_button.setEnabled(True)
-            self.refresh_button.setText("Refresh hardware scan")
+        self.details.setPlainText("Checking hardware, Tesseract, optional AI runtimes and local model availability…")
+        worker = TaskWorker(lambda: (get_hardware_report(), run_ai_runtime_checks()), self)
+        self._worker = worker
+        worker.succeeded.connect(self._show_report)
+        worker.failed.connect(
+            lambda message: self.details.setPlainText(f"Hardware scan could not complete: {message}")
+        )
+        worker.finished.connect(self._finish_refresh)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _show_report(self, result) -> None:
+        report, checks = result
+        ram_text = "Unknown" if report.ram_gb is None else f"{report.ram_gb:.1f} GB"
+        gpu_lines = report.graphics_adapters or ["No graphics adapter detected"]
+        lines = [
+            "SYSTEM",
+            f"Operating system: {report.operating_system}",
+            f"Architecture: {report.architecture}",
+            f"Processor logical cores: {report.processors}",
+            "",
+            "MEMORY",
+            f"Installed RAM: {ram_text}",
+            "RAM policy: INFORMATION ONLY — no fixed RAM gate",
+            "",
+            "GRAPHICS",
+            f"Graphics category: {report.graphics_type}",
+            *[f"- {name}" for name in gpu_lines],
+            "",
+            "COMPATIBILITY GUIDANCE",
+            report.execution_guidance,
+            "",
+            "IMPORTANT NOTES",
+            *[f"- {note}" for note in report.notes],
+            "",
+            "This scan reports hardware information only. CPU mode is the baseline; GPU acceleration is optional. "
+            "It does not benchmark GPU support, available VRAM, model speed or guarantee that the optional VLM can run.",
+            "",
+            "LOCAL RUNTIME CHECKS",
+        ]
+        for check in checks:
+            lines.extend(["", f"{check.name}: {check.status}"])
+            lines.extend(f"- {detail}" for detail in check.details)
+        self.details.setPlainText("\n".join(lines))
+
+    def _finish_refresh(self) -> None:
+        self._worker = None
+        self.refresh_button.setEnabled(True)
+        self.refresh_button.setText("Refresh hardware scan")
 
 class PlaceholderPage(QWidget):
     def __init__(self, heading: str, description: str) -> None:
@@ -596,7 +610,8 @@ class MainWindow(QMainWindow):
         side_layout.addWidget(footer)
         self.pages = QStackedWidget()
         self.pages.addWidget(DashboardPage(lambda: self.navigation.setCurrentRow(1)))
-        self.pages.addWidget(NewInspectionPage())
+        self.new_inspection_page = NewInspectionPage()
+        self.pages.addWidget(self.new_inspection_page)
         self.history_page = InspectionHistoryPage()
         self.pages.addWidget(self.history_page)
         self.pages.addWidget(PlaceholderPage("Mobile scanner", "Pair the Android companion using a temporary QR code and transfer photographs over the same local Wi-Fi network. The receiver is not active yet."))
@@ -617,3 +632,18 @@ class MainWindow(QMainWindow):
                 self.history_page.refresh()
             elif index == 4:
                 self.hardware_page.refresh()
+
+    def closeEvent(self, event) -> None:
+        active_workers = [
+            getattr(self.new_inspection_page, "_worker", None),
+            getattr(self.hardware_page, "_worker", None),
+        ]
+        if any(worker is not None and worker.isRunning() for worker in active_workers):
+            QMessageBox.information(
+                self,
+                "Local task still running",
+                "Wait for the current OCR, component scan or diagnostics task to finish before closing Panel Guard AI.",
+            )
+            event.ignore()
+            return
+        super().closeEvent(event)
