@@ -45,7 +45,7 @@ Panel Guard AI is an inspection aid. It reports visible observations and discrep
 
 ## Easy Windows setup (recommended)
 
-After cloning the repository, double-click `START_PANEL_GUARD.bat`. It checks for Python 3.11 and Tesseract OCR, installs them with winget if missing, creates or reuses `.venv`, installs `requirements.txt`, and launches the desktop app. Internet is needed for first-time installation. Re-running the launcher reuses the environment and does not re-download the repository. Large optional AI model weights (YOLO, Qwen3-VL and Grounding DINO) are deliberately not downloaded automatically because they require separate hardware, storage and license checks.
+After cloning the repository, double-click `START_PANEL_GUARD.bat`. It checks for Python 3.11 or newer, attempts to install missing prerequisites with winget when available, creates or reuses `.venv`, installs `requirements.txt`, and launches the desktop app. Tesseract is optional for launching the core application; OCR will show a diagnostic when the engine or English language data is unavailable. Re-running the launcher reuses the environment and does not re-download the repository. Large optional AI model weights (YOLO, Qwen3-VL and Grounding DINO) are deliberately not downloaded automatically because they require separate hardware, storage and license checks.
 
 You can also run it from PowerShell:
 
@@ -65,7 +65,7 @@ pip install -r requirements.txt
 python -m desktop.app
 ```
 
-The desktop shell is designed to start without downloading AI models. The Python OCR wrapper is installed from `requirements.txt`, but the separate **Tesseract OCR for Windows** application must also be installed and available on `PATH` before using the OCR button. Restart the terminal after installing Tesseract.
+The desktop shell is designed to start without downloading AI models. The Python OCR wrapper is installed from `requirements.txt`. The separate **Tesseract OCR application** and English `eng` language data are required for OCR; the app searches common installation paths and checks the executable when OCR starts. See [Tesseract OCR troubleshooting](docs/TESSERACT_TROUBLESHOOTING.md).
 
 OCR currently extracts visible English text, word boxes and engine confidence values. It does not identify damaged wires, verify connections or certify electrical safety. Model runtimes and weights will be installed as a separate, documented setup step.
 
@@ -77,7 +77,7 @@ The \`preview/index.html\` page is a static browser interface preview only. OCR,
 
 ## AI model setup
 
-Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.md). Run the read-only preflight script with ` .\\scripts\\check_ai_setup.ps1` from the repository root. It checks local prerequisites without installing or downloading anything.
+Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.md). Run the read-only preflight script with `.\\scripts\\check_ai_setup.ps1` from the repository root. It checks local prerequisites without installing or downloading anything.
 
 ## Third AI layer: Grounding DINO
 
