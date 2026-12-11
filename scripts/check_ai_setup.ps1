@@ -9,8 +9,7 @@ try {
     $os = Get-CimInstance Win32_OperatingSystem
     $ramGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
     Write-Host ("RAM: {0} GB" -f $ramGB)
-    if ($ramGB -lt 8) { Write-Host "WARNING: Below the 8 GB project target." -ForegroundColor Yellow }
-    else { Write-Host "RAM target met (not a performance guarantee)." -ForegroundColor Green }
+    Write-Host "RAM is informational; there is no fixed RAM gate. Optional model suitability depends on available memory." -ForegroundColor Green
 } catch { Write-Host "RAM: unable to read system information." }
 
 try {
