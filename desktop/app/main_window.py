@@ -3,9 +3,11 @@ from __future__ import annotations
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from desktop.services.image_store import create_inspection_folder, import_original_image
+from desktop.services.ocr_service import run_tesseract_ocr
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QFileDialog,
     QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget, QMessageBox,
+    QTextEdit,
 )
 
 APP_STYLE = """
@@ -25,7 +27,9 @@ QLabel#metric_value { color: #172B45; font-size: 23pt; font-weight: 650; }
 QLabel#metric_label { color: #687789; font-size: 9pt; }
 QPushButton { background: #1F5F99; color: #FFFFFF; border: 1px solid #1F5F99; border-radius: 5px; padding: 9px 15px; font-weight: 600; }
 QPushButton:hover { background: #194D7D; }
+QPushButton:disabled { background: #AAB6C2; border-color: #AAB6C2; }
 QLabel#status { color: #526273; padding: 5px 10px; background: #FFFFFF; border-top: 1px solid #E1E6EC; }
+QTextEdit { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 5px; padding: 8px; color: #26394B; }
 """
 
 
@@ -48,21 +52,18 @@ class DashboardPage(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(18)
-
         title = QLabel("Inspection overview")
         title.setObjectName("page_title")
         subtitle = QLabel("Manage local inspection workspaces and review recent activity.")
         subtitle.setObjectName("muted")
         layout.addWidget(title)
         layout.addWidget(subtitle)
-
         metrics = QHBoxLayout()
         metrics.setSpacing(12)
         metrics.addWidget(MetricCard("TOTAL INSPECTIONS", "—", "No inspection records yet"))
         metrics.addWidget(MetricCard("NEEDS REVIEW", "—", "Counts appear after analysis"))
         metrics.addWidget(MetricCard("LOCAL STORAGE", "Ready", "Inspection data stays on this PC"))
         layout.addLayout(metrics)
-
         panel = QFrame()
         panel.setObjectName("panel")
         panel_layout = QVBoxLayout(panel)
@@ -70,10 +71,7 @@ class DashboardPage(QWidget):
         panel_layout.setSpacing(10)
         heading = QLabel("Start an inspection")
         heading.setStyleSheet("font-size: 13pt; font-weight: 650; color: #172B45;")
-        description = QLabel(
-            "Create an inspection workspace, add panel photographs and reference documents, "
-            "then review findings before generating a report."
-        )
+        description = QLabel("Create an inspection workspace, add panel photographs and reference documents, then review findings before generating a report.")
         description.setObjectName("muted")
         description.setWordWrap(True)
         button = QPushButton("＋  New inspection")
@@ -83,10 +81,7 @@ class DashboardPage(QWidget):
         panel_layout.addWidget(description)
         panel_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(panel)
-
-        note = QLabel(
-            "AI detection and OCR are not connected yet. No inspection results are simulated."
-        )
+        note = QLabel("Tesseract OCR is available for visible text extraction. Object/damage detection and reference comparison are not connected yet.")
         note.setObjectName("muted")
         layout.addWidget(note)
         layout.addStretch(1)
@@ -107,19 +102,16 @@ class PlaceholderPage(QWidget):
         layout.addStretch(1)
 
 
-
-
 class NewInspectionPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.inspection_folder = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(14)
-
+        layout.setSpacing(12)
         title = QLabel("New inspection")
         title.setObjectName("page_title")
-        subtitle = QLabel("Import original panel photographs. Files are copied to local storage; nothing is uploaded.")
+        subtitle = QLabel("Import original panel photographs, then run local OCR on a selected image.")
         subtitle.setObjectName("muted")
         layout.addWidget(title)
         layout.addWidget(subtitle)
@@ -128,6 +120,10 @@ class NewInspectionPage(QWidget):
         self.add_button = QPushButton("＋  Add photographs")
         self.add_button.clicked.connect(self.add_photographs)
         toolbar.addWidget(self.add_button)
+        self.ocr_button = QPushButton("Run OCR on selected image")
+        self.ocr_button.clicked.connect(self.run_ocr)
+        self.ocr_button.setEnabled(False)
+        toolbar.addWidget(self.ocr_button)
         self.count_label = QLabel("No photographs added")
         self.count_label.setObjectName("muted")
         toolbar.addWidget(self.count_label)
@@ -136,35 +132,35 @@ class NewInspectionPage(QWidget):
 
         content = QHBoxLayout()
         self.file_list = QListWidget()
-        self.file_list.setMinimumWidth(300)
+        self.file_list.setMinimumWidth(260)
         self.file_list.currentItemChanged.connect(self.show_preview)
         self.preview = QLabel("Select a photograph to preview")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumSize(420, 300)
+        self.preview.setMinimumSize(360, 260)
         self.preview.setStyleSheet("background: #FFFFFF; border: 1px solid #E1E6EC; color: #687789;")
         content.addWidget(self.file_list, 1)
         content.addWidget(self.preview, 2)
-        layout.addLayout(content, 1)
+        layout.addLayout(content, 3)
 
-        self.info_label = QLabel("Supported formats: JPG, JPEG, PNG, BMP and WEBP. Maximum 40 MB per image.")
+        results_heading = QLabel("OCR text results")
+        results_heading.setStyleSheet("font-weight: 650; color: #172B45;")
+        layout.addWidget(results_heading)
+        self.results = QTextEdit()
+        self.results.setReadOnly(True)
+        self.results.setPlaceholderText("OCR output appears here. Text extraction does not verify wiring or electrical safety.")
+        self.results.setMaximumHeight(145)
+        layout.addWidget(self.results)
+        self.info_label = QLabel("Tesseract OCR must be installed separately on Windows. Original photographs are never modified.")
         self.info_label.setObjectName("muted")
         layout.addWidget(self.info_label)
 
     def add_photographs(self) -> None:
-        paths, _ = QFileDialog.getOpenFileNames(
-            self,
-            "Select electrical panel photographs",
-            "",
-            "Images (*.jpg *.jpeg *.png *.bmp *.webp)",
-        )
+        paths, _ = QFileDialog.getOpenFileNames(self, "Select electrical panel photographs", "", "Images (*.jpg *.jpeg *.png *.bmp *.webp)")
         if not paths:
             return
-
         if self.inspection_folder is None:
             self.inspection_folder = create_inspection_folder()
-
-        imported = 0
-        errors = []
+        imported, errors = 0, []
         for source in paths:
             try:
                 saved = import_original_image(source, self.inspection_folder / "originals")
@@ -174,32 +170,51 @@ class NewInspectionPage(QWidget):
                 imported += 1
             except (OSError, ValueError) as exc:
                 errors.append(f"{source}: {exc}")
-
         self.count_label.setText(f"{self.file_list.count()} photograph(s) in this workspace")
+        self.ocr_button.setEnabled(self.file_list.count() > 0)
         if self.file_list.count() and self.file_list.currentRow() < 0:
             self.file_list.setCurrentRow(0)
         if errors:
             QMessageBox.warning(self, "Some images were not imported", "\n".join(errors[:8]))
         elif imported:
-            self.info_label.setText(
-                f"Imported {imported} original image(s) into local storage. No AI analysis has run."
+            self.info_label.setText(f"Imported {imported} original image(s). Select one and run OCR.")
+
+    def run_ocr(self) -> None:
+        item = self.file_list.currentItem()
+        if item is None or self.inspection_folder is None:
+            return
+        self.ocr_button.setEnabled(False)
+        self.ocr_button.setText("Running OCR…")
+        try:
+            result = run_tesseract_ocr(
+                item.data(Qt.ItemDataRole.UserRole), self.inspection_folder / "results"
             )
+            self.results.setPlainText(result["text"] or "(No readable text detected.)")
+            self.info_label.setText(
+                f"OCR complete: {result['word_count']} word(s). JSON and annotated image saved locally."
+            )
+            QMessageBox.information(
+                self, "OCR complete",
+                f"Extracted {result['word_count']} text item(s).\n\n"
+                "Review readings carefully. OCR can misread labels and cannot verify wiring."
+            )
+        except (RuntimeError, OSError, ValueError) as exc:
+            QMessageBox.warning(self, "OCR could not run", str(exc))
+            self.info_label.setText("OCR did not complete. Check the Tesseract installation.")
+        finally:
+            self.ocr_button.setEnabled(self.file_list.count() > 0)
+            self.ocr_button.setText("Run OCR on selected image")
 
     def show_preview(self, current, previous=None) -> None:
         if current is None:
             self.preview.setText("Select a photograph to preview")
             self.preview.setPixmap(QPixmap())
             return
-        path = current.data(Qt.ItemDataRole.UserRole)
-        pixmap = QPixmap(path)
+        pixmap = QPixmap(current.data(Qt.ItemDataRole.UserRole))
         if pixmap.isNull():
             self.preview.setText("Preview unavailable")
             return
-        self.preview.setPixmap(pixmap.scaled(
-            self.preview.size(),
-            Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        ))
+        self.preview.setPixmap(pixmap.scaled(self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -208,12 +223,8 @@ class NewInspectionPage(QWidget):
 
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
-        ("▦", "Dashboard"),
-        ("＋", "New inspection"),
-        ("▤", "Inspection history"),
-        ("▧", "Mobile scanner"),
-        ("⚙", "Settings"),
-        ("ⓘ", "About"),
+        ("▦", "Dashboard"), ("＋", "New inspection"), ("▤", "Inspection history"),
+        ("▧", "Mobile scanner"), ("⚙", "Settings"), ("ⓘ", "About"),
     ]
 
     def __init__(self) -> None:
@@ -222,13 +233,11 @@ class MainWindow(QMainWindow):
         self.resize(1280, 800)
         self.setMinimumSize(1000, 650)
         self.setStyleSheet(APP_STYLE)
-
         root = QWidget()
         root.setObjectName("root")
         root_layout = QHBoxLayout(root)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
-
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
         sidebar.setFixedWidth(228)
@@ -240,7 +249,6 @@ class MainWindow(QMainWindow):
         subtitle.setObjectName("brand_sub")
         side_layout.addWidget(brand)
         side_layout.addWidget(subtitle)
-
         self.navigation = QListWidget()
         self.navigation.setObjectName("navigation")
         for icon, label in self.NAV_ITEMS:
@@ -253,7 +261,6 @@ class MainWindow(QMainWindow):
         footer = QLabel("DESKTOP  •  LOCAL MODE")
         footer.setStyleSheet("color: #9FB0C3; font-size: 8pt; padding: 8px 4px;")
         side_layout.addWidget(footer)
-
         self.pages = QStackedWidget()
         self.pages.addWidget(DashboardPage(lambda: self.navigation.setCurrentRow(1)))
         self.pages.addWidget(NewInspectionPage())
@@ -261,11 +268,10 @@ class MainWindow(QMainWindow):
         self.pages.addWidget(PlaceholderPage("Mobile scanner", "Pair the Android companion using a temporary QR code and transfer photographs over the same local Wi-Fi network. The receiver is not active yet."))
         self.pages.addWidget(PlaceholderPage("Settings", "Configure local model paths, OCR engines, storage folders, privacy and application preferences."))
         self.pages.addWidget(PlaceholderPage("About Panel Guard AI", "An offline-first visual inspection aid. Findings require human verification and do not certify electrical safety."))
-
         root_layout.addWidget(sidebar)
         root_layout.addWidget(self.pages, 1)
         self.setCentralWidget(root)
-        status = QLabel("●  Local workspace ready     |     AI models: not configured")
+        status = QLabel("●  Local workspace ready     |     OCR: Tesseract (local installation required)")
         status.setObjectName("status")
         self.statusBar().addWidget(status, 1)
 
