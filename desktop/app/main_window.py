@@ -64,10 +64,19 @@ class MetricCard(QFrame):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(18, 16, 18, 16)
         layout.setSpacing(5)
-        for text, name in ((label, "metric_label"), (value, "metric_value"), (note, "muted")):
-            item = QLabel(text)
-            item.setObjectName(name)
-            layout.addWidget(item)
+        self.value_label = QLabel(value)
+        self.value_label.setObjectName("metric_value")
+        self.note_label = QLabel(note)
+        self.note_label.setObjectName("muted")
+        heading = QLabel(label)
+        heading.setObjectName("metric_label")
+        layout.addWidget(heading)
+        layout.addWidget(self.value_label)
+        layout.addWidget(self.note_label)
+
+    def update_value(self, value: str, note: str) -> None:
+        self.value_label.setText(value)
+        self.note_label.setText(note)
 
 
 class DashboardPage(QWidget):
@@ -84,9 +93,12 @@ class DashboardPage(QWidget):
         layout.addWidget(subtitle)
         metrics = QHBoxLayout()
         metrics.setSpacing(12)
-        metrics.addWidget(MetricCard("TOTAL INSPECTIONS", "—", "No inspection records yet"))
-        metrics.addWidget(MetricCard("NEEDS REVIEW", "—", "Counts appear after analysis"))
-        metrics.addWidget(MetricCard("LOCAL STORAGE", "Ready", "Inspection data stays on this PC"))
+        self.inspection_metric = MetricCard("TOTAL INSPECTIONS", "0", "Saved locally")
+        self.photo_metric = MetricCard("PHOTOGRAPHS", "0", "Imported originals")
+        self.storage_metric = MetricCard("LOCAL STORAGE", "Ready", "Inspection data stays on this PC")
+        metrics.addWidget(self.inspection_metric)
+        metrics.addWidget(self.photo_metric)
+        metrics.addWidget(self.storage_metric)
         layout.addLayout(metrics)
         panel = QFrame()
         panel.setObjectName("panel")
@@ -109,7 +121,17 @@ class DashboardPage(QWidget):
         note.setObjectName("muted")
         layout.addWidget(note)
         layout.addStretch(1)
+        self.refresh()
 
+    def refresh(self) -> None:
+        try:
+            rows = list_inspections()
+            photo_count = sum(int(row.get("photo_count", 0)) for row in rows)
+            self.inspection_metric.update_value(str(len(rows)), "Saved inspection workspaces")
+            self.photo_metric.update_value(str(photo_count), "Imported original photographs")
+        except (OSError, RuntimeError, sqlite3.Error) as exc:
+            self.inspection_metric.update_value("Unavailable", "Could not read local database")
+            self.photo_metric.update_value("—", str(exc))
 
 
 class InspectionHistoryPage(QWidget):
@@ -135,7 +157,7 @@ class InspectionHistoryPage(QWidget):
         self.records.clear()
         try:
             rows = list_inspections()
-        except (OSError, RuntimeError) as exc:
+        except (OSError, RuntimeError, sqlite3.Error) as exc:
             self.records.addItem(f"Database unavailable: {exc}")
             return
         if not rows:
@@ -609,7 +631,8 @@ class MainWindow(QMainWindow):
         footer.setStyleSheet("color: #9FB0C3; font-size: 8pt; padding: 8px 4px;")
         side_layout.addWidget(footer)
         self.pages = QStackedWidget()
-        self.pages.addWidget(DashboardPage(lambda: self.navigation.setCurrentRow(1)))
+        self.dashboard_page = DashboardPage(lambda: self.navigation.setCurrentRow(1))
+        self.pages.addWidget(self.dashboard_page)
         self.new_inspection_page = NewInspectionPage()
         self.pages.addWidget(self.new_inspection_page)
         self.history_page = InspectionHistoryPage()
@@ -628,7 +651,9 @@ class MainWindow(QMainWindow):
     def change_page(self, index: int) -> None:
         if 0 <= index < self.pages.count():
             self.pages.setCurrentIndex(index)
-            if index == 2:
+            if index == 0:
+                self.dashboard_page.refresh()
+            elif index == 2:
                 self.history_page.refresh()
             elif index == 4:
                 self.hardware_page.refresh()
