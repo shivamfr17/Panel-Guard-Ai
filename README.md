@@ -1,0 +1,54 @@
+# Panel Guard AI
+
+Offline-first visual inspection software for electrical control panels.
+
+## Project status
+
+**Milestone 1 — Desktop foundation (in progress)**
+
+This repository is the new implementation. The legacy EAGLE-EYE repository is kept separate and unchanged.
+
+## Product direction
+
+- Windows desktop application built with Python and PySide6.
+- Offline-first inspection: no cloud inference or mandatory account.
+- Local computer-vision pipeline: OpenCV, YOLO and OCR engines.
+- Second verification layer using a locally hosted vision-language model through Ollama.
+- Local inspection records and reports.
+- Optional online links for the project website, GitHub and community support.
+- Companion mobile scanner planned for capturing photographs and transferring them over the local network.
+
+## Planned architecture
+
+```
+desktop/
+  app/                 # PySide6 desktop application
+  services/            # Inspection orchestration and local services
+  resources/            # Icons, styles and application resources
+  tests/
+mobile/                 # Planned Flutter companion application
+models/                 # Model configuration; large weights are not committed
+docs/                   # Architecture, setup and project decisions
+```
+
+## Safety boundary
+
+Panel Guard AI is an inspection aid. It reports visible observations and discrepancies for human review. A photograph cannot establish electrical continuity, prove that a conductor is disconnected, or certify electrical safety. Uncertain findings must remain reviewable.
+
+## Development setup
+
+Python 3.11 or newer is recommended.
+
+```powershell
+py -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+python -m desktop.app
+```
+
+The desktop shell is designed to start without downloading AI models. Model runtimes and weights will be installed as a separate, documented setup step.
+
+## Current implementation status
+
+See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
