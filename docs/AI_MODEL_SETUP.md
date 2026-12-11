@@ -2,9 +2,9 @@
 
 This is the staged setup plan for Panel Guard AI. It follows the zero-cost, local-first requirement.
 
-**Important:** Installing a package is not the same as having a trained electrical-cabinet model or validated detection accuracy. Do not download every model at once on an 8 GB laptop.
+**Important:** Installing a package is not the same as having a trained electrical-cabinet model or validated detection accuracy. Do not download every model at once. Select optional models according to the computer's available memory, storage and supported runtime.
 
-## 1. Check the laptop first
+## 1. Check the computer first
 
 From the repository root, open PowerShell and run:
 
@@ -13,7 +13,7 @@ From the repository root, open PowerShell and run:
 
 The script is read-only. It reports RAM, graphics adapter, Python, Tesseract, Ollama and expected model files. It does not install software or download weights.
 
-The 8 GB RAM + integrated or dedicated graphics specification is a project target, not yet benchmark-verified. The desktop app must remain usable without CUDA or optional AI models.
+There is no fixed RAM or GPU requirement for launching the desktop app. CPU is the baseline execution path. GPU acceleration is optional and must be verified against the installed runtime and exact device. Optional models can be deferred independently.
 
 ## 2. Create the base Python environment
 
@@ -49,7 +49,7 @@ The checkpoint does not exist just because Ultralytics is installed. We still ne
 
 Do not use a generic pretrained COCO checkpoint as if it recognizes all 47 electrical component classes. Do not claim a component is absent because YOLO did not detect it.
 
-PyTorch installation must be selected for the actual machine. For an 8 GB integrated-graphics laptop, start with a CPU-compatible build and measure RAM before enabling heavier models. For NVIDIA acceleration, use the official PyTorch selector and match its supported CUDA build; do not guess a CUDA version or install CUDA-specific packages blindly.
+PyTorch installation must be selected for the actual machine and model. Start with a CPU-compatible build unless a supported accelerator is confirmed. For NVIDIA acceleration, use the official PyTorch selector and match its supported CUDA build; for other hardware, check the framework's officially supported backend. Do not guess a CUDA version or install accelerator-specific packages blindly. Installing a GPU framework is optional and must never be required for the core app.
 
 ## 5. Qwen3-VL 2B through Ollama (optional)
 
@@ -60,7 +60,7 @@ The selected candidate tag in the application is:
     ollama pull qwen3-vl:2b
     ollama run qwen3-vl:2b
 
-This downloads model data and requires internet and disk space during setup. It is not required for the desktop application to launch. On 8 GB RAM, this layer may be slow or fail due to memory pressure; disable or defer it when resources are insufficient. Inference remains local after installation.
+This downloads model data and requires internet and disk space during setup. It is not required for the desktop application to launch. This layer may be slow or fail due to memory pressure on some computers; disable or defer it when resources are insufficient. Inference remains local after installation.
 
 Check that Ollama is responding:
 
