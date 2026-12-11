@@ -169,6 +169,8 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
 def save_comparison_report(report: dict, output_dir: str | Path) -> Path:
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
-    output = destination / "reference_comparison.json"
+    source_name = Path(str(report.get("ocr_source", "inspection"))).stem
+    safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", source_name).strip("._") or "inspection"
+    output = destination / f"{safe_stem}_reference_comparison.json"
     output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
     return output
