@@ -370,7 +370,14 @@ class NewInspectionPage(QWidget):
                     f"{proposal.display_name} | {proposal.confidence:.2f} | "
                     f"box=({proposal.x1:.0f}, {proposal.y1:.0f}, {proposal.x2:.0f}, {proposal.y2:.0f})"
                 )
-            self.component_results.setPlainText("\\n".join(lines))
+            lines.extend(["", f"Annotated review image saved: {overlay_path.name}"])
+            self.component_results.setPlainText("\n".join(lines))
+            overlay = QPixmap(str(overlay_path))
+            if not overlay.isNull():
+                self.preview.setPixmap(overlay.scaled(
+                    self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.SmoothTransformation,
+                ))
             self.info_label.setText(
                 f"Grounding DINO proposed {len(proposals)} component region(s). Verify each against the photo."
             )
