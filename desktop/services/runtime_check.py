@@ -119,7 +119,7 @@ def check_ollama_runtime(timeout_seconds: float = 2.0) -> RuntimeCheck:
         str(model.get("name") or model.get("model") or "")
         for model in models if isinstance(model, dict)
     ]
-    matching = [tag for tag in tags if tag.split(":")[0].lower() == "qwen3-vl"]
+    matching = [tag for tag in tags if tag.lower() == EXPECTED_VLM_MODEL]
     if matching:
         details.append("Qwen3-VL model tags found: " + ", ".join(matching))
     else:
