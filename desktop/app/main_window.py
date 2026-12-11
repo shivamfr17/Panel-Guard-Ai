@@ -7,6 +7,7 @@ from desktop.services.image_store import create_inspection_folder, import_origin
 from desktop.services.sqlite_store import initialize_database, create_inspection, add_inspection_photo, list_inspections
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
+from desktop.services.open_vocabulary_detector import detect_open_vocabulary_components
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from PySide6.QtWidgets import (
@@ -241,6 +242,10 @@ class NewInspectionPage(QWidget):
         self.compare_button.clicked.connect(self.compare_reference)
         self.compare_button.setEnabled(False)
         toolbar.addWidget(self.compare_button)
+        self.component_button = QPushButton("Run Grounding DINO component scan")
+        self.component_button.clicked.connect(self.run_component_scan)
+        self.component_button.setEnabled(False)
+        toolbar.addWidget(self.component_button)
         self.count_label = QLabel("No photographs added")
         self.count_label.setObjectName("muted")
         toolbar.addWidget(self.count_label)
@@ -275,6 +280,14 @@ class NewInspectionPage(QWidget):
         self.comparison_results.setPlaceholderText("Choose a CSV/XLSX reference file, run OCR, then compare. Not-found labels require human review.")
         self.comparison_results.setMaximumHeight(150)
         layout.addWidget(self.comparison_results)
+        component_heading = QLabel("Third AI: open-vocabulary component proposals")
+        component_heading.setStyleSheet("font-weight: 650; color: #172B45;")
+        layout.addWidget(component_heading)
+        self.component_results = QTextEdit()
+        self.component_results.setReadOnly(True)
+        self.component_results.setPlaceholderText("Grounding DINO proposals will appear here when its local code, config and weights are installed.")
+        self.component_results.setMaximumHeight(130)
+        layout.addWidget(self.component_results)
         self.info_label = QLabel("Tesseract OCR must be installed separately on Windows. Original photographs are never modified.")
         self.info_label.setObjectName("muted")
         layout.addWidget(self.info_label)
@@ -298,6 +311,7 @@ class NewInspectionPage(QWidget):
                 errors.append(f"{source}: {exc}")
         self.count_label.setText(f"{self.file_list.count()} photograph(s) in this workspace")
         self.ocr_button.setEnabled(self.file_list.count() > 0)
+        self.component_button.setEnabled(self.file_list.count() > 0)
         if self.file_list.count() and self.file_list.currentRow() < 0:
             self.file_list.setCurrentRow(0)
         if errors:
@@ -334,6 +348,34 @@ class NewInspectionPage(QWidget):
             self.ocr_button.setEnabled(self.file_list.count() > 0)
             self.ocr_button.setText("Run OCR on selected image")
 
+    def run_component_scan(self) -> None:
+        item = self.file_list.currentItem()
+        if item is None:
+            return
+        self.component_button.setEnabled(False)
+        self.component_button.setText("Scanning components…")
+        try:
+            proposals = detect_open_vocabulary_components(item.data(Qt.ItemDataRole.UserRole))
+            lines = [
+                f"Proposals: {len(proposals)}",
+                "All Grounding DINO proposals require human confirmation.",
+                "",
+            ]
+            for proposal in proposals:
+                lines.append(
+                    f"{proposal.display_name} | {proposal.confidence:.2f} | "
+                    f"box=({proposal.x1:.0f}, {proposal.y1:.0f}, {proposal.x2:.0f}, {proposal.y2:.0f})"
+                )
+            self.component_results.setPlainText("\\n".join(lines))
+            self.info_label.setText(
+                f"Grounding DINO proposed {len(proposals)} component region(s). Verify each against the photo."
+            )
+        except (RuntimeError, OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Component scan unavailable", str(exc))
+            self.component_results.setPlainText(str(exc))
+        finally:
+            self.component_button.setEnabled(self.file_list.count() > 0)
+            self.component_button.setText("Run Grounding DINO component scan")
     def choose_reference(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose wire-label reference", "",
