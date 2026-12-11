@@ -271,7 +271,7 @@ class NewInspectionPage(QWidget):
                 lines.extend(["", "OCR lines not in reference:"])
                 lines.extend("  - " + value for value in report["unmatched_ocr_lines"])
             lines.extend(["", f"JSON report saved: {report_path.name}"])
-            self.comparison_results.setPlainText("\\n".join(lines))
+            self.comparison_results.setPlainText("\n".join(lines))
             self.info_label.setText("Comparison complete. Review every item against the original panel photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Comparison could not run", str(exc))
