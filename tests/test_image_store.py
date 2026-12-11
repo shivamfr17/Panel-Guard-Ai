@@ -36,7 +36,7 @@ def test_import_rejects_unsupported_extension(tmp_path):
 
 
 def test_inspection_root_uses_user_data_location(tmp_path, monkeypatch):
-    monkeypatch.setattr(image_store.Path, "home", lambda: tmp_path)
+    monkeypatch.setattr(image_store.Path, "home", classmethod(lambda cls: tmp_path))
     if os.name == "nt":
         monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "local"))
         expected_base = tmp_path / "local"
