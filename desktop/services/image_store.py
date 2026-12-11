@@ -1,22 +1,34 @@
 from __future__ import annotations
 
+import os
 import shutil
+import sys
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtGui import QImageReader
-from PySide6.QtCore import QStandardPaths
+from PIL import Image, UnidentifiedImageError
 
 
 ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 MAX_IMAGE_BYTES = 40 * 1024 * 1024
+MAX_IMAGE_PIXELS = 80_000_000
 
 
 def inspection_root() -> Path:
-    base = Path(QStandardPaths.writableLocation(
-        QStandardPaths.StandardLocation.AppLocalDataLocation
-    ))
-    root = base / "inspections"
+    """Return the platform's per-user application-data folder without requiring Qt."""
+    home = Path.home()
+    if os.name == "nt":
+        base = Path(
+            os.environ.get("LOCALAPPDATA")
+            or os.environ.get("APPDATA")
+            or home / "AppData" / "Local"
+        )
+    elif sys.platform == "darwin":
+        base = home / "Library" / "Application Support"
+    else:
+        base = Path(os.environ.get("XDG_DATA_HOME", home / ".local" / "share")).expanduser()
+
+    root = base / "Panel Guard AI" / "inspections"
     root.mkdir(parents=True, exist_ok=True)
     return root
 
@@ -27,19 +39,41 @@ def create_inspection_folder() -> Path:
     return folder
 
 
+def _validate_image(source_path: Path) -> None:
+    try:
+        with Image.open(source_path) as image:
+            width, height = image.size
+            if width <= 0 or height <= 0:
+                raise ValueError("The image has invalid dimensions.")
+            if width * height > MAX_IMAGE_PIXELS:
+                raise ValueError(
+                    f"Image dimensions are too large ({width} × {height} pixels). "
+                    f"The limit is {MAX_IMAGE_PIXELS:,} pixels."
+                )
+            image.verify()
+    except ValueError:
+        raise
+    except (UnidentifiedImageError, OSError, Image.DecompressionBombError) as exc:
+        raise ValueError(f"The selected file is not a readable image: {exc}") from exc
+
+
 def import_original_image(source: str | Path, destination: Path) -> Path:
     source_path = Path(source)
     if not source_path.is_file():
         raise ValueError("The selected file does not exist.")
     if source_path.suffix.lower() not in ALLOWED_SUFFIXES:
         raise ValueError("Unsupported image format. Choose JPG, JPEG, PNG, BMP or WEBP.")
-    if source_path.stat().st_size > MAX_IMAGE_BYTES:
+
+    try:
+        file_size = source_path.stat().st_size
+    except OSError as exc:
+        raise ValueError(f"Could not read the selected file: {exc}") from exc
+    if file_size <= 0:
+        raise ValueError("The selected image file is empty.")
+    if file_size > MAX_IMAGE_BYTES:
         raise ValueError("Image is larger than the 40 MB import limit.")
 
-    reader = QImageReader(str(source_path))
-    reader.setAutoTransform(True)
-    if not reader.canRead():
-        raise ValueError("The image could not be decoded.")
+    _validate_image(source_path)
 
     destination.mkdir(parents=True, exist_ok=True)
     target = destination / f"{uuid4().hex[:8]}_{source_path.name}"
