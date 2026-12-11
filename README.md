@@ -47,7 +47,13 @@ pip install -r requirements.txt
 python -m desktop.app
 ```
 
-The desktop shell is designed to start without downloading AI models. The Python OCR wrapper is installed from `requirements.txt`, but the separate **Tesseract OCR for Windows** application must also be installed and available on `PATH` before using the OCR button. Restart the terminal after installing Tesseract.\n\nOCR currently extracts visible English text, word boxes and engine confidence values. It does not identify damaged wires, verify connections or certify electrical safety. Model runtimes and weights will be installed as a separate, documented setup step.
+The desktop shell is designed to start without downloading AI models. The Python OCR wrapper is installed from `requirements.txt`, but the separate **Tesseract OCR for Windows** application must also be installed and available on `PATH` before using the OCR button. Restart the terminal after installing Tesseract.
+
+OCR currently extracts visible English text, word boxes and engine confidence values. It does not identify damaged wires, verify connections or certify electrical safety. Model runtimes and weights will be installed as a separate, documented setup step.
+
+## Reference comparison
+
+The first conservative comparison service accepts CSV and XLSX reference lists. See [docs/REFERENCE_COMPARISON.md](docs/REFERENCE_COMPARISON.md) and the [sample wire reference](examples/sample_wire_reference.csv). The service currently runs as a Python module and is not yet connected to the desktop UI.
 
 ## Current implementation status
 
