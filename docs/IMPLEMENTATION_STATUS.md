@@ -56,6 +56,11 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Milestone 7 — Packaging and quality
 
+- [x] Cross-platform hardware information detection (RAM, OS, CPU count and graphics adapters).
+- [x] Settings page hardware diagnostics against the 8 GB RAM + graphics-adapter target.
+- [ ] Verify detection on Windows 10/11 systems with Intel/AMD integrated and NVIDIA/AMD dedicated graphics.
+- [ ] Benchmark selected models and confirm CPU/GPU execution compatibility and VRAM requirements.
+
 - [ ] Windows packaging and offline dependency/model bundle.
 - [ ] Installer and first-run diagnostics.
 - [ ] Tests on target hardware.
@@ -63,4 +68,4 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Current truth
 
-The desktop shell, local photograph import/preview, SQLite inspection records/history and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. Object detection, PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
+The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. Object detection, PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. Hardware detection is implemented in source but still needs validation on supported Windows laptop configurations; model acceleration and performance have not been benchmarked. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
