@@ -32,7 +32,7 @@ The Settings diagnostics page checks whether the optional Ultralytics/PyTorch ru
 
 Grounding DINO is optional because it is resource-intensive and may be slow on CPU-only or 8 GB systems. It is not a replacement for a cabinet-trained detector. See [THIRD_AI_LAYER.md](THIRD_AI_LAYER.md).
 
-## Two-layer inspection
+## Evidence reconciliation
 
 1. Layer 1 runs specialized local detectors, OCR and deterministic reference checks. It stores evidence, coordinates, model versions and confidence values.
 2. Layer 2 independently reviews the original image and selected crops alongside Layer 1 findings. It can agree, dispute, add a suspected observation or mark uncertainty.
