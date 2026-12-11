@@ -188,7 +188,7 @@ class HardwareDiagnosticsPage(QWidget):
             for check in run_ai_runtime_checks():
                 lines.extend(["", f"{check.name}: {check.status}"])
                 lines.extend(f"- {detail}" for detail in check.details)
-            self.details.setPlainText("\\n".join(lines))
+            self.details.setPlainText("\n".join(lines))
         except Exception as exc:
             self.details.setPlainText(f"Hardware scan could not complete: {exc}")
         finally:
