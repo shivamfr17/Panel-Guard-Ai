@@ -59,6 +59,10 @@ The desktop shell is designed to start without downloading AI models. The Python
 
 OCR currently extracts visible English text, word boxes and engine confidence values. It does not identify damaged wires, verify connections or certify electrical safety. Model runtimes and weights will be installed as a separate, documented setup step.
 
+## Third AI layer: Grounding DINO
+
+An optional open-vocabulary component-proposal model is connected to the New Inspection screen. It can prompt for electrical component names and return candidate boxes for human review. It requires a separately installed local Grounding DINO codebase, config and checkpoint; no model is downloaded automatically. It is not yet validated on electrical cabinet images. See [docs/THIRD_AI_LAYER.md](docs/THIRD_AI_LAYER.md).
+
 ## Electrical component detection
 
 The project now defines an initial cabinet-component taxonomy and a local YOLO inference adapter for component bounding boxes. The adapter requires a separately trained local weights file at `models/panel_components.pt` (or `PANEL_GUARD_YOLO_MODEL`). No trained weights or annotated cabinet-photo dataset are included yet, so detection accuracy is not claimed. See [docs/COMPONENT_DETECTION.md](docs/COMPONENT_DETECTION.md).
