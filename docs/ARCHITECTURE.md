@@ -24,6 +24,14 @@ Target minimum is Windows 10/11 64-bit, 8 GB RAM, and integrated or dedicated gr
 
 The Settings diagnostics page checks whether the optional Ultralytics/PyTorch runtime is installed and whether PyTorch reports CUDA availability, otherwise recommending CPU execution. It also checks the local Ollama API and whether the exact `qwen3-vl:2b` tag is already present. These checks do not download weights, pull models, launch services or guarantee inference performance. Model execution adapters and hardware benchmarks remain separate tasks.
 
+## Three-model inspection strategy
+
+1. YOLO is the specialist detector, to be trained on labelled electrical-cabinet images.
+2. Ollama + Qwen3-VL 2B is the independent visual reviewer.
+3. Grounding DINO is an optional open-vocabulary proposal detector for natural-language component prompts. It is used to discover candidate regions and assist dataset annotation; all proposals require human review.
+
+Grounding DINO is optional because it is resource-intensive and may be slow on CPU-only or 8 GB systems. It is not a replacement for a cabinet-trained detector. See [THIRD_AI_LAYER.md](THIRD_AI_LAYER.md).
+
 ## Two-layer inspection
 
 1. Layer 1 runs specialized local detectors, OCR and deterministic reference checks. It stores evidence, coordinates, model versions and confidence values.
