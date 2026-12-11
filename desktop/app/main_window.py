@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import sqlite3
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from pathlib import Path
@@ -298,16 +299,34 @@ class NewInspectionPage(QWidget):
             return
         if self.inspection_folder is None:
             self.inspection_folder = create_inspection_folder()
+            try:
+                # Create the parent inspection row before inserting photos.
+                # inspection_photos has a foreign key to inspections(id).
+                create_inspection(
+                    self.inspection_folder.name,
+                    str(self.inspection_folder),
+                    title=f"Inspection {self.inspection_folder.name[-6:]}",
+                )
+            except sqlite3.Error as exc:
+                QMessageBox.critical(
+                    self, "Could not create inspection",
+                    f"The local inspection database could not create this workspace.\\n\\n{exc}",
+                )
+                self.inspection_folder = None
+                return
+
         imported, errors = 0, []
         for source in paths:
             try:
                 saved = import_original_image(source, self.inspection_folder / "originals")
+                # Save the photo record before adding it to the visible list so
+                # the UI never shows a photo as imported when persistence failed.
+                add_inspection_photo(self.inspection_folder.name, str(saved))
                 item = QListWidgetItem(saved.name)
                 item.setData(Qt.ItemDataRole.UserRole, str(saved))
                 self.file_list.addItem(item)
-                add_inspection_photo(self.inspection_folder.name, str(saved))
                 imported += 1
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, sqlite3.Error) as exc:
                 errors.append(f"{source}: {exc}")
         self.count_label.setText(f"{self.file_list.count()} photograph(s) in this workspace")
         self.ocr_button.setEnabled(self.file_list.count() > 0)
