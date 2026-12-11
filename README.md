@@ -71,9 +71,9 @@ OCR currently extracts visible English text, word boxes and engine confidence va
 
 ## Tesseract OCR troubleshooting
 
-The desktop app checks Tesseract when OCR starts. It searches the current PATH, the standard Windows installation folders and common Linux/macOS locations. It also verifies that the executable starts and that English language data (\`eng\`) is installed. The full executable path and version are shown in **Settings → Hardware & AI diagnostics**. See [docs/TESSERACT_TROUBLESHOOTING.md](docs/TESSERACT_TROUBLESHOOTING.md) when OCR is not detected.
+The desktop app checks Tesseract when OCR starts. It searches the current PATH, the standard Windows installation folders and common Linux/macOS locations. It also verifies that the executable starts and that English language data (`eng`) is installed. The full executable path and version are shown in **Settings → Hardware & AI diagnostics**. See [docs/TESSERACT_TROUBLESHOOTING.md](docs/TESSERACT_TROUBLESHOOTING.md) when OCR is not detected.
 
-The \`preview/index.html\` page is a static browser interface preview only. OCR, local storage, model inference and reports run in the Python desktop app, not in that HTML preview.
+The `preview/index.html` page is a static browser interface preview only. OCR, local storage, model inference and reports run in the Python desktop app, not in that HTML preview.
 
 ## AI model setup
 
