@@ -8,6 +8,7 @@ import urllib.request
 from dataclasses import asdict, dataclass
 
 from desktop.services.ai_device import select_execution_device
+from desktop.services.ocr_service import configure_tesseract
 
 
 OLLAMA_TAGS_URL = "http://127.0.0.1:11434/api/tags"
@@ -24,6 +25,31 @@ class RuntimeCheck:
 
     def to_dict(self) -> dict:
         return asdict(self)
+
+
+def check_tesseract_runtime() -> RuntimeCheck:
+    """Verify the executable and English language data, not PATH presence alone."""
+    try:
+        engine = configure_tesseract()
+        return RuntimeCheck(
+            name="Tesseract OCR",
+            installed=True,
+            available=True,
+            status="READY",
+            details=[
+                f"Executable: {engine['path']}",
+                f"Version: {engine['version']}",
+                "Language data: eng",
+            ],
+        )
+    except RuntimeError as exc:
+        return RuntimeCheck(
+            name="Tesseract OCR",
+            installed=False,
+            available=False,
+            status="NOT READY",
+            details=[str(exc)],
+        )
 
 
 def check_yolo_runtime() -> RuntimeCheck:
@@ -141,4 +167,8 @@ def check_ollama_runtime(timeout_seconds: float = 2.0) -> RuntimeCheck:
 
 
 def run_ai_runtime_checks() -> list[RuntimeCheck]:
-    return [check_yolo_runtime(), check_ollama_runtime()]
+    return [
+        check_tesseract_runtime(),
+        check_yolo_runtime(),
+        check_ollama_runtime(),
+    ]
