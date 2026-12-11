@@ -26,7 +26,7 @@ Last updated: 2026-12-11
 - [x] Tesseract OCR adapter: word text, bounding boxes, confidence values, JSON and annotated-image output.
 - [ ] PaddleOCR adapter and OCR benchmark harness.
 - [x] Initial CSV/XLSX reference-label loader and conservative exact-line comparison service.
-- [ ] Connect reference comparison to the desktop inspection screen.
+- [x] Connect CSV/XLSX reference selection and OCR comparison to the desktop inspection screen.
 - [ ] Add deterministic QC rules beyond exact label matching.
 - [ ] Test OCR quality on representative electrical-panel photographs.
 
