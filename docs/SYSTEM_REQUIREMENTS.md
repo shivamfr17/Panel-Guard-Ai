@@ -7,7 +7,7 @@ Panel Guard AI is designed to run across a range of personal computers. These ar
 | Area | Core application policy |
 | --- | --- |
 | Operating system | Windows is the currently maintained desktop setup. Linux and macOS hardware detection is included, but full UI packaging and testing remain future work. |
-| RAM | No hard-coded RAM gate. Lower-memory systems may need smaller images, fewer simultaneous tasks and optional models disabled. |
+| RAM | No hard RAM gate. Lower-memory systems may need smaller images, fewer simultaneous tasks and optional models disabled. |
 | Processor | 64-bit CPU; CPU execution is the baseline fallback. |
 | Graphics | Integrated graphics, dedicated graphics or no detected accelerator. A GPU is not required to open or use core workflows. |
 | Storage | Depends on photographs, local database, reports and optional model files. Check free space before adding models. |
@@ -16,11 +16,11 @@ Panel Guard AI is designed to run across a range of personal computers. These ar
 ## Adaptive execution policy
 
 - Start the desktop shell and core workflows without CUDA, PyTorch, a discrete GPU or downloaded model weights.
-- Treat CPU execution as the baseline. Use GPU acceleration only when a compatible runtime and device are actually available.
-- Do not assume every NVIDIA, AMD, Intel or Apple GPU supports the same acceleration backend.
+- Treat CPU execution as the baseline. The current YOLO device selector uses CPU by default as fallback and selects PyTorch CUDA only after a small tensor-allocation initialization probe succeeds.
+- Do not assume every NVIDIA, AMD, Intel or Apple GPU supports the same acceleration backend. CUDA is the only GPU backend currently selected by the YOLO adapter; DirectML and Metal are not yet integrated.
 - Detect RAM, CPU and graphics information for guidance, not as a blanket pass/fail decision.
 - Check available memory and storage before loading or downloading optional models. If resources are insufficient, defer that model and keep the rest of the application usable.
-- If an accelerator fails to initialize, report the reason and offer CPU fallback where the model/runtime supports it.
+- If CUDA fails to initialize, use CPU fallback when the installed model/runtime supports it.
 - Do not automatically install CUDA, PyTorch GPU builds, drivers or large model weights.
 - Model-specific compatibility is separate from application compatibility. A computer may run the desktop app and OCR while being unable to run a particular VLM or detector efficiently.
 
