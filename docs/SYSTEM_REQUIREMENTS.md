@@ -1,34 +1,42 @@
-# Minimum system requirements
+# System requirements and adaptive execution
 
-These are **project targets**, not yet benchmark-verified minimums. The desktop application and AI pipeline still require testing on representative laptops.
+Panel Guard AI is designed to run across a range of personal computers. These are compatibility goals, not benchmark-certified minimum specifications. The app must not reject a computer solely because it has less than a chosen RAM amount or lacks a dedicated GPU.
 
-| Component | Minimum target | Recommended |
-| --- | --- | --- |
-| Operating system | Windows 10/11, 64-bit | Windows 11, 64-bit |
-| RAM | **8 GB** | 16 GB or more |
-| Processor | 64-bit Intel Core i5 / AMD Ryzen 5 class or equivalent | Recent 6-core CPU or better |
-| Graphics | **Integrated or dedicated GPU** (Intel UHD/Iris Xe, AMD Radeon integrated, or compatible discrete GPU) | NVIDIA RTX with sufficient VRAM for optional accelerated models |
-| Storage | 10 GB available for app, OCR and initial local assets (planning allowance) | SSD and 25 GB+ available for additional model weights and inspection data |
-| Python (development) | Python 3.11+ | Python 3.11+ |
-| Internet | Needed for initial installation/downloads; not required for normal offline inspection | Same |
+## Core desktop application
 
-## Execution behavior
+| Area | Core application policy |
+| --- | --- |
+| Operating system | Windows is the currently maintained desktop setup. Linux and macOS hardware detection is included, but full UI packaging and testing remain future work. |
+| RAM | No hard-coded RAM gate. Lower-memory systems may need smaller images, fewer simultaneous tasks and optional models disabled. |
+| Processor | 64-bit CPU; CPU execution is the baseline fallback. |
+| Graphics | Integrated graphics, dedicated graphics or no detected accelerator. A GPU is not required to open or use core workflows. |
+| Storage | Depends on photographs, local database, reports and optional model files. Check free space before adding models. |
+| Internet | Needed for first-time installation and optional model downloads; normal local inspections are designed to work offline. |
 
-- **8 GB RAM + integrated GPU:** target the desktop UI, photograph import, Tesseract OCR, conservative reference comparison and lightweight CPU inference. Performance and memory usage must be measured.
-- **8 GB RAM + dedicated GPU:** use compatible GPU acceleration where available, with CPU fallback.
-- **16 GB+ RAM and supported GPU:** allow heavier workloads when measured memory/VRAM permits.
-- **Optional second-layer VLM:** keep Ollama + Qwen3-VL 2B as the selected candidate; do not silently replace the AI architecture. It may be too slow or too memory-intensive on minimum-spec laptops. Disable or defer this layer when resources are insufficient, and label the inspection as not VLM-verified.
-- Do not require CUDA or a discrete NVIDIA GPU to open the application.
-- An integrated GPU is acceptable even when inference runs on the CPU.
-- Do not promise every AI feature or a particular speed on the minimum hardware until benchmarks pass.
-- All models and dependencies remain local and free under the project's zero-cost policy.
+## Adaptive execution policy
 
-## Acceptance testing before claiming compatibility
+- Start the desktop shell and core workflows without CUDA, PyTorch, a discrete GPU or downloaded model weights.
+- Treat CPU execution as the baseline. Use GPU acceleration only when a compatible runtime and device are actually available.
+- Do not assume every NVIDIA, AMD, Intel or Apple GPU supports the same acceleration backend.
+- Detect RAM, CPU and graphics information for guidance, not as a blanket pass/fail decision.
+- Check available memory and storage before loading or downloading optional models. If resources are insufficient, defer that model and keep the rest of the application usable.
+- If an accelerator fails to initialize, report the reason and offer CPU fallback where the model/runtime supports it.
+- Do not automatically install CUDA, PyTorch GPU builds, drivers or large model weights.
+- Model-specific compatibility is separate from application compatibility. A computer may run the desktop app and OCR while being unable to run a particular VLM or detector efficiently.
 
-1. Verify desktop launch, image import and inspection history on Windows with 8 GB RAM and integrated graphics.
-2. Benchmark Tesseract OCR and reference comparison using real panel photos.
-3. Measure peak RAM, disk use, inference time and failure behavior for YOLO and optional Qwen3-VL 2B.
-4. Ensure optional model failure does not crash the app or misrepresent an unverified inspection as complete.
-5. Document tested CPU, GPU, RAM, OS, model versions and timings.
+## Optional AI layers
 
-**Safety:** This is a visual inspection aid, not electrical safety certification.
+YOLO, Grounding DINO and Ollama/Qwen3-VL are optional specialist layers. Each needs its own dependency, model-file, device and memory checks. The app must never claim a model ran when it did not. No particular model speed or accuracy is guaranteed until benchmarked on representative hardware.
+
+## Compatibility test matrix
+
+Before claiming broad compatibility, test at least:
+1. Windows computer with integrated graphics and limited RAM.
+2. Windows computer with a dedicated NVIDIA GPU.
+3. Windows computer with an AMD GPU.
+4. Windows computer with no supported accelerator (CPU-only).
+5. Linux and macOS after their desktop packaging and UI support are implemented.
+
+Record OS version, CPU, RAM, graphics adapter, runtime/backend, peak memory, model version and inference time for each test.
+
+**Safety:** Panel Guard AI is a visual inspection aid, not electrical safety certification. Human review remains mandatory.
