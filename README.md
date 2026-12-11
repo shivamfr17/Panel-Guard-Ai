@@ -43,6 +43,16 @@ Panel Guard AI is an inspection aid. It reports visible observations and discrep
 
 **Target minimum:** Windows 10/11 64-bit, **8 GB RAM**, and **integrated or dedicated graphics**. The application must not require an RTX GPU to start. Core local inspection features target 8 GB systems; the optional Ollama + Qwen3-VL 2B verification layer may need more memory and is not guaranteed to run well on minimum hardware. These targets still need real-device testing. See [docs/SYSTEM_REQUIREMENTS.md](docs/SYSTEM_REQUIREMENTS.md).
 
+## Easy Windows setup (recommended)
+
+After cloning the repository, double-click `START_PANEL_GUARD.bat`. It checks for Python 3.11 and Tesseract OCR, installs them with winget if missing, creates or reuses `.venv`, installs `requirements.txt`, and launches the desktop app. Internet is needed for first-time installation. Re-running the launcher reuses the environment and does not re-download the repository. Large optional AI model weights (YOLO, Qwen3-VL and Grounding DINO) are deliberately not downloaded automatically because they require separate hardware, storage and license checks.
+
+You can also run it from PowerShell:
+
+```powershell
+.\\scripts\\setup_and_run.ps1
+```
+
 ## Development setup
 
 Python 3.11 or newer is recommended.
