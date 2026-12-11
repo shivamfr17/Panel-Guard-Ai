@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -41,7 +42,11 @@ def build_component_prompt() -> str:
 
 
 def _match_class(phrase: str) -> str:
-    value = phrase.lower().replace("_", " ").strip()
+    # Normalize punctuation and separators, then match whole token sequences.
+    # Substring matching is unsafe for short aliases such as "ct" and "spd":
+    # they can otherwise match inside unrelated words (for example "unrecognized").
+    value = re.sub(r"[^a-z0-9]+", " ", phrase.lower()).strip()
+    padded_value = f" {value} "
     aliases = {
         "mcb": ("miniature circuit breaker", "mcb"),
         "mccb": ("moulded case circuit breaker", "molded case circuit breaker", "mccb"),
@@ -88,7 +93,10 @@ def _match_class(phrase: str) -> str:
         "changeover_switch": ("changeover switch",),
     }
     for class_name, candidates in aliases.items():
-        if any(candidate in value for candidate in candidates):
+        if any(
+            f" {re.sub(r'[^a-z0-9]+', ' ', candidate.lower()).strip()} " in padded_value
+            for candidate in candidates
+        ):
             return class_name
     return "unknown_component"
 
