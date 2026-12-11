@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
 from pathlib import Path
 from desktop.services.image_store import create_inspection_folder, import_original_image
+from desktop.services.sqlite_store import initialize_database, create_inspection, add_inspection_photo, list_inspections
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from PySide6.QtWidgets import (
@@ -87,6 +88,44 @@ class DashboardPage(QWidget):
         note.setObjectName("muted")
         layout.addWidget(note)
         layout.addStretch(1)
+
+
+
+class InspectionHistoryPage(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(12)
+        title = QLabel("Inspection history")
+        title.setObjectName("page_title")
+        subtitle = QLabel("Saved inspection workspaces stored on this computer.")
+        subtitle.setObjectName("muted")
+        self.records = QListWidget()
+        self.refresh_button = QPushButton("Refresh history")
+        self.refresh_button.clicked.connect(self.refresh)
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+        layout.addWidget(self.refresh_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(self.records, 1)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.records.clear()
+        try:
+            rows = list_inspections()
+        except (OSError, RuntimeError) as exc:
+            self.records.addItem(f"Database unavailable: {exc}")
+            return
+        if not rows:
+            self.records.addItem("No inspections saved yet.")
+            return
+        for row in rows:
+            created = row["created_at"].replace("T", " ").replace("+00:00", " UTC")
+            self.records.addItem(
+                f'{row["title"]}  |  {row["photo_count"]} photo(s)  |  '
+                f'{row["status"]}  |  {created}'
+            )
 
 
 class PlaceholderPage(QWidget):
@@ -186,6 +225,7 @@ class NewInspectionPage(QWidget):
                 item = QListWidgetItem(saved.name)
                 item.setData(Qt.ItemDataRole.UserRole, str(saved))
                 self.file_list.addItem(item)
+                add_inspection_photo(self.inspection_folder.name, str(saved))
                 imported += 1
             except (OSError, ValueError) as exc:
                 errors.append(f"{source}: {exc}")
@@ -300,6 +340,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
+        initialize_database()
         self.setWindowTitle("Panel Guard AI")
         self.resize(1280, 800)
         self.setMinimumSize(1000, 650)
@@ -335,7 +376,8 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.pages.addWidget(DashboardPage(lambda: self.navigation.setCurrentRow(1)))
         self.pages.addWidget(NewInspectionPage())
-        self.pages.addWidget(PlaceholderPage("Inspection history", "Inspection records will be stored locally in SQLite. This page will show saved records once the database module is implemented."))
+        self.history_page = InspectionHistoryPage()
+        self.pages.addWidget(self.history_page)
         self.pages.addWidget(PlaceholderPage("Mobile scanner", "Pair the Android companion using a temporary QR code and transfer photographs over the same local Wi-Fi network. The receiver is not active yet."))
         self.pages.addWidget(PlaceholderPage("Settings", "Configure local model paths, OCR engines, storage folders, privacy and application preferences."))
         self.pages.addWidget(PlaceholderPage("About Panel Guard AI", "An offline-first visual inspection aid. Findings require human verification and do not certify electrical safety."))
@@ -349,3 +391,5 @@ class MainWindow(QMainWindow):
     def change_page(self, index: int) -> None:
         if 0 <= index < self.pages.count():
             self.pages.setCurrentIndex(index)
+            if index == 2:
+                self.history_page.refresh()
