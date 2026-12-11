@@ -7,7 +7,7 @@ from desktop.services.image_store import create_inspection_folder, import_origin
 from desktop.services.sqlite_store import initialize_database, create_inspection, add_inspection_photo, list_inspections
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
-from desktop.services.open_vocabulary_detector import detect_open_vocabulary_components
+from desktop.services.open_vocabulary_detector import detect_open_vocabulary_components, save_proposal_overlay
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from PySide6.QtWidgets import (
@@ -355,7 +355,11 @@ class NewInspectionPage(QWidget):
         self.component_button.setEnabled(False)
         self.component_button.setText("Scanning components…")
         try:
-            proposals = detect_open_vocabulary_components(item.data(Qt.ItemDataRole.UserRole))
+            image_path = item.data(Qt.ItemDataRole.UserRole)
+            proposals = detect_open_vocabulary_components(image_path)
+            overlay_path = save_proposal_overlay(
+                image_path, proposals, self.inspection_folder / "results"
+            )
             lines = [
                 f"Proposals: {len(proposals)}",
                 "All Grounding DINO proposals require human confirmation.",
