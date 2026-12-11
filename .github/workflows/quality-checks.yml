@@ -40,5 +40,19 @@ jobs:
           python -m pip install -r requirements.txt pytest
       - name: Compile Python sources
         run: python -m compileall -q desktop tests
+      - name: Validate PowerShell scripts (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem scripts -Filter *.ps1 -Recurse
+          foreach ($file in $files) {
+            $tokens = $null
+            $errors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors) | Out-Null
+            if ($errors.Count -gt 0) {
+              $errors | Format-List
+              throw "PowerShell syntax validation failed: $($file.FullName)"
+            }
+          }
       - name: Run automated tests
         run: python -m pytest tests -v
