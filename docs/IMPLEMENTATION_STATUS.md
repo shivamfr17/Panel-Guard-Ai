@@ -11,11 +11,11 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [x] Add professional light industrial-style navigation shell.
 - [x] Add honest placeholder pages for planned workflows.
 - [ ] Run desktop app on target Windows laptop.
-- [ ] Add automated UI/import smoke tests.
+- [x] Add automated service and regression tests; GUI interaction tests remain pending.
 
 ## Milestone 2 — Local image intake
 
-- [x] Image import for JPG/JPEG/PNG/BMP/WEBP with a 40 MB per-file limit.
+- [x] Image import for JPG/JPEG/PNG/BMP/WEBP with a 40 MB per-file limit and image integrity checks.
 - [x] Original-image copy into a local inspection workspace.
 - [x] Basic image preview and imported-file list.
 - [x] Create local inspection records and track imported photographs in SQLite.
@@ -30,15 +30,18 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [x] Initial electrical-cabinet component taxonomy (47 classes) and local YOLO inference adapter scaffold.
 - [ ] Train and validate cabinet-specific YOLO weights for the taxonomy.
 - [x] Optional Grounding DINO third-layer open-vocabulary component proposal adapter and New Inspection UI action.
-- [ ] Install/checkpoint Grounding DINO on target laptops and validate proposals against labelled cabinet photos.
+- [ ] Install/checkpoint Grounding DINO on target computers and validate proposals against labelled cabinet photos.
 - [x] Show Grounding DINO candidate boxes and labels in a separate review overlay; preserve original photo.
 - [ ] Wire/component/label detection dataset and evaluation.
 - [x] Tesseract OCR adapter: word text, bounding boxes, confidence values, JSON and annotated-image output.
+- [x] Tesseract executable discovery through PATH, common OS install locations and TESSERACT_CMD; verify executable version and English language data.
+- [x] OCR regression tests for engine discovery, missing language data, output generation and original-image preservation.
+- [ ] Test OCR quality on representative electrical-panel photographs.
 - [ ] PaddleOCR adapter and OCR benchmark harness.
 - [x] Initial CSV/XLSX reference-label loader and conservative exact-line comparison service.
 - [x] Connect CSV/XLSX reference selection and OCR comparison to the desktop inspection screen.
+- [x] Save reference-comparison outputs separately per source photograph.
 - [ ] Add deterministic QC rules beyond exact label matching.
-- [ ] Test OCR quality on representative electrical-panel photographs.
 
 ## Milestone 4 — Layer 2 verification
 
@@ -66,9 +69,9 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 - [x] Cross-platform hardware information detection (RAM, OS, CPU count and graphics adapters), with CPU fallback.
 - [x] Settings page hardware diagnostics with no fixed RAM/GPU pass-fail gate.
+- [x] Run automated tests and Python compile checks on Windows and Linux in GitHub Actions.
 - [ ] Verify detection on Windows 10/11 systems with Intel/AMD integrated and NVIDIA/AMD dedicated graphics; add representative Linux/macOS UI tests.
 - [ ] Benchmark selected models and confirm CPU/GPU execution compatibility and VRAM requirements.
-
 - [ ] Windows packaging and offline dependency/model bundle.
 - [ ] Installer and first-run diagnostics.
 - [ ] Tests on target hardware.
@@ -76,4 +79,4 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Current truth
 
-The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been validated against the project's panel-photo dataset. A cabinet component class catalog and YOLO inference adapter are scaffolded, but no trained cabinet-specific weights or annotated dataset exist yet. The YOLO adapter now resolves its execution device through a small, tested selector: CPU is the fallback, and CUDA is selected only after a tensor-allocation initialization probe succeeds. CUDA acceleration is not yet benchmarked across hardware families; DirectML and Metal are not integrated. An optional Grounding DINO open-vocabulary proposal adapter is connected to the inspection UI, but its code, config and checkpoint must be installed locally before use and its proposals are not yet accuracy-validated. PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. Hardware detection is advisory rather than a hardware gate. Runtime checks never download model weights. OCR output is not proof of correct wiring or electrical safety.
+The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and Tesseract OCR adapter are implemented in source. The OCR service now searches PATH and common OS installation locations, supports the explicit TESSERACT_CMD path, verifies the engine can start and checks that English language data is available. OCR and component-proposal tasks run in background workers so the window remains responsive. The dashboard reads live inspection/photo counts, the inspection results are separated into tabs and cached per selected image, and reference-comparison report names are unique per photo. The image-storage service no longer imports Qt and validates image files with Pillow before preserving the original bytes. The regression suite currently passes 37 tests on both Ubuntu and Windows CI; these are automated software tests, not end-to-end hardware or OCR-accuracy validation. No trained cabinet-specific YOLO weights or labelled dataset exist yet. The YOLO adapter resolves its execution device through a tested selector: CPU is the fallback, and CUDA is selected only after a tensor-allocation initialization probe succeeds. CUDA acceleration is not yet benchmarked across hardware families; DirectML and Metal are not integrated. Grounding DINO requires its local code, config and checkpoint and its proposals are not yet accuracy-validated. OCR quality still needs to be tested on representative cabinet photographs. PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. The browser preview is static and is not the inspection engine. Hardware detection is advisory rather than a hardware gate. Runtime checks never download model weights. OCR output is not proof of correct wiring or electrical safety.
