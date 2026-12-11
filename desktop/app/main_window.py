@@ -147,8 +147,8 @@ class HardwareDiagnosticsPage(QWidget):
         layout.addWidget(title)
         layout.addWidget(subtitle)
         layout.addWidget(self.refresh_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        self.details.setPlainText("Open Settings to scan this computer's hardware.")
         layout.addWidget(self.details, 1)
-        self.refresh()
 
     def refresh(self) -> None:
         self.refresh_button.setEnabled(False)
@@ -456,3 +456,5 @@ class MainWindow(QMainWindow):
             self.pages.setCurrentIndex(index)
             if index == 2:
                 self.history_page.refresh()
+            elif index == 4:
+                self.hardware_page.refresh()
