@@ -25,7 +25,9 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 ## Milestone 3 — Layer 1 inspection
 
 - [x] Local YOLO/PyTorch runtime readiness check (installation and CUDA/CPU availability; no model weights downloaded).
-- [ ] YOLO inference adapter and model metadata.
+- [x] Initial electrical-cabinet component taxonomy (47 classes) and local YOLO inference adapter scaffold.
+- [ ] Train and validate cabinet-specific YOLO weights for the taxonomy.
+- [ ] Integrate annotated component boxes into the inspection UI.
 - [ ] Wire/component/label detection dataset and evaluation.
 - [x] Tesseract OCR adapter: word text, bounding boxes, confidence values, JSON and annotated-image output.
 - [ ] PaddleOCR adapter and OCR benchmark harness.
@@ -70,4 +72,4 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Current truth
 
-The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. Object detection, PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. Hardware detection and local AI runtime checks are implemented in source but still need validation on supported Windows laptop configurations; model inference, acceleration and performance have not been benchmarked. Runtime checks never download model weights. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
+The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. A cabinet component class catalog and YOLO inference adapter are scaffolded, but no trained cabinet-specific weights or annotated dataset exist yet; actual component detection is therefore not available or accuracy-validated. PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. Hardware detection and local AI runtime checks are implemented in source but still need validation on supported Windows laptop configurations; model inference, acceleration and performance have not been benchmarked. Runtime checks never download model weights. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
