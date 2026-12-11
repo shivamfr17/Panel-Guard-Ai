@@ -2,8 +2,10 @@ from __future__ import annotations
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap
+from pathlib import Path
 from desktop.services.image_store import create_inspection_folder, import_original_image
 from desktop.services.ocr_service import run_tesseract_ocr
+from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QFileDialog,
     QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget, QMessageBox,
@@ -106,6 +108,8 @@ class NewInspectionPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.inspection_folder = None
+        self.reference_path = None
+        self.ocr_results_by_image = {}
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(12)
@@ -124,6 +128,13 @@ class NewInspectionPage(QWidget):
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
         toolbar.addWidget(self.ocr_button)
+        self.reference_button = QPushButton("Choose CSV/XLSX reference")
+        self.reference_button.clicked.connect(self.choose_reference)
+        toolbar.addWidget(self.reference_button)
+        self.compare_button = QPushButton("Compare with reference")
+        self.compare_button.clicked.connect(self.compare_reference)
+        self.compare_button.setEnabled(False)
+        toolbar.addWidget(self.compare_button)
         self.count_label = QLabel("No photographs added")
         self.count_label.setObjectName("muted")
         toolbar.addWidget(self.count_label)
@@ -148,8 +159,16 @@ class NewInspectionPage(QWidget):
         self.results = QTextEdit()
         self.results.setReadOnly(True)
         self.results.setPlaceholderText("OCR output appears here. Text extraction does not verify wiring or electrical safety.")
-        self.results.setMaximumHeight(145)
+        self.results.setMaximumHeight(120)
         layout.addWidget(self.results)
+        comparison_heading = QLabel("Reference comparison")
+        comparison_heading.setStyleSheet("font-weight: 650; color: #172B45;")
+        layout.addWidget(comparison_heading)
+        self.comparison_results = QTextEdit()
+        self.comparison_results.setReadOnly(True)
+        self.comparison_results.setPlaceholderText("Choose a CSV/XLSX reference file, run OCR, then compare. Not-found labels require human review.")
+        self.comparison_results.setMaximumHeight(150)
+        layout.addWidget(self.comparison_results)
         self.info_label = QLabel("Tesseract OCR must be installed separately on Windows. Original photographs are never modified.")
         self.info_label.setObjectName("muted")
         layout.addWidget(self.info_label)
@@ -189,6 +208,9 @@ class NewInspectionPage(QWidget):
             result = run_tesseract_ocr(
                 item.data(Qt.ItemDataRole.UserRole), self.inspection_folder / "results"
             )
+            image_key = item.data(Qt.ItemDataRole.UserRole)
+            self.ocr_results_by_image[image_key] = result["json_path"]
+            self.compare_button.setEnabled(self.reference_path is not None)
             self.results.setPlainText(result["text"] or "(No readable text detected.)")
             self.info_label.setText(
                 f"OCR complete: {result['word_count']} word(s). JSON and annotated image saved locally."
@@ -204,6 +226,55 @@ class NewInspectionPage(QWidget):
         finally:
             self.ocr_button.setEnabled(self.file_list.count() > 0)
             self.ocr_button.setText("Run OCR on selected image")
+
+    def choose_reference(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Choose wire-label reference", "",
+            "Reference files (*.csv *.xlsx)"
+        )
+        if not path:
+            return
+        self.reference_path = path
+        current = self.file_list.currentItem()
+        self.compare_button.setEnabled(
+            current is not None
+            and current.data(Qt.ItemDataRole.UserRole) in self.ocr_results_by_image
+        )
+        self.info_label.setText(f"Reference selected: {Path(path).name}. Run OCR before comparing.")
+        self.comparison_results.setPlainText("Reference loaded. Select an image, run OCR, then compare.")
+
+    def compare_reference(self) -> None:
+        item = self.file_list.currentItem()
+        if item is None or self.reference_path is None:
+            return
+        image_key = item.data(Qt.ItemDataRole.UserRole)
+        ocr_json = self.ocr_results_by_image.get(image_key)
+        if ocr_json is None:
+            QMessageBox.information(self, "Run OCR first", "Run OCR on the selected photograph before comparing it with the reference.")
+            return
+        try:
+            report = compare_ocr_to_reference(ocr_json, self.reference_path)
+            report_path = save_comparison_report(report, self.inspection_folder / "results")
+            summary = report["summary"]
+            lines = [
+                f"Expected labels: {summary['expected_count']}",
+                f"Exact matches: {summary['matched_count']}",
+                f"Needs review: {summary['review_count']}",
+                "",
+            ]
+            for row in report["results"]:
+                lines.append(f"{row['status']}  |  {row['expected_label']}")
+                if row["ocr_lines"]:
+                    lines.append("  OCR: " + " / ".join(row["ocr_lines"]))
+                lines.append("  " + row["note"])
+            if report["unmatched_ocr_lines"]:
+                lines.extend(["", "OCR lines not in reference:"])
+                lines.extend("  - " + value for value in report["unmatched_ocr_lines"])
+            lines.extend(["", f"JSON report saved: {report_path.name}"])
+            self.comparison_results.setPlainText("\\n".join(lines))
+            self.info_label.setText("Comparison complete. Review every item against the original panel photograph.")
+        except (RuntimeError, OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Comparison could not run", str(exc))
 
     def show_preview(self, current, previous=None) -> None:
         if current is None:
