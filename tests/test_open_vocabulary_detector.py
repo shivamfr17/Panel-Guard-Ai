@@ -20,6 +20,9 @@ def test_known_phrases_map_to_canonical_classes():
     assert _match_class("terminal block") == "terminal_block"
     assert _match_class("variable frequency drive") == "variable_frequency_drive"
     assert _match_class("unrecognized electrical part") == "unknown_component"
+    assert _match_class("CT") == "current_transformer"
+    assert _match_class("current transformer") == "current_transformer"
+    assert _match_class("this is an unknown electrical part") == "unknown_component"
 
 
 def test_model_paths_are_local():
