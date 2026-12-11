@@ -41,7 +41,7 @@ Panel Guard AI is an inspection aid. It reports visible observations and discrep
 
 ## Minimum system requirements
 
-**Target minimum:** Windows 10/11 64-bit, **8 GB RAM**, and **integrated or dedicated graphics**. The application must not require an RTX GPU to start. Core local inspection features target 8 GB systems; the optional Ollama + Qwen3-VL 2B verification layer may need more memory and is not guaranteed to run well on minimum hardware. These targets still need real-device testing. See [docs/SYSTEM_REQUIREMENTS.md](docs/SYSTEM_REQUIREMENTS.md).
+**Hardware-independent design:** no fixed RAM size, NVIDIA GPU, CUDA installation or dedicated graphics card is required just to open the desktop app. CPU execution is the baseline; supported GPU acceleration is optional. Optional AI models have their own memory, storage, operating-system and runtime requirements, which are checked separately. The currently maintained one-click launcher is for Windows; cross-platform packaging and testing are planned. See [docs/SYSTEM_REQUIREMENTS.md](docs/SYSTEM_REQUIREMENTS.md).
 
 ## Easy Windows setup (recommended)
 
