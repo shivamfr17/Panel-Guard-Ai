@@ -2,18 +2,19 @@
 
 ## Product boundary
 
-Panel Guard AI is a Windows-first desktop inspection aid. Normal inspection must work without internet. Online links are optional conveniences and must not be dependencies of inspection.
+Panel Guard AI is a Windows-first desktop inspection aid. Normal inspection must work without internet. Online links are optional conveniences and must not be dependencies of inspection. The project follows the [zero-cost policy](ZERO_COST_POLICY.md): no paid APIs, subscriptions, cloud compute or paid backend services.
 
 ## Desktop application
 
 - UI: PySide6.
 - Local orchestration: Python services.
-- Image processing: OpenCV.
-- Object detection: YOLO-family model selected and benchmarked for the target dataset.
-- OCR: evaluate Tesseract and PaddleOCR against labelled panel photographs; do not assume one engine wins without measurement.
-- Second visual review: local vision-language model served by Ollama. Qwen3-VL 2B is the initial candidate and must be benchmarked on actual hardware and images.
+- Image processing: OpenCV and Pillow.
+- Object detection: free/open model selected and benchmarked for the target dataset; verify model license before use or redistribution.
+- OCR: evaluate Tesseract and PaddleOCR locally against labelled panel photographs.
+- Second visual review: optional local vision-language model through Ollama. Qwen3-VL 2B is an initial candidate, subject to license and hardware checks. No hosted model API.
 - Local persistence: SQLite plus local image/evidence directories.
-- Reports: PDF generated locally.
+- Reports: PDF generated locally with ReportLab.
+- Packaging: free local tooling such as PyInstaller.
 
 ## Two-layer inspection
 
@@ -21,17 +22,17 @@ Panel Guard AI is a Windows-first desktop inspection aid. Normal inspection must
 2. Layer 2 independently reviews the original image and selected crops alongside Layer 1 findings. It can agree, dispute, add a suspected observation or mark uncertainty.
 3. Reconciliation preserves both layer outputs. Disagreements and low-confidence findings go to human review.
 
-The VLM is not treated as ground truth and must not certify electrical safety.
+The VLM is optional if hardware cannot run it acceptably. The VLM is not ground truth and must not certify electrical safety.
 
 ## Mobile scanner
 
-Planned companion: Flutter Android application. The desktop starts a temporary local receiver and displays a short-lived QR pairing payload. The phone joins the same local network, pairs using a one-time token, and uploads images to the desktop. Receiver is bound to the local interface, validates file type and size, stores uploads in a quarantine/inbox folder, and returns transfer status. No public internet exposure and no automatic cloud uploads.
+Planned companion: Flutter Android application. The desktop starts a temporary local receiver and displays a short-lived QR pairing payload. The phone joins the same local network, pairs using a one-time token, and transfers images to the desktop. Receiver is bound to the local interface, validates file type and size, stores uploads in a local inbox and returns transfer status. No public internet exposure and no automatic cloud uploads.
 
-Fallbacks: USB/manual import and local hotspot.
+Fallbacks: USB/manual import and local hotspot. The mobile companion must not require a paid backend, cloud storage or paid app service.
 
 ## Optional online features
 
-Website, GitHub and Open Collective links open externally. They are not used for inference, storage or account requirements. No inspection image or drawing is uploaded automatically.
+Website, GitHub and community links open externally. They are not used for inference, storage or account requirements. Use free hosting only if available without a paid plan or expiring credit requirement. No inspection image or drawing is uploaded automatically.
 
 ## Data and safety
 
@@ -42,3 +43,13 @@ Website, GitHub and Open Collective links open externally. They are not used for
 - OCR confidence is not a probability of correctness.
 - A photograph cannot establish continuity, terminal connectivity or electrical safety.
 - Human/qualified technician review remains required.
+
+## Zero-cost gate for new features
+
+Before adding any library, model, website, service or integration, check:
+1. Is it free to install and use for the intended purpose?
+2. Is its license compatible with the project and redistribution?
+3. Does it work locally without an API key or paid account?
+4. Does normal operation avoid recurring charges and usage-based billing?
+
+If any answer is no or unclear, do not make it a required dependency. Document the limitation and ask the project owner before considering a paid alternative.
