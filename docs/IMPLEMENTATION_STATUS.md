@@ -23,9 +23,10 @@ Last updated: 2026-12-11
 
 - [ ] YOLO inference adapter and model metadata.
 - [ ] Wire/component/label detection dataset and evaluation.
-- [ ] Wire damage dataset and trained detector.
-- [ ] OCR adapters and benchmark harness.
+- [x] Tesseract OCR adapter: word text, bounding boxes, confidence values, JSON and annotated-image output.
+- [ ] PaddleOCR adapter and OCR benchmark harness.
 - [ ] Reference-file parsing and deterministic QC rules.
+- [ ] Test OCR quality on representative electrical-panel photographs.
 
 ## Milestone 4 — Layer 2 verification
 
@@ -56,4 +57,4 @@ Last updated: 2026-12-11
 
 ## Current truth
 
-The desktop shell, navigation and first local photograph-import/preview workflow are scaffolded in source. AI inference, OCR, database, report generation and mobile transfer are not implemented yet. Do not describe planned features as completed.
+The desktop shell, local photograph import/preview and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. Object detection, PaddleOCR benchmarking, reference comparison, database, report generation and mobile transfer remain unimplemented. OCR output is not proof of correct wiring or electrical safety.
