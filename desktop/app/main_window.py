@@ -5,6 +5,7 @@ from PySide6.QtGui import QPixmap
 from pathlib import Path
 from desktop.services.image_store import create_inspection_folder, import_original_image
 from desktop.services.sqlite_store import initialize_database, create_inspection, add_inspection_photo, list_inspections
+from desktop.services.hardware_info import get_hardware_report
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from PySide6.QtWidgets import (
@@ -127,6 +128,67 @@ class InspectionHistoryPage(QWidget):
                 f'{row["status"]}  |  {created}'
             )
 
+
+class HardwareDiagnosticsPage(QWidget):
+    def __init__(self) -> None:
+        super().__init__()
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setSpacing(14)
+        title = QLabel("Hardware & AI diagnostics")
+        title.setObjectName("page_title")
+        subtitle = QLabel("Check this laptop against Panel Guard AI's minimum hardware targets.")
+        subtitle.setObjectName("muted")
+        self.details = QTextEdit()
+        self.details.setReadOnly(True)
+        self.details.setMinimumHeight(260)
+        self.refresh_button = QPushButton("Refresh hardware scan")
+        self.refresh_button.clicked.connect(self.refresh)
+        layout.addWidget(title)
+        layout.addWidget(subtitle)
+        layout.addWidget(self.refresh_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        layout.addWidget(self.details, 1)
+        self.refresh()
+
+    def refresh(self) -> None:
+        self.refresh_button.setEnabled(False)
+        self.refresh_button.setText("Scanning…")
+        try:
+            report = get_hardware_report()
+            ram_text = "Unknown" if report.ram_gb is None else f"{report.ram_gb:.1f} GB"
+            ram_status = "UNKNOWN" if report.meets_ram_minimum is None else (
+                "MEETS TARGET" if report.meets_ram_minimum else "BELOW TARGET"
+            )
+            gpu_lines = report.graphics_adapters or ["No graphics adapter detected"]
+            lines = [
+                "SYSTEM",
+                f"Operating system: {report.operating_system}",
+                f"Architecture: {report.architecture}",
+                f"Processor logical cores: {report.processors}",
+                "",
+                "MEMORY",
+                f"Installed RAM: {ram_text}",
+                f"8 GB minimum target: {ram_status}",
+                "",
+                "GRAPHICS",
+                f"Graphics category: {report.graphics_type}",
+                *[f"- {name}" for name in gpu_lines],
+                "",
+                "COMPATIBILITY GUIDANCE",
+                report.execution_guidance,
+                "",
+                "IMPORTANT NOTES",
+                *[f"- {note}" for note in report.notes],
+                "",
+                "This scan reports hardware information only. It does not benchmark GPU support, "
+                "available VRAM, model speed or guarantee that the optional VLM can run."
+            ]
+            self.details.setPlainText("\\n".join(lines))
+        except Exception as exc:
+            self.details.setPlainText(f"Hardware scan could not complete: {exc}")
+        finally:
+            self.refresh_button.setEnabled(True)
+            self.refresh_button.setText("Refresh hardware scan")
 
 class PlaceholderPage(QWidget):
     def __init__(self, heading: str, description: str) -> None:
@@ -379,7 +441,8 @@ class MainWindow(QMainWindow):
         self.history_page = InspectionHistoryPage()
         self.pages.addWidget(self.history_page)
         self.pages.addWidget(PlaceholderPage("Mobile scanner", "Pair the Android companion using a temporary QR code and transfer photographs over the same local Wi-Fi network. The receiver is not active yet."))
-        self.pages.addWidget(PlaceholderPage("Settings", "Configure local model paths, OCR engines, storage folders, privacy and application preferences."))
+        self.hardware_page = HardwareDiagnosticsPage()
+        self.pages.addWidget(self.hardware_page)
         self.pages.addWidget(PlaceholderPage("About Panel Guard AI", "An offline-first visual inspection aid. Findings require human verification and do not certify electrical safety."))
         root_layout.addWidget(sidebar)
         root_layout.addWidget(self.pages, 1)
