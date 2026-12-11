@@ -36,6 +36,8 @@ def test_configure_tesseract_uses_explicit_environment_path(tmp_path, monkeypatc
 def test_configure_tesseract_reports_missing_english_data(tmp_path, monkeypatch):
     executable = tmp_path / "tesseract.exe"
     executable.write_bytes(b"test executable")
+    if os.name != "nt":
+        executable.chmod(executable.stat().st_mode | stat.S_IXUSR)
     monkeypatch.setenv("TESSERACT_CMD", str(executable))
     monkeypatch.setattr(ocr_service.shutil, "which", lambda name: None)
     _mock_engine(monkeypatch, languages=("osd",))
