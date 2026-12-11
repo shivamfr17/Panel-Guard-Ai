@@ -140,7 +140,7 @@ class HardwareDiagnosticsPage(QWidget):
         layout.setSpacing(14)
         title = QLabel("Hardware & AI diagnostics")
         title.setObjectName("page_title")
-        subtitle = QLabel("Check this laptop against Panel Guard AI's minimum hardware targets.")
+        subtitle = QLabel("Review this computer's detected hardware and optional AI runtime support.")
         subtitle.setObjectName("muted")
         self.details = QTextEdit()
         self.details.setReadOnly(True)
@@ -159,9 +159,7 @@ class HardwareDiagnosticsPage(QWidget):
         try:
             report = get_hardware_report()
             ram_text = "Unknown" if report.ram_gb is None else f"{report.ram_gb:.1f} GB"
-            ram_status = "UNKNOWN" if report.meets_ram_minimum is None else (
-                "MEETS TARGET" if report.meets_ram_minimum else "BELOW TARGET"
-            )
+            ram_status = "INFORMATION ONLY — no fixed RAM gate"
             gpu_lines = report.graphics_adapters or ["No graphics adapter detected"]
             lines = [
                 "SYSTEM",
@@ -171,7 +169,7 @@ class HardwareDiagnosticsPage(QWidget):
                 "",
                 "MEMORY",
                 f"Installed RAM: {ram_text}",
-                f"8 GB minimum target: {ram_status}",
+                f"RAM policy: {ram_status}",
                 "",
                 "GRAPHICS",
                 f"Graphics category: {report.graphics_type}",
@@ -183,7 +181,7 @@ class HardwareDiagnosticsPage(QWidget):
                 "IMPORTANT NOTES",
                 *[f"- {note}" for note in report.notes],
                 "",
-                "This scan reports hardware information only. It does not benchmark GPU support, "
+                "This scan reports hardware information only. CPU mode is the baseline; GPU acceleration is optional. It does not benchmark GPU support, "
                 "available VRAM, model speed or guarantee that the optional VLM can run."
             ]
             lines.extend(["", "AI RUNTIME CHECKS"])
@@ -524,7 +522,7 @@ class MainWindow(QMainWindow):
         root_layout.addWidget(sidebar)
         root_layout.addWidget(self.pages, 1)
         self.setCentralWidget(root)
-        status = QLabel("●  Local workspace ready     |     OCR: Tesseract (local installation required)")
+        status = QLabel("●  Local workspace ready     |     CPU mode available     |     Optional AI acceleration")
         status.setObjectName("status")
         self.statusBar().addWidget(status, 1)
 
