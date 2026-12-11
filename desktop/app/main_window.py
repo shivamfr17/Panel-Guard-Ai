@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import sqlite3
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QThread, Signal
 from PySide6.QtGui import QPixmap
 from pathlib import Path
 from desktop.services.image_store import create_inspection_folder, import_original_image
@@ -12,8 +12,8 @@ from desktop.services.open_vocabulary_detector import detect_open_vocabulary_com
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from PySide6.QtWidgets import (
-    QFrame, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QFileDialog,
-    QMainWindow, QPushButton, QStackedWidget, QVBoxLayout, QWidget, QMessageBox,
+    QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QFileDialog,
+    QMainWindow, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget, QMessageBox,
     QTextEdit,
 )
 
@@ -38,6 +38,23 @@ QPushButton:disabled { background: #AAB6C2; border-color: #AAB6C2; }
 QLabel#status { color: #526273; padding: 5px 10px; background: #FFFFFF; border-top: 1px solid #E1E6EC; }
 QTextEdit { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 5px; padding: 8px; color: #26394B; }
 """
+
+
+class TaskWorker(QThread):
+    """Run slow local operations without blocking the Qt interface."""
+
+    succeeded = Signal(object)
+    failed = Signal(str)
+
+    def __init__(self, task, parent=None) -> None:
+        super().__init__(parent)
+        self.task = task
+
+    def run(self) -> None:
+        try:
+            self.succeeded.emit(self.task())
+        except Exception as exc:
+            self.failed.emit(f"{type(exc).__name__}: {exc}")
 
 
 class MetricCard(QFrame):
@@ -88,7 +105,7 @@ class DashboardPage(QWidget):
         panel_layout.addWidget(description)
         panel_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
         layout.addWidget(panel)
-        note = QLabel("Tesseract OCR is available for visible text extraction. Object/damage detection and reference comparison are not connected yet.")
+        note = QLabel("Use local OCR to read visible labels, compare extracted text with a supplied CSV/XLSX reference, and review optional component proposals. All findings need human verification.")
         note.setObjectName("muted")
         layout.addWidget(note)
         layout.addStretch(1)
@@ -216,6 +233,10 @@ class NewInspectionPage(QWidget):
         self.inspection_folder = None
         self.reference_path = None
         self.ocr_results_by_image = {}
+        self.ocr_text_by_image = {}
+        self.comparison_output_by_image = {}
+        self.component_output_by_image = {}
+        self._worker = None
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(12)
@@ -226,29 +247,30 @@ class NewInspectionPage(QWidget):
         layout.addWidget(title)
         layout.addWidget(subtitle)
 
-        toolbar = QHBoxLayout()
+        toolbar = QGridLayout()
+        toolbar.setHorizontalSpacing(8)
+        toolbar.setVerticalSpacing(8)
         self.add_button = QPushButton("＋  Add photographs")
         self.add_button.clicked.connect(self.add_photographs)
-        toolbar.addWidget(self.add_button)
+        toolbar.addWidget(self.add_button, 0, 0)
         self.ocr_button = QPushButton("Run OCR on selected image")
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
-        toolbar.addWidget(self.ocr_button)
+        toolbar.addWidget(self.ocr_button, 0, 1)
         self.reference_button = QPushButton("Choose CSV/XLSX reference")
         self.reference_button.clicked.connect(self.choose_reference)
-        toolbar.addWidget(self.reference_button)
+        toolbar.addWidget(self.reference_button, 0, 2)
         self.compare_button = QPushButton("Compare with reference")
         self.compare_button.clicked.connect(self.compare_reference)
         self.compare_button.setEnabled(False)
-        toolbar.addWidget(self.compare_button)
+        toolbar.addWidget(self.compare_button, 1, 0)
         self.component_button = QPushButton("Run Grounding DINO component scan")
         self.component_button.clicked.connect(self.run_component_scan)
         self.component_button.setEnabled(False)
-        toolbar.addWidget(self.component_button)
+        toolbar.addWidget(self.component_button, 1, 1, 1, 2)
         self.count_label = QLabel("No photographs added")
         self.count_label.setObjectName("muted")
-        toolbar.addWidget(self.count_label)
-        toolbar.addStretch(1)
+        toolbar.addWidget(self.count_label, 1, 3)
         layout.addLayout(toolbar)
 
         content = QHBoxLayout()
@@ -263,31 +285,23 @@ class NewInspectionPage(QWidget):
         content.addWidget(self.preview, 2)
         layout.addLayout(content, 3)
 
-        results_heading = QLabel("OCR text results")
-        results_heading.setStyleSheet("font-weight: 650; color: #172B45;")
-        layout.addWidget(results_heading)
+        self.result_tabs = QTabWidget()
+        self.result_tabs.setDocumentMode(True)
         self.results = QTextEdit()
         self.results.setReadOnly(True)
         self.results.setPlaceholderText("OCR output appears here. Text extraction does not verify wiring or electrical safety.")
-        self.results.setMaximumHeight(120)
-        layout.addWidget(self.results)
-        comparison_heading = QLabel("Reference comparison")
-        comparison_heading.setStyleSheet("font-weight: 650; color: #172B45;")
-        layout.addWidget(comparison_heading)
         self.comparison_results = QTextEdit()
         self.comparison_results.setReadOnly(True)
-        self.comparison_results.setPlaceholderText("Choose a CSV/XLSX reference file, run OCR, then compare. Not-found labels require human review.")
-        self.comparison_results.setMaximumHeight(150)
-        layout.addWidget(self.comparison_results)
-        component_heading = QLabel("Third AI: open-vocabulary component proposals")
-        component_heading.setStyleSheet("font-weight: 650; color: #172B45;")
-        layout.addWidget(component_heading)
+        self.comparison_results.setPlaceholderText("Choose a CSV/XLSX reference, run OCR, then compare. Not-found labels require human review.")
         self.component_results = QTextEdit()
         self.component_results.setReadOnly(True)
-        self.component_results.setPlaceholderText("Grounding DINO proposals will appear here when its local code, config and weights are installed.")
-        self.component_results.setMaximumHeight(130)
-        layout.addWidget(self.component_results)
-        self.info_label = QLabel("Tesseract OCR must be installed separately on Windows. Original photographs are never modified.")
+        self.component_results.setPlaceholderText("Optional Grounding DINO proposals appear here when its local code, config and weights are installed.")
+        self.result_tabs.addTab(self.results, "OCR results")
+        self.result_tabs.addTab(self.comparison_results, "Reference comparison")
+        self.result_tabs.addTab(self.component_results, "Component proposals")
+        self.result_tabs.setMinimumHeight(145)
+        layout.addWidget(self.result_tabs, 1)
+        self.info_label = QLabel("OCR engine status is checked when OCR starts. Original photographs are never modified.")
         self.info_label.setObjectName("muted")
         layout.addWidget(self.info_label)
 
@@ -336,47 +350,83 @@ class NewInspectionPage(QWidget):
         elif imported:
             self.info_label.setText(f"Imported {imported} original image(s). Select one and run OCR.")
 
+    def _start_background_task(self, task, busy_button, busy_text, normal_text, on_success, on_failure):
+        if self._worker is not None and self._worker.isRunning():
+            return
+        for widget in (
+            self.add_button, self.ocr_button, self.reference_button,
+            self.compare_button, self.component_button, self.file_list,
+        ):
+            widget.setEnabled(False)
+        busy_button.setText(busy_text)
+        self.info_label.setText("Working locally in the background. The window remains responsive.")
+        worker = TaskWorker(task, self)
+        self._worker = worker
+        worker.succeeded.connect(on_success)
+        worker.failed.connect(on_failure)
+        worker.finished.connect(lambda: self._finish_background_task(busy_button, normal_text))
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def _finish_background_task(self, busy_button, normal_text) -> None:
+        self._worker = None
+        busy_button.setText(normal_text)
+        self.add_button.setEnabled(True)
+        self.file_list.setEnabled(True)
+        self.reference_button.setEnabled(True)
+        has_images = self.file_list.count() > 0
+        self.ocr_button.setEnabled(has_images)
+        self.component_button.setEnabled(has_images)
+        current = self.file_list.currentItem()
+        current_key = current.data(Qt.ItemDataRole.UserRole) if current else None
+        self.compare_button.setEnabled(
+            self.reference_path is not None and current_key in self.ocr_results_by_image
+        )
+
     def run_ocr(self) -> None:
         item = self.file_list.currentItem()
         if item is None or self.inspection_folder is None:
             return
-        self.ocr_button.setEnabled(False)
-        self.ocr_button.setText("Running OCR…")
-        try:
-            result = run_tesseract_ocr(
-                item.data(Qt.ItemDataRole.UserRole), self.inspection_folder / "results"
-            )
-            image_key = item.data(Qt.ItemDataRole.UserRole)
+        image_key = item.data(Qt.ItemDataRole.UserRole)
+        output_dir = self.inspection_folder / "results"
+
+        def on_success(result):
             self.ocr_results_by_image[image_key] = result["json_path"]
-            self.compare_button.setEnabled(self.reference_path is not None)
-            self.results.setPlainText(result["text"] or "(No readable text detected.)")
+            self.ocr_text_by_image[image_key] = result["text"]
+            if self._current_image_key() == image_key:
+                self.results.setPlainText(result["text"] or "(No readable text detected.)")
+                self.compare_button.setEnabled(self.reference_path is not None)
+                self.result_tabs.setCurrentWidget(self.results)
             self.info_label.setText(
-                f"OCR complete: {result['word_count']} word(s). JSON and annotated image saved locally."
+                f"OCR complete: {result['word_count']} text item(s). "
+                f"Engine {result['engine_version']} at {result['engine_path']}. "
+                "Review readings against the original photograph."
             )
-            QMessageBox.information(
-                self, "OCR complete",
-                f"Extracted {result['word_count']} text item(s).\n\n"
-                "Review readings carefully. OCR can misread labels and cannot verify wiring."
-            )
-        except (RuntimeError, OSError, ValueError) as exc:
-            QMessageBox.warning(self, "OCR could not run", str(exc))
-            self.info_label.setText("OCR did not complete. Check the Tesseract installation.")
-        finally:
-            self.ocr_button.setEnabled(self.file_list.count() > 0)
-            self.ocr_button.setText("Run OCR on selected image")
+
+        def on_failure(message):
+            QMessageBox.warning(self, "OCR could not run", message)
+            self.info_label.setText("OCR did not complete. Review the Tesseract diagnostic message.")
+
+        self._start_background_task(
+            lambda: run_tesseract_ocr(image_key, output_dir),
+            self.ocr_button, "Running OCR…", "Run OCR on selected image",
+            on_success, on_failure,
+        )
 
     def run_component_scan(self) -> None:
         item = self.file_list.currentItem()
-        if item is None:
+        if item is None or self.inspection_folder is None:
             return
-        self.component_button.setEnabled(False)
-        self.component_button.setText("Scanning components…")
-        try:
-            image_path = item.data(Qt.ItemDataRole.UserRole)
-            proposals = detect_open_vocabulary_components(image_path)
-            overlay_path = save_proposal_overlay(
-                image_path, proposals, self.inspection_folder / "results"
-            )
+        image_key = item.data(Qt.ItemDataRole.UserRole)
+        output_dir = self.inspection_folder / "results"
+
+        def task():
+            proposals = detect_open_vocabulary_components(image_key)
+            overlay_path = save_proposal_overlay(image_key, proposals, output_dir)
+            return proposals, overlay_path
+
+        def on_success(result):
+            proposals, overlay_path = result
             lines = [
                 f"Proposals: {len(proposals)}",
                 "All Grounding DINO proposals require human confirmation.",
@@ -388,22 +438,29 @@ class NewInspectionPage(QWidget):
                     f"box=({proposal.x1:.0f}, {proposal.y1:.0f}, {proposal.x2:.0f}, {proposal.y2:.0f})"
                 )
             lines.extend(["", f"Annotated review image saved: {overlay_path.name}"])
-            self.component_results.setPlainText("\n".join(lines))
-            overlay = QPixmap(str(overlay_path))
-            if not overlay.isNull():
-                self.preview.setPixmap(overlay.scaled(
-                    self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                ))
+            output_text = "\n".join(lines)
+            self.component_output_by_image[image_key] = output_text
+            if self._current_image_key() == image_key:
+                self.component_results.setPlainText(output_text)
+                overlay = QPixmap(str(overlay_path))
+                if not overlay.isNull():
+                    self.preview.setPixmap(overlay.scaled(
+                        self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    ))
+                self.result_tabs.setCurrentWidget(self.component_results)
             self.info_label.setText(
-                f"Grounding DINO proposed {len(proposals)} component region(s). Verify each against the photo."
+                f"Grounding DINO proposed {len(proposals)} region(s). Verify each against the original photo."
             )
-        except (RuntimeError, OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Component scan unavailable", str(exc))
-            self.component_results.setPlainText(str(exc))
-        finally:
-            self.component_button.setEnabled(self.file_list.count() > 0)
-            self.component_button.setText("Run Grounding DINO component scan")
+
+        def on_failure(message):
+            self.component_results.setPlainText(message)
+            QMessageBox.warning(self, "Component scan unavailable", message)
+
+        self._start_background_task(
+            task, self.component_button, "Scanning components…",
+            "Run Grounding DINO component scan", on_success, on_failure,
+        )
     def choose_reference(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose wire-label reference", "",
@@ -412,13 +469,13 @@ class NewInspectionPage(QWidget):
         if not path:
             return
         self.reference_path = path
+        self.comparison_output_by_image.clear()
         current = self.file_list.currentItem()
-        self.compare_button.setEnabled(
-            current is not None
-            and current.data(Qt.ItemDataRole.UserRole) in self.ocr_results_by_image
-        )
+        current_key = current.data(Qt.ItemDataRole.UserRole) if current else None
+        self.compare_button.setEnabled(current_key in self.ocr_results_by_image)
         self.info_label.setText(f"Reference selected: {Path(path).name}. Run OCR before comparing.")
         self.comparison_results.setPlainText("Reference loaded. Select an image, run OCR, then compare.")
+        self.result_tabs.setCurrentWidget(self.comparison_results)
 
     def compare_reference(self) -> None:
         item = self.file_list.currentItem()
@@ -448,21 +505,48 @@ class NewInspectionPage(QWidget):
                 lines.extend(["", "OCR lines not in reference:"])
                 lines.extend("  - " + value for value in report["unmatched_ocr_lines"])
             lines.extend(["", f"JSON report saved: {report_path.name}"])
-            self.comparison_results.setPlainText("\n".join(lines))
+            comparison_text = "\n".join(lines)
+            self.comparison_output_by_image[image_key] = comparison_text
+            self.comparison_results.setPlainText(comparison_text)
+            self.result_tabs.setCurrentWidget(self.comparison_results)
             self.info_label.setText("Comparison complete. Review every item against the original panel photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Comparison could not run", str(exc))
+
+    def _current_image_key(self):
+        current = self.file_list.currentItem()
+        return current.data(Qt.ItemDataRole.UserRole) if current else None
 
     def show_preview(self, current, previous=None) -> None:
         if current is None:
             self.preview.setText("Select a photograph to preview")
             self.preview.setPixmap(QPixmap())
+            self.results.clear()
+            self.comparison_results.clear()
+            self.component_results.clear()
+            self.compare_button.setEnabled(False)
             return
-        pixmap = QPixmap(current.data(Qt.ItemDataRole.UserRole))
+        image_key = current.data(Qt.ItemDataRole.UserRole)
+        pixmap = QPixmap(image_key)
         if pixmap.isNull():
             self.preview.setText("Preview unavailable")
-            return
-        self.preview.setPixmap(pixmap.scaled(self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+        else:
+            self.preview.setPixmap(pixmap.scaled(
+                self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
+        self.results.setPlainText(
+            self.ocr_text_by_image.get(image_key, "No OCR result for this photograph yet.")
+        )
+        self.comparison_results.setPlainText(
+            self.comparison_output_by_image.get(image_key, "No reference comparison for this photograph yet.")
+        )
+        self.component_results.setPlainText(
+            self.component_output_by_image.get(image_key, "No component proposal scan for this photograph yet.")
+        )
+        self.compare_button.setEnabled(
+            self.reference_path is not None and image_key in self.ocr_results_by_image
+        )
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
@@ -480,7 +564,7 @@ class MainWindow(QMainWindow):
         initialize_database()
         self.setWindowTitle("Panel Guard AI")
         self.resize(1280, 800)
-        self.setMinimumSize(1000, 650)
+        self.setMinimumSize(900, 600)
         self.setStyleSheet(APP_STYLE)
         root = QWidget()
         root.setObjectName("root")
