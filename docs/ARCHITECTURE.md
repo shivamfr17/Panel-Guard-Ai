@@ -4,6 +4,10 @@
 
 Panel Guard AI is a Windows-first desktop inspection aid. Normal inspection must work without internet. Online links are optional conveniences and must not be dependencies of inspection. The project follows the [zero-cost policy](ZERO_COST_POLICY.md): no paid APIs, subscriptions, cloud compute or paid backend services.
 
+## Hardware support
+
+Target minimum is Windows 10/11 64-bit, 8 GB RAM, and integrated or dedicated graphics. Core inspection must remain accessible without CUDA. The selected AI stack remains unchanged; the optional Qwen3-VL 2B verification layer is gated by measured resource availability. See [SYSTEM_REQUIREMENTS.md](SYSTEM_REQUIREMENTS.md). Compatibility is pending real hardware benchmarks.
+
 ## Desktop application
 
 - UI: PySide6.
