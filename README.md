@@ -39,6 +39,10 @@ docs/                   # Architecture, setup and project decisions
 
 Panel Guard AI is an inspection aid. It reports visible observations and discrepancies for human review. A photograph cannot establish electrical continuity, prove that a conductor is disconnected, or certify electrical safety. Uncertain findings must remain reviewable.
 
+## Minimum system requirements
+
+**Target minimum:** Windows 10/11 64-bit, **8 GB RAM**, and **integrated or dedicated graphics**. The application must not require an RTX GPU to start. Core local inspection features target 8 GB systems; the optional Ollama + Qwen3-VL 2B verification layer may need more memory and is not guaranteed to run well on minimum hardware. These targets still need real-device testing. See [docs/SYSTEM_REQUIREMENTS.md](docs/SYSTEM_REQUIREMENTS.md).
+
 ## Development setup
 
 Python 3.11 or newer is recommended.
