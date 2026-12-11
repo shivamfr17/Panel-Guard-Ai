@@ -59,6 +59,10 @@ The desktop shell is designed to start without downloading AI models. The Python
 
 OCR currently extracts visible English text, word boxes and engine confidence values. It does not identify damaged wires, verify connections or certify electrical safety. Model runtimes and weights will be installed as a separate, documented setup step.
 
+## AI model setup
+
+Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.md). Run the read-only preflight script with ` .\\scripts\\check_ai_setup.ps1` from the repository root. It checks local prerequisites without installing or downloading anything.
+
 ## Third AI layer: Grounding DINO
 
 An optional open-vocabulary component-proposal model is connected to the New Inspection screen. It can prompt for electrical component names and return candidate boxes for human review. It requires a separately installed local Grounding DINO codebase, config and checkpoint; no model is downloaded automatically. It is not yet validated on electrical cabinet images. See [docs/THIRD_AI_LAYER.md](docs/THIRD_AI_LAYER.md).
