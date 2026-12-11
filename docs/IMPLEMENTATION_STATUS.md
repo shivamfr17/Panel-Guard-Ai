@@ -25,7 +25,9 @@ Last updated: 2026-12-11
 - [ ] Wire/component/label detection dataset and evaluation.
 - [x] Tesseract OCR adapter: word text, bounding boxes, confidence values, JSON and annotated-image output.
 - [ ] PaddleOCR adapter and OCR benchmark harness.
-- [ ] Reference-file parsing and deterministic QC rules.
+- [x] Initial CSV/XLSX reference-label loader and conservative exact-line comparison service.
+- [ ] Connect reference comparison to the desktop inspection screen.
+- [ ] Add deterministic QC rules beyond exact label matching.
 - [ ] Test OCR quality on representative electrical-panel photographs.
 
 ## Milestone 4 — Layer 2 verification
@@ -57,4 +59,4 @@ Last updated: 2026-12-11
 
 ## Current truth
 
-The desktop shell, local photograph import/preview and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. Object detection, PaddleOCR benchmarking, reference comparison, database, report generation and mobile transfer remain unimplemented. OCR output is not proof of correct wiring or electrical safety.
+The desktop shell, local photograph import/preview and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. Object detection, PaddleOCR benchmarking, desktop UI integration for reference comparison, database, report generation and mobile transfer remain unimplemented. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
