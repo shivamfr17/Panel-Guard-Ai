@@ -13,9 +13,11 @@ Last updated: 2026-12-11
 
 ## Milestone 2 — Local image intake
 
-- [ ] Image import and validation.
-- [ ] Original-image preservation and local project folders.
-- [ ] Image preview and inspection workspace.
+- [x] Image import for JPG/JPEG/PNG/BMP/WEBP with a 40 MB per-file limit.
+- [x] Original-image copy into a local inspection workspace.
+- [x] Basic image preview and imported-file list.
+- [ ] Inspection metadata and project naming.
+- [ ] Add reference-document import.
 
 ## Milestone 3 — Layer 1 inspection
 
@@ -54,4 +56,4 @@ Last updated: 2026-12-11
 
 ## Current truth
 
-The desktop shell and navigation are scaffolded in source. AI inference, OCR, database, report generation and mobile transfer are not implemented yet. Do not describe planned features as completed.
+The desktop shell, navigation and first local photograph-import/preview workflow are scaffolded in source. AI inference, OCR, database, report generation and mobile transfer are not implemented yet. Do not describe planned features as completed.
