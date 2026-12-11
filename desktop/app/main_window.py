@@ -202,9 +202,7 @@ class HardwareDiagnosticsPage(QWidget):
         worker = TaskWorker(lambda: (get_hardware_report(), run_ai_runtime_checks()), self)
         self._worker = worker
         worker.succeeded.connect(self._show_report)
-        worker.failed.connect(
-            lambda message: self.details.setPlainText(f"Hardware scan could not complete: {message}")
-        )
+        worker.failed.connect(self._show_failure)
         worker.finished.connect(self._finish_refresh)
         worker.finished.connect(worker.deleteLater)
         worker.start()
@@ -243,6 +241,9 @@ class HardwareDiagnosticsPage(QWidget):
             lines.extend(f"- {detail}" for detail in check.details)
         self.details.setPlainText("\n".join(lines))
 
+    def _show_failure(self, message: str) -> None:
+        self.details.setPlainText(f"Hardware scan could not complete: {message}")
+
     def _finish_refresh(self) -> None:
         self._worker = None
         self.refresh_button.setEnabled(True)
@@ -273,6 +274,10 @@ class NewInspectionPage(QWidget):
         self.comparison_output_by_image = {}
         self.component_output_by_image = {}
         self._worker = None
+        self._worker_success_callback = None
+        self._worker_failure_callback = None
+        self._busy_button = None
+        self._normal_button_text = ""
         layout = QVBoxLayout(self)
         layout.setContentsMargins(28, 24, 28, 24)
         layout.setSpacing(12)
@@ -398,15 +403,35 @@ class NewInspectionPage(QWidget):
         self.info_label.setText("Working locally in the background. The window remains responsive.")
         worker = TaskWorker(task, self)
         self._worker = worker
-        worker.succeeded.connect(on_success)
-        worker.failed.connect(on_failure)
-        worker.finished.connect(lambda: self._finish_background_task(busy_button, normal_text))
+        self._worker_success_callback = on_success
+        self._worker_failure_callback = on_failure
+        self._busy_button = busy_button
+        self._normal_button_text = normal_text
+        worker.succeeded.connect(self._handle_task_success)
+        worker.failed.connect(self._handle_task_failure)
+        worker.finished.connect(self._handle_task_finished)
         worker.finished.connect(worker.deleteLater)
         worker.start()
 
-    def _finish_background_task(self, busy_button, normal_text) -> None:
+    def _handle_task_success(self, result) -> None:
+        if self._worker_success_callback is not None:
+            self._worker_success_callback(result)
+
+    def _handle_task_failure(self, message: str) -> None:
+        if self._worker_failure_callback is not None:
+            self._worker_failure_callback(message)
+
+    def _handle_task_finished(self) -> None:
+        self._finish_background_task()
+
+    def _finish_background_task(self) -> None:
+        busy_button = self._busy_button
         self._worker = None
-        busy_button.setText(normal_text)
+        self._worker_success_callback = None
+        self._worker_failure_callback = None
+        self._busy_button = None
+        if busy_button is not None:
+            busy_button.setText(self._normal_button_text)
         self.add_button.setEnabled(True)
         self.file_list.setEnabled(True)
         self.reference_button.setEnabled(True)
