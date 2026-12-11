@@ -62,9 +62,9 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Milestone 7 — Packaging and quality
 
-- [x] Cross-platform hardware information detection (RAM, OS, CPU count and graphics adapters).
-- [x] Settings page hardware diagnostics against the 8 GB RAM + graphics-adapter target.
-- [ ] Verify detection on Windows 10/11 systems with Intel/AMD integrated and NVIDIA/AMD dedicated graphics.
+- [x] Cross-platform hardware information detection (RAM, OS, CPU count and graphics adapters), with CPU fallback.
+- [x] Settings page hardware diagnostics with no fixed RAM/GPU pass-fail gate.
+- [ ] Verify detection on Windows 10/11 systems with Intel/AMD integrated and NVIDIA/AMD dedicated graphics; add representative Linux/macOS UI tests.
 - [ ] Benchmark selected models and confirm CPU/GPU execution compatibility and VRAM requirements.
 
 - [ ] Windows packaging and offline dependency/model bundle.
@@ -74,4 +74,4 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Current truth
 
-The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. A cabinet component class catalog and YOLO inference adapter are scaffolded, but no trained cabinet-specific weights or annotated dataset exist yet. An optional Grounding DINO open-vocabulary proposal adapter is connected to the inspection UI, but its code, config and checkpoint must be installed locally before use and its proposals are not yet accuracy-validated. PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. Hardware detection and local AI runtime checks are implemented in source but still need validation on supported Windows laptop configurations; model inference, acceleration and performance have not been benchmarked. Runtime checks never download model weights. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
+The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and a first Tesseract OCR adapter are scaffolded in source. The OCR adapter requires the separate Tesseract Windows application and has not yet been run on the target laptop or validated against the project's panel-photo dataset. A cabinet component class catalog and YOLO inference adapter are scaffolded, but no trained cabinet-specific weights or annotated dataset exist yet. An optional Grounding DINO open-vocabulary proposal adapter is connected to the inspection UI, but its code, config and checkpoint must be installed locally before use and its proposals are not yet accuracy-validated. PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. Hardware detection is designed to be advisory rather than a hardware gate, and CPU is the baseline fallback. Automated unit tests cover adapter classification and no-fixed-RAM behavior. Actual detection still needs validation on representative Windows, Linux and macOS computers; GPU backend integration, model inference and performance have not been benchmarked. Runtime checks never download model weights. The reference comparison service exists as a standalone module but has not been run on the target laptop. OCR output is not proof of correct wiring or electrical safety.
