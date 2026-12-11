@@ -1,0 +1,67 @@
+# Electrical cabinet component detection scope
+
+## Goal
+
+Detect and localize visible components throughout an electrical control cabinet, including devices mounted at different positions on DIN rails, door-mounted controls, wiring and cable-management hardware. Each detection should have a bounding box, class name and model confidence. Findings needing visual confirmation must be marked for review.
+
+## Initial class taxonomy
+
+The canonical machine-readable list is in desktop/services/component_catalog.py.
+
+### Protection and switching
+MCB, MCCB, RCBO, RCD/RCCB, isolator/disconnector, fuse holder, fuse, motor-protection circuit breaker, surge-protection device and changeover switch.
+
+### Control and motor equipment
+Contactor, thermal overload relay, control relay, interface relay, timer relay, safety relay, soft starter, variable-frequency drive (VFD) and motor starter.
+
+### Automation and power
+PLC, PLC I/O module, switch-mode power supply, control transformer and HMI.
+
+### Termination and distribution
+Terminal block, PE terminal block, neutral terminal block, distribution block, busbar and DIN rail.
+
+### Wiring and cable management
+Wire/conductor, wire marker/ferrule label, cable duct, cable gland, cable connector and earth bar.
+
+### Panel controls and indication
+Push button, emergency-stop button, selector switch, pilot/indicator lamp, panel meter and current transformer.
+
+### Cabinet accessories
+Cabinet fan, thermostat, heater and door interlock.
+
+An unknown_component class is reserved for visible equipment the model cannot confidently identify. It is a request for human identification, not a guessed component name.
+
+## Important distinction: detection versus identification
+
+- A bounding box says where a visible object appears.
+- A class label is a model prediction, not proof of the component's electrical function or rating.
+- Similar-looking devices may need a close-up photograph, readable front label or reference document.
+- A wire crossing another wire does not prove an electrical connection.
+- Detecting a terminal block does not prove which conductor is connected to which terminal.
+- A photograph cannot verify continuity, torque, internal contacts, live/dead state or electrical safety.
+
+## Dataset required before reliable detection
+
+A class catalog is not a trained detector. The team must collect representative cabinet photographs and annotate every visible instance with a bounding box and one canonical class name. Include:
+
+- Different manufacturers, product families, sizes, colours and mounting orientations.
+- Full-cabinet photographs and close-up crops.
+- Components at the top, middle and bottom of the cabinet, including crowded DIN-rail rows.
+- Occlusion, glare, shadows, blur, low light and partially hidden components.
+- Negative/background examples and examples where the correct label is unknown_component.
+- Multiple cabinets and sites split between train, validation and test sets; do not put near-duplicate photos of the same cabinet in different splits.
+
+Do not train or report a class as supported if it has too few diverse labelled examples. Report per-class precision, recall and mAP, plus missed-component review on complete cabinet images.
+
+## Annotation rules
+
+1. Draw a tight box around each visible component body. Do not merge adjacent devices into one box.
+2. Use a consistent rule for assemblies: label separately only when the component is a separately identifiable physical unit in the image.
+3. For a multi-pole breaker, label the complete breaker as one instance, not each pole.
+4. For a row of terminal blocks, annotate each distinct block if boundaries are visible; otherwise annotate the visible group and mark it for review until the policy is resolved.
+5. Wires are long and overlapping. Use a separate segmentation/line-tracing task later if boxes are not useful; do not claim wire connectivity from bounding boxes.
+6. If identity is visually ambiguous, use unknown_component or mark the annotation as difficult. Never guess based on position alone.
+
+## Current implementation status
+
+The canonical class catalog and a local Ultralytics inference adapter are scaffolded. The adapter requires a trained models/panel_components.pt file or a path supplied by PANEL_GUARD_YOLO_MODEL. No trained weights or cabinet-photo dataset are included yet, and no component detection accuracy is claimed.
