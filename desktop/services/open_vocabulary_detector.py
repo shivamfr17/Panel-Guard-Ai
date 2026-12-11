@@ -160,3 +160,35 @@ def detect_open_vocabulary_components(
             )
         )
     return proposals
+
+
+def save_proposal_overlay(
+    image_path: str | Path,
+    proposals: list[OpenVocabularyProposal],
+    output_dir: str | Path,
+) -> Path:
+    """Save a review overlay separately; never modify the original photograph."""
+    try:
+        import cv2
+    except ImportError as exc:
+        raise RuntimeError("OpenCV is required to save the component proposal overlay.") from exc
+
+    source = cv2.imread(str(image_path))
+    if source is None:
+        raise ValueError(f"Could not decode image: {image_path}")
+    for item in proposals:
+        start = (int(item.x1), int(item.y1))
+        end = (int(item.x2), int(item.y2))
+        cv2.rectangle(source, start, end, (35, 110, 210), 2)
+        label = f"{item.display_name} {item.confidence:.2f}"
+        y = max(20, start[1] - 8)
+        cv2.putText(
+            source, label, (start[0], y),
+            cv2.FONT_HERSHEY_SIMPLEX, 0.48, (35, 110, 210), 1, cv2.LINE_AA,
+        )
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    output_path = destination / f"{Path(image_path).stem}_groundingdino_review.png"
+    if not cv2.imwrite(str(output_path), source):
+        raise OSError(f"Could not save annotated image: {output_path}")
+    return output_path
