@@ -8,6 +8,10 @@ Offline-first visual inspection software for electrical control panels.
 
 This repository is the new implementation. The legacy EAGLE-EYE repository is kept separate and unchanged.
 
+## Zero-cost commitment
+
+The target software cost is **₹0**. The core app is designed around free/open-source software and local processing. No paid APIs, subscriptions, cloud compute, paid databases or paid backend services may be introduced without explicit approval. See [docs/ZERO_COST_POLICY.md](docs/ZERO_COST_POLICY.md).
+
 ## Product direction
 
 - Windows desktop application built with Python and PySide6.
@@ -53,7 +57,7 @@ OCR currently extracts visible English text, word boxes and engine confidence va
 
 ## Reference comparison
 
-The first conservative comparison service accepts CSV and XLSX reference lists. See [docs/REFERENCE_COMPARISON.md](docs/REFERENCE_COMPARISON.md) and the [sample wire reference](examples/sample_wire_reference.csv). The service currently runs as a Python module and is not yet connected to the desktop UI.
+The first conservative comparison service accepts CSV and XLSX reference lists and is connected to the New Inspection screen. See [docs/REFERENCE_COMPARISON.md](docs/REFERENCE_COMPARISON.md) and the [sample wire reference](examples/sample_wire_reference.csv).
 
 ## Current implementation status
 
