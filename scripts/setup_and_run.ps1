@@ -11,6 +11,7 @@ function Write-Step([string]$Message) {
 function Find-Tesseract {
     $cmd = Get-Command tesseract -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
+
     $candidates = @(
         "$env:ProgramFiles\Tesseract-OCR\tesseract.exe",
         "${env:ProgramFiles(x86)}\Tesseract-OCR\tesseract.exe",
@@ -19,58 +20,70 @@ function Find-Tesseract {
         "C:\tools\Tesseract-OCR\tesseract.exe"
     )
     foreach ($candidate in $candidates) {
-        if (Test-Path $candidate) { return $candidate }
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+    return $null
+}
+
+function Get-CompatiblePython {
+    $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
+    if ($pyLauncher) {
+        $versionText = (& $pyLauncher.Source -3 --version 2>$null) -join " "
+        if ($LASTEXITCODE -eq 0 -and $versionText -match "Python\s+(\d+)\.(\d+)") {
+            $major = [int]$Matches[1]
+            $minor = [int]$Matches[2]
+            if ($major -gt 3 -or ($major -eq 3 -and $minor -ge 11)) {
+                return [pscustomobject]@{ Executable = $pyLauncher.Source; Arguments = @("-3") }
+            }
+        }
+    }
+
+    $pythonCommand = Get-Command python -ErrorAction SilentlyContinue
+    if ($pythonCommand) {
+        $versionText = (& $pythonCommand.Source --version 2>$null) -join " "
+        if ($LASTEXITCODE -eq 0 -and $versionText -match "Python\s+(\d+)\.(\d+)") {
+            $major = [int]$Matches[1]
+            $minor = [int]$Matches[2]
+            if ($major -gt 3 -or ($major -eq 3 -and $minor -ge 11)) {
+                return [pscustomobject]@{ Executable = $pythonCommand.Source; Arguments = @() }
+            }
+        }
     }
     return $null
 }
 
 try {
-    Write-Host "PANEL GUARD AI - FIRST-TIME SETUP + LAUNCH" -ForegroundColor Green
-    Write-Host "This installs the desktop app and OCR prerequisites. Large optional AI models are NOT downloaded."
+    Write-Host "PANEL GUARD AI - SETUP + LAUNCH" -ForegroundColor Green
+    Write-Host "Core desktop mode works without Tesseract or optional AI model weights."
     Write-Host "Project folder: $ProjectRoot"
 
-    Write-Step "Checking Windows package manager"
     $wingetAvailable = [bool](Get-Command winget -ErrorAction SilentlyContinue)
-    if ($wingetAvailable) {
-        Write-Host "winget is available."
-    } else {
-        Write-Host "winget is unavailable. Existing Python and Tesseract installations will still be used."
-    }
 
-    Write-Step "Checking Python 3.11"
-    $pythonLauncher = Get-Command py -ErrorAction SilentlyContinue
-    $python311 = $false
-    if ($pythonLauncher) {
-        & py -3.11 --version 2>$null
-        $python311 = ($LASTEXITCODE -eq 0)
-    }
-
-    if (-not $python311) {
+    Write-Step "Checking Python 3.11 or newer"
+    $pythonInfo = Get-CompatiblePython
+    if (-not $pythonInfo) {
         if (-not $wingetAvailable) {
-            throw "Python 3.11 is missing and winget is unavailable. Install Python 3.11, then rerun this launcher."
+            throw "Python 3.11 or newer was not found and winget is unavailable. Install Python 3.11+ and rerun this launcher."
         }
-        Write-Host "Python 3.11 is missing. Installing it with winget..." -ForegroundColor Yellow
+        Write-Host "Installing Python 3.11 with winget..." -ForegroundColor Yellow
         winget install --id Python.Python.3.11 -e --accept-package-agreements --accept-source-agreements
-        if ($LASTEXITCODE -ne 0) { throw "Python 3.11 installation failed. Check the winget message and retry." }
+        if ($LASTEXITCODE -ne 0) { throw "Python installation failed. Check the winget message and retry." }
+        $pythonInfo = Get-CompatiblePython
     }
-
-    $pythonLauncher = Get-Command py -ErrorAction SilentlyContinue
-    if (-not $pythonLauncher) {
-        throw "Python was installed, but the 'py' launcher is not visible yet. Close VS Code, reopen it, and double-click START_PANEL_GUARD.bat again."
+    if (-not $pythonInfo) {
+        throw "Python 3.11+ is still unavailable. Close and reopen VS Code after installation, then rerun this launcher."
     }
-    & py -3.11 --version
-    if ($LASTEXITCODE -ne 0) { throw "Python 3.11 is still unavailable. Restart Windows/VS Code and retry." }
+    $pythonArgs = $pythonInfo.Arguments
+    & $pythonInfo.Executable @pythonArgs --version
+    if ($LASTEXITCODE -ne 0) { throw "Could not launch the detected Python interpreter." }
 
     Write-Step "Checking Tesseract OCR"
     $tesseractPath = Find-Tesseract
-    if (-not $tesseractPath) {
-        if (-not $wingetAvailable) {
-            throw "Tesseract was not found and winget is unavailable. Install Tesseract OCR, then rerun this launcher."
-        }
-        Write-Host "Tesseract is missing. Installing the Windows OCR engine..." -ForegroundColor Yellow
+    if (-not $tesseractPath -and $wingetAvailable) {
+        Write-Host "Tesseract is missing. Attempting optional installation..." -ForegroundColor Yellow
         winget install --id UB-Mannheim.TesseractOCR -e --accept-package-agreements --accept-source-agreements
-        if ($LASTEXITCODE -ne 0) { throw "Tesseract installation failed. You can retry this launcher after resolving the winget error." }
-        $tesseractPath = Find-Tesseract
+        if ($LASTEXITCODE -eq 0) { $tesseractPath = Find-Tesseract }
+        else { Write-Host "Tesseract installation did not complete. The desktop app will still launch; OCR can be fixed later." -ForegroundColor Yellow }
     }
     if ($tesseractPath) {
         $tesseractDir = Split-Path -Parent $tesseractPath
@@ -78,14 +91,19 @@ try {
         $env:TESSERACT_CMD = $tesseractPath
         Write-Host "Tesseract found: $tesseractPath" -ForegroundColor Green
         & $tesseractPath --version | Select-Object -First 1
-        & $tesseractPath --list-langs
+        $languageOutput = & $tesseractPath --list-langs 2>&1
+        if ($languageOutput -match "(?m)^eng$") {
+            Write-Host "English OCR data (eng): FOUND" -ForegroundColor Green
+        } else {
+            Write-Host "English OCR data (eng) is missing. OCR diagnostics will explain how to fix it." -ForegroundColor Yellow
+        }
     } else {
-        Write-Host "Tesseract installation was not detected. App can open, but OCR may be unavailable until PATH is refreshed." -ForegroundColor Yellow
+        Write-Host "Tesseract was not detected. The app will still open; install Tesseract to enable OCR." -ForegroundColor Yellow
     }
 
     Write-Step "Creating or reusing the project virtual environment"
     if (-not (Test-Path (Join-Path $ProjectRoot ".venv\Scripts\python.exe"))) {
-        & py -3.11 -m venv .venv
+        & $pythonInfo.Executable @pythonArgs -m venv .venv
         if ($LASTEXITCODE -ne 0) { throw "Could not create .venv." }
     } else {
         Write-Host "Existing .venv found; reusing it."
@@ -108,7 +126,7 @@ try {
 catch {
     Write-Host ""
     Write-Host "SETUP STOPPED: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host "Fix the reported issue, then run START_PANEL_GUARD.bat again. Existing downloads and .venv will be reused."
+    Write-Host "Fix the reported issue, then run START_PANEL_GUARD.bat again. Existing .venv and downloads are reused."
 }
 finally {
     Write-Host ""
