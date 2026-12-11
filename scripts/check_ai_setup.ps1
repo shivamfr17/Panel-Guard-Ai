@@ -23,9 +23,34 @@ $python = Get-Command py -ErrorAction SilentlyContinue
 if ($python) { Write-Host ("Python launcher: " + $python.Source) -ForegroundColor Green; py --version }
 else { Write-Host "Python launcher (py): NOT FOUND" -ForegroundColor Yellow }
 
-$tesseract = Get-Command tesseract -ErrorAction SilentlyContinue
-if ($tesseract) { Write-Host ("Tesseract: " + $tesseract.Source) -ForegroundColor Green; tesseract --version | Select-Object -First 1 }
-else { Write-Host "Tesseract: NOT FOUND on PATH (OCR will not run)." -ForegroundColor Yellow }
+$tesseractPath = $null
+$tesseractCommand = Get-Command tesseract -ErrorAction SilentlyContinue
+if ($tesseractCommand) { $tesseractPath = $tesseractCommand.Source }
+if (-not $tesseractPath) {
+    $tesseractCandidates = @(
+        "$env:ProgramFiles\Tesseract-OCR\tesseract.exe",
+        "${env:ProgramFiles(x86)}\Tesseract-OCR\tesseract.exe",
+        "$env:LOCALAPPDATA\Programs\Tesseract-OCR\tesseract.exe",
+        "$env:ProgramData\chocolatey\bin\tesseract.exe",
+        "C:\tools\Tesseract-OCR\tesseract.exe"
+    )
+    foreach ($candidate in $tesseractCandidates) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { $tesseractPath = $candidate; break }
+    }
+}
+if ($tesseractPath) {
+    $env:TESSERACT_CMD = $tesseractPath
+    Write-Host ("Tesseract: " + $tesseractPath) -ForegroundColor Green
+    & $tesseractPath --version | Select-Object -First 1
+    $languageOutput = & $tesseractPath --list-langs 2>&1
+    if ($languageOutput -match "(?m)^eng$") {
+        Write-Host "English OCR data (eng): FOUND" -ForegroundColor Green
+    } else {
+        Write-Host "English OCR data (eng): NOT FOUND — install eng.traineddata." -ForegroundColor Yellow
+    }
+} else {
+    Write-Host "Tesseract: NOT FOUND in PATH or standard Windows install folders (OCR will not run)." -ForegroundColor Yellow
+}
 
 $ollama = Get-Command ollama -ErrorAction SilentlyContinue
 if ($ollama) {
