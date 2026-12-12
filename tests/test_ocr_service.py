@@ -79,6 +79,8 @@ def test_ocr_saves_json_and_annotation_without_changing_original(tmp_path, monke
     payload = json.loads(result["json_path"].read_text(encoding="utf-8"))
     assert result["word_count"] == 1
     assert result["text"] == "K1"
+    assert result["words"][0]["text"] == "K1"
+    assert result["words"][0]["confidence"] == 92.5
     assert payload["engine_version"] == "5.4.0"
     assert result["annotated_path"].is_file()
     assert source.read_bytes() == original_bytes
