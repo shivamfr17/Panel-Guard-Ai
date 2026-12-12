@@ -11,6 +11,9 @@ from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.services.open_vocabulary_detector import detect_open_vocabulary_components, save_proposal_overlay
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
+from desktop.services.result_presentation import (
+    render_component_result_html, render_comparison_result_html, render_ocr_result_html,
+)
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QFileDialog,
     QMainWindow, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget, QMessageBox,
@@ -274,6 +277,7 @@ class NewInspectionPage(QWidget):
         self.reference_path = None
         self.ocr_results_by_image = {}
         self.ocr_text_by_image = {}
+        self.ocr_html_by_image = {}
         self.comparison_output_by_image = {}
         self.component_output_by_image = {}
         self._worker = None
@@ -327,7 +331,7 @@ class NewInspectionPage(QWidget):
         self.preview.setStyleSheet("background: #FFFFFF; border: 1px solid #E1E6EC; color: #687789;")
         content.addWidget(self.file_list, 1)
         content.addWidget(self.preview, 2)
-        layout.addLayout(content, 3)
+        layout.addLayout(content, 2)
 
         self.result_tabs = QTabWidget()
         self.result_tabs.setDocumentMode(True)
@@ -343,8 +347,8 @@ class NewInspectionPage(QWidget):
         self.result_tabs.addTab(self.results, "OCR results")
         self.result_tabs.addTab(self.comparison_results, "Reference comparison")
         self.result_tabs.addTab(self.component_results, "Component proposals")
-        self.result_tabs.setMinimumHeight(145)
-        layout.addWidget(self.result_tabs, 1)
+        self.result_tabs.setMinimumHeight(230)
+        layout.addWidget(self.result_tabs, 2)
         self.info_label = QLabel("OCR engine status is checked when OCR starts. Original photographs are never modified.")
         self.info_label.setObjectName("muted")
         layout.addWidget(self.info_label)
@@ -460,14 +464,14 @@ class NewInspectionPage(QWidget):
         def on_success(result):
             self.ocr_results_by_image[image_key] = result["json_path"]
             self.ocr_text_by_image[image_key] = result["text"]
+            self.ocr_html_by_image[image_key] = render_ocr_result_html(result)
             if self._current_image_key() == image_key:
-                self.results.setPlainText(result["text"] or "(No readable text detected.)")
+                self.results.setHtml(self.ocr_html_by_image[image_key])
                 self.compare_button.setEnabled(self.reference_path is not None)
                 self.result_tabs.setCurrentWidget(self.results)
             self.info_label.setText(
-                f"OCR complete: {result['word_count']} text item(s). "
-                f"Engine {result['engine_version']} at {result['engine_path']}. "
-                "Review readings against the original photograph."
+                f"OCR complete: {result['word_count']} words read using "
+                f"Tesseract {result['engine_version']}. Check important labels on the photo."
             )
 
         def on_failure(message):
@@ -494,21 +498,10 @@ class NewInspectionPage(QWidget):
 
         def on_success(result):
             proposals, overlay_path = result
-            lines = [
-                f"Proposals: {len(proposals)}",
-                "All Grounding DINO proposals require human confirmation.",
-                "",
-            ]
-            for proposal in proposals:
-                lines.append(
-                    f"{proposal.display_name} | {proposal.confidence:.2f} | "
-                    f"box=({proposal.x1:.0f}, {proposal.y1:.0f}, {proposal.x2:.0f}, {proposal.y2:.0f})"
-                )
-            lines.extend(["", f"Annotated review image saved: {overlay_path.name}"])
-            output_text = "\n".join(lines)
+            output_text = render_component_result_html(proposals, overlay_path)
             self.component_output_by_image[image_key] = output_text
             if self._current_image_key() == image_key:
-                self.component_results.setPlainText(output_text)
+                self.component_results.setHtml(output_text)
                 overlay = QPixmap(str(overlay_path))
                 if not overlay.isNull():
                     self.preview.setPixmap(overlay.scaled(
@@ -556,25 +549,9 @@ class NewInspectionPage(QWidget):
         try:
             report = compare_ocr_to_reference(ocr_json, self.reference_path)
             report_path = save_comparison_report(report, self.inspection_folder / "results")
-            summary = report["summary"]
-            lines = [
-                f"Expected labels: {summary['expected_count']}",
-                f"Exact matches: {summary['matched_count']}",
-                f"Needs review: {summary['review_count']}",
-                "",
-            ]
-            for row in report["results"]:
-                lines.append(f"{row['status']}  |  {row['expected_label']}")
-                if row["ocr_lines"]:
-                    lines.append("  OCR: " + " / ".join(row["ocr_lines"]))
-                lines.append("  " + row["note"])
-            if report["unmatched_ocr_lines"]:
-                lines.extend(["", "OCR lines not in reference:"])
-                lines.extend("  - " + value for value in report["unmatched_ocr_lines"])
-            lines.extend(["", f"JSON report saved: {report_path.name}"])
-            comparison_text = "\n".join(lines)
+            comparison_text = render_comparison_result_html(report, report_path)
             self.comparison_output_by_image[image_key] = comparison_text
-            self.comparison_results.setPlainText(comparison_text)
+            self.comparison_results.setHtml(comparison_text)
             self.result_tabs.setCurrentWidget(self.comparison_results)
             self.info_label.setText("Comparison complete. Review every item against the original panel photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
@@ -602,14 +579,23 @@ class NewInspectionPage(QWidget):
                 self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             ))
-        self.results.setPlainText(
-            self.ocr_text_by_image.get(image_key, "No OCR result for this photograph yet.")
+        self.results.setHtml(
+            self.ocr_html_by_image.get(
+                image_key,
+                "<html><body><p class='muted'>No OCR result for this photograph yet. Run OCR to read the visible labels.</p></body></html>",
+            )
         )
-        self.comparison_results.setPlainText(
-            self.comparison_output_by_image.get(image_key, "No reference comparison for this photograph yet.")
+        self.comparison_results.setHtml(
+            self.comparison_output_by_image.get(
+                image_key,
+                "<html><body><p class='muted'>No reference check is available for this photograph yet.</p></body></html>",
+            )
         )
-        self.component_results.setPlainText(
-            self.component_output_by_image.get(image_key, "No component proposal scan for this photograph yet.")
+        self.component_results.setHtml(
+            self.component_output_by_image.get(
+                image_key,
+                "<html><body><p class='muted'>No component suggestions are available for this photograph yet.</p></body></html>",
+            )
         )
         self.compare_button.setEnabled(
             self.reference_path is not None and image_key in self.ocr_results_by_image
