@@ -194,6 +194,7 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     return {
         "text": extracted_text,
         "word_count": len(words),
+        "words": words,
         "json_path": json_path,
         "annotated_path": annotated_path,
         "engine_path": engine["path"],
