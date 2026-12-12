@@ -32,7 +32,6 @@ $Files = @(
     "README.md"
     "preview/index.html"
     ".github/workflows/quality-checks.yml"
-    "scripts/update_project.ps1"
 )
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
