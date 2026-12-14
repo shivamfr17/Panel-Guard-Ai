@@ -61,52 +61,55 @@ def check_yolo_runtime() -> RuntimeCheck:
 
     if not torch_present:
         details.append("PyTorch is not installed.")
+    else:
+        try:
+            import torch
+
+            version = getattr(torch, "__version__", "unknown")
+            details.append(f"PyTorch version: {version}")
+            execution = select_execution_device("auto", torch_module=torch)
+            details.extend(execution.details)
+            details.append(f"Selected execution device: {execution.device}.")
+        except Exception as exc:
+            details.append(f"PyTorch could not initialize: {type(exc).__name__}: {exc}")
+            details.append("Check the optional runtime installation; the desktop app remains usable.")
+            return RuntimeCheck(
+                name="YOLO / PyTorch",
+                installed=installed,
+                available=False,
+                status="INITIALIZATION FAILED",
+                details=details,
+            )
+
     if not ultralytics_present:
-        details.append("Ultralytics is not installed.")
+        details.append("Ultralytics is not installed; YOLO inference is not ready.")
     if not installed:
-        details.append("YOLO inference is not ready; no model files were downloaded.")
+        details.append("No model files were downloaded automatically.")
+        status = "PYTORCH GPU READY; YOLO MISSING" if torch_present and execution.accelerated else "NOT INSTALLED"
         return RuntimeCheck(
             name="YOLO / PyTorch",
             installed=False,
             available=False,
-            status="NOT INSTALLED",
+            status=status,
             details=details,
         )
 
-    try:
-        import torch
-
-        version = getattr(torch, "__version__", "unknown")
-        details.append(f"PyTorch version: {version}")
-        execution = select_execution_device("auto", torch_module=torch)
-        details.extend(execution.details)
-        details.append(f"Selected execution device: {execution.device}.")
-        if execution.accelerated:
-            return RuntimeCheck(
-                name="YOLO / PyTorch",
-                installed=True,
-                available=True,
-                status="GPU RUNTIME AVAILABLE",
-                details=details,
-            )
-        details.append("YOLO can use CPU mode; inference may be slower.")
+    if execution.accelerated:
         return RuntimeCheck(
             name="YOLO / PyTorch",
             installed=True,
             available=True,
-            status="CPU RUNTIME AVAILABLE",
+            status="GPU RUNTIME AVAILABLE",
             details=details,
         )
-    except Exception as exc:
-        details.append(f"PyTorch could not initialize: {type(exc).__name__}: {exc}")
-        details.append("Check the optional runtime installation; the desktop app remains usable.")
-        return RuntimeCheck(
-            name="YOLO / PyTorch",
-            installed=True,
-            available=False,
-            status="INITIALIZATION FAILED",
-            details=details,
-        )
+    details.append("YOLO can use CPU mode; inference may be slower.")
+    return RuntimeCheck(
+        name="YOLO / PyTorch",
+        installed=True,
+        available=True,
+        status="CPU RUNTIME AVAILABLE",
+        details=details,
+    )
 
 
 def check_ollama_runtime(timeout_seconds: float = 2.0) -> RuntimeCheck:
