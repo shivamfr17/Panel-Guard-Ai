@@ -49,7 +49,7 @@ The checkpoint does not exist just because Ultralytics is installed. We still ne
 
 Do not use a generic pretrained COCO checkpoint as if it recognizes all 47 electrical component classes. Do not claim a component is absent because YOLO did not detect it.
 
-PyTorch installation must be selected for the actual machine and model. Start with a CPU-compatible build unless a supported accelerator is confirmed. For NVIDIA acceleration, use the official PyTorch selector and match its supported CUDA build; for other hardware, check the framework's officially supported backend. Do not guess a CUDA version or install accelerator-specific packages blindly. Installing a GPU framework is optional and must never be required for the core app.
+PyTorch installation must be selected for the actual machine and model. Start with a CPU-compatible build unless a supported accelerator is confirmed. For NVIDIA acceleration, use the official PyTorch selector and match its supported CUDA build; for other hardware, check the framework's officially supported backend. Do not guess a CUDA version or install accelerator-specific packages blindly. Installing a GPU framework is optional and must never be required for the core app. The YOLO and Grounding DINO adapters both use the shared adaptive device selector: they select CUDA only after a small tensor-allocation probe succeeds, otherwise they request CPU. The diagnostics page reports PyTorch/CUDA availability even when Ultralytics is not installed; YOLO inference still requires Ultralytics and a trained local checkpoint.
 
 ## 5. Qwen3-VL 2B through Ollama (optional)
 
