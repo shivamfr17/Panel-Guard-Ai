@@ -18,7 +18,7 @@ The target software cost is **₹0**. The core app is designed around free/open-
 - Offline-first inspection: no cloud inference or mandatory account.
 - Local computer-vision pipeline: OpenCV, YOLO and OCR engines.
 - Second verification layer using a locally hosted vision-language model through Ollama.
-- Local inspection records and reports.
+- Local inspection records with PDF/JSON report export, including original photographs and saved findings.
 - Optional online links for the project website, GitHub and community support.
 - Companion mobile scanner planned for capturing photographs and transferring them over the local network.
 
@@ -38,6 +38,10 @@ docs/                   # Architecture, setup and project decisions
 ## Desktop interface
 
 The desktop app uses a compact dark control-center layout with a grouped left sidebar, boxed workspace panels, a photo list and preview, and a dedicated inspection-tools area. The main work areas are **Overview**, **New inspection**, **History**, **Settings** and **About**. See the [desktop user guide](docs/UI_GUIDE.md).
+
+## Inspection reports
+
+Export a complete workspace as PDF for review and sharing, or JSON for structured downstream use. Reports collect only analyses saved locally for the selected inspection; they do not silently rerun models. Original photos and review imagery are included where available. Reports distinguish OCR matches and unconfirmed component suggestions from verified electrical findings.
 
 ## Safety boundary
 
