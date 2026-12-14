@@ -162,3 +162,44 @@ def test_history_rename_button_updates_selected_workspace(monkeypatch, qapp):
         assert page.records.item(0, 0).text() == "Main MCC Panel"
     finally:
         page.close()
+
+
+
+def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, monkeypatch, qapp):
+    from pathlib import Path
+    from desktop.app import main_window
+
+    folder = tmp_path / "inspection-demo"
+    copied_photo = tmp_path / "saved-panel.jpg"
+    created = []
+    monkeypatch.setattr(
+        main_window.QFileDialog,
+        "getOpenFileNames",
+        lambda *args, **kwargs: (["source-panel.jpg"], ""),
+    )
+    monkeypatch.setattr(main_window, "create_inspection_folder", lambda: folder)
+    monkeypatch.setattr(
+        main_window,
+        "create_inspection",
+        lambda inspection_id, folder_path, title=None: created.append(
+            (inspection_id, folder_path, title)
+        ),
+    )
+    monkeypatch.setattr(
+        main_window,
+        "import_original_image",
+        lambda source, destination: copied_photo,
+    )
+    monkeypatch.setattr(main_window, "add_inspection_photo", lambda *args: None)
+
+    page = main_window.NewInspectionPage()
+    try:
+        page.title_input.setText("  MCC Line 1 Control Panel  ")
+        page.add_photographs()
+
+        assert created == [("inspection-demo", str(folder), "MCC Line 1 Control Panel")]
+        assert page.current_inspection_title == "MCC Line 1 Control Panel"
+        assert page.title_input.text() == "MCC Line 1 Control Panel"
+        assert page.file_list.count() == 1
+    finally:
+        page.close()
