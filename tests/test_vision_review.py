@@ -113,10 +113,11 @@ def test_vision_review_sends_only_to_local_ollama_and_reconciles_context(tmp_pat
 
 
 def _jpeg_bytes(path: Path) -> bytes:
-    with Image.open(path) as image:
+    with Image.open(path) as source:
+        image = source.convert("RGB")
+        image.thumbnail((1600, 1600), Image.Resampling.LANCZOS)
         buffer = io.BytesIO()
-        image.convert("RGB").thumbnail((1600, 1600))
-        image.convert("RGB").save(buffer, format="JPEG", quality=88, optimize=True)
+        image.save(buffer, format="JPEG", quality=88, optimize=True)
         return buffer.getvalue()
 
 
