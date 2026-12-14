@@ -84,6 +84,23 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "review_required": True,
         "limitations": ["Suggestions are unconfirmed."],
     }), encoding="utf-8")
+    (results / "photo-a_vision_review.json").write_text(json.dumps({
+        "schema_version": 1,
+        "model": "qwen3-vl:2b",
+        "source_image": photo.name,
+        "summary": "A printed label is visible.",
+        "observations": [{
+            "category": "label",
+            "observation": "A printed identifier is visible.",
+            "visual_evidence": "The characters appear on a white marker.",
+            "visibility": "CLEAR",
+            "visible_text": "W101",
+            "ocr_relation": "EXACT_MATCH",
+            "reference_relation": "EXACT_MATCH",
+            "follow_up": "Confirm on the original photograph.",
+        }],
+        "review_required": True,
+    }), encoding="utf-8")
     (results / "photo-a_qc_review.json").write_text(json.dumps({
         "schema_version": 1,
         "source_image": photo.name,
@@ -129,6 +146,7 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "labels_to_review": 1,
         "component_scans_completed": 1,
         "component_suggestions": 1,
+        "vision_reviews_completed": 1,
         "qc_photos_reviewed": 1,
         "qc_review_findings": 2,
         "qc_reviewed_findings": 1,
@@ -146,6 +164,8 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
     assert "engine_path" not in photo_report["ocr"]
     assert photo_report["reference_check"]["summary"]["review_count"] == 1
     assert photo_report["component_suggestions"]["proposal_count"] == 1
+    assert photo_report["vision_review"]["model"] == "qwen3-vl:2b"
+    assert photo_report["vision_review"]["observations"][0]["ocr_relation"] == "EXACT_MATCH"
     assert photo_report["qc_review"]["summary"]["finding_count"] == 2
     assert photo_report["qc_review"]["summary"]["reviewed_count"] == 1
     assert photo_report["qc_review"]["summary"]["open_count"] == 1
@@ -156,6 +176,8 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
     assert "REVIEWED" in report_html
     assert "Shivam" in report_html
     assert "Compared against the source photo." in report_html
+    assert "Qwen3-VL visual review" in report_html
+    assert "A printed identifier is visible." in report_html
     assert "1 open" in report_html
     portable = export_inspection_json(report, tmp_path / "out" / "with-review.json")
     exported_payload = json.loads(portable.read_text(encoding="utf-8"))
