@@ -14,11 +14,11 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 
 1. Open **New inspection** and enter a clear name in **Inspection name** (for example, “Main MCC Panel - Plant 1”). The name is saved with the workspace when you first add a photograph. If you leave it blank, the app creates a default inspection name.
 2. In the **Photographs** panel, select **Add photos** and choose JPG, PNG, BMP or WEBP files.
-2. Select a photo in the list. It appears in the large **Preview** panel.
-3. In **Inspection tools**, choose **Read text (OCR)**. The result appears in the bottom **Text read** tab.
-4. To compare labels, select **Choose CSV / Excel**. Then select **Compare labels**. Review the output in the **Reference check** tab.
-5. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
-6. Review each output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
+3. Select a photo in the list. It appears in the large **Preview** panel.
+4. In **Inspection tools**, choose **Read text (OCR)**. The result appears in the bottom **Text read** tab.
+5. To compare labels, select **Choose CSV / Excel**. Then select **Compare labels**. Review the output in the **Reference check** tab.
+6. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
+7. Review each output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
 
 You can also rename the current workspace by editing the **Inspection name** field and moving focus away from it. Renaming changes only the workspace title; it does not move or delete its photographs or results.
 
