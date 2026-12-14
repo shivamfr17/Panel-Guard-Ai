@@ -98,3 +98,67 @@ def test_history_search_filters_rows(monkeypatch, qapp):
         assert page.records.rowCount() == 2
     finally:
         page.close()
+
+
+
+def test_new_inspection_can_save_workspace_name(monkeypatch, qapp):
+    from pathlib import Path
+    from desktop.app import main_window
+
+    saved = []
+    monkeypatch.setattr(
+        main_window,
+        "update_inspection_title",
+        lambda inspection_id, title: saved.append((inspection_id, title)),
+    )
+    page = main_window.NewInspectionPage()
+    try:
+        page.inspection_folder = Path("inspection-demo")
+        page.current_inspection_title = "Old name"
+        page.title_input.setText("Main MCC Panel")
+        page._save_inspection_title()
+
+        assert saved == [("inspection-demo", "Main MCC Panel")]
+        assert page.current_inspection_title == "Main MCC Panel"
+        assert "Main MCC Panel" in page.info_label.text()
+    finally:
+        page.close()
+
+
+def test_history_rename_button_updates_selected_workspace(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    rows = [{
+        "id": "inspection-1",
+        "title": "Old panel name",
+        "photo_count": 2,
+        "status": "IN_PROGRESS",
+        "created_at": "2026-12-14T10:00:00+00:00",
+        "updated_at": "2026-12-14T10:00:00+00:00",
+    }]
+    renamed = []
+    monkeypatch.setattr(main_window, "list_inspections", lambda limit=500: rows)
+    monkeypatch.setattr(
+        main_window,
+        "update_inspection_title",
+        lambda inspection_id, title: (
+            renamed.append((inspection_id, title)),
+            rows[0].update({"title": title.strip()}),
+        ),
+    )
+    monkeypatch.setattr(
+        main_window.QInputDialog,
+        "getText",
+        lambda *args, **kwargs: ("Main MCC Panel", True),
+    )
+    page = main_window.InspectionHistoryPage()
+    try:
+        assert not page.rename_button.isEnabled()
+        page.records.selectRow(0)
+        assert page.rename_button.isEnabled()
+        page.rename_button.click()
+
+        assert renamed == [("inspection-1", "Main MCC Panel")]
+        assert page.records.item(0, 0).text() == "Main MCC Panel"
+    finally:
+        page.close()
