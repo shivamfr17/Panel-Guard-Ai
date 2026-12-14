@@ -32,3 +32,40 @@ def test_initialize_database_is_repeatable(tmp_path, monkeypatch):
 
     assert db_file.exists()
     assert sqlite_store.list_inspections() == []
+
+
+
+def test_update_inspection_title_persists_trimmed_name_and_timestamp(tmp_path, monkeypatch):
+    db_file = tmp_path / "panel_guard.sqlite3"
+    monkeypatch.setattr(sqlite_store, "database_path", lambda: db_file)
+
+    sqlite_store.initialize_database()
+    folder = tmp_path / "inspection-demo"
+    folder.mkdir()
+    sqlite_store.create_inspection("inspection-demo", str(folder), "Old name")
+    original_updated_at = sqlite_store.list_inspections()[0]["updated_at"]
+
+    sqlite_store.update_inspection_title("inspection-demo", "  Main MCC Panel  ")
+
+    row = sqlite_store.list_inspections()[0]
+    assert row["title"] == "Main MCC Panel"
+    assert row["updated_at"] >= original_updated_at
+
+
+def test_update_inspection_title_rejects_blank_and_overlong_names(tmp_path, monkeypatch):
+    db_file = tmp_path / "panel_guard.sqlite3"
+    monkeypatch.setattr(sqlite_store, "database_path", lambda: db_file)
+
+    sqlite_store.initialize_database()
+    folder = tmp_path / "inspection-demo"
+    folder.mkdir()
+    sqlite_store.create_inspection("inspection-demo", str(folder), "Panel A")
+
+    import pytest
+
+    with pytest.raises(ValueError, match="cannot be empty"):
+        sqlite_store.update_inspection_title("inspection-demo", "   ")
+    with pytest.raises(ValueError, match="120 characters"):
+        sqlite_store.update_inspection_title("inspection-demo", "x" * 121)
+    with pytest.raises(ValueError, match="no longer exists"):
+        sqlite_store.update_inspection_title("missing", "Panel B")
