@@ -1324,7 +1324,7 @@ class NewInspectionPage(QWidget):
             self.comparison_output_by_image[image_key] = html
             self.comparison_results.setHtml(html)
             if self._current_image_key() == image_key:
-                self.qc_review_results.setHtml(render_qc_review_html(None))
+                self._display_qc_review(image_key, None)
             self.result_tabs.setCurrentWidget(self.comparison_results)
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
