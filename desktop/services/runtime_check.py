@@ -8,6 +8,7 @@ import urllib.request
 from dataclasses import asdict, dataclass
 
 from desktop.services.ai_device import select_execution_device
+from desktop.services.open_vocabulary_detector import configured_paths as groundingdino_paths
 from desktop.services.ocr_service import configure_tesseract
 
 
@@ -67,7 +68,9 @@ def check_yolo_runtime() -> RuntimeCheck:
 
             version = getattr(torch, "__version__", "unknown")
             details.append(f"PyTorch version: {version}")
-            execution = select_execution_device("auto", torch_module=torch)
+            execution = select_execution_device(
+                "auto", torch_module=torch, minimum_free_memory_mb=768
+            )
             details.extend(execution.details)
             details.append(f"Selected execution device: {execution.device}.")
         except Exception as exc:
@@ -108,6 +111,70 @@ def check_yolo_runtime() -> RuntimeCheck:
         installed=True,
         available=True,
         status="CPU RUNTIME AVAILABLE",
+        details=details,
+    )
+
+
+
+def check_groundingdino_runtime() -> RuntimeCheck:
+    """Check Grounding DINO package, local files and device readiness without loading weights."""
+    details: list[str] = []
+    try:
+        package_present = importlib.util.find_spec("groundingdino") is not None
+    except (ImportError, ModuleNotFoundError, ValueError):
+        package_present = False
+
+    config_path, weights_path = groundingdino_paths()
+    config_present = config_path.is_file()
+    weights_present = weights_path.is_file()
+
+    if not package_present:
+        details.append("Grounding DINO Python package is not installed.")
+    else:
+        details.append("Grounding DINO Python package is installed.")
+    if not config_present:
+        details.append(f"Config file is missing: {config_path}")
+    if not weights_present:
+        details.append(f"Checkpoint is missing: {weights_path}")
+    if not (package_present and config_present and weights_present):
+        details.append("No package or model files are downloaded automatically.")
+        return RuntimeCheck(
+            name="Grounding DINO",
+            installed=package_present,
+            available=False,
+            status="SETUP INCOMPLETE",
+            details=details,
+        )
+
+    try:
+        import torch
+
+        execution = select_execution_device(
+            "auto", torch_module=torch, minimum_free_memory_mb=1536
+        )
+        details.extend(execution.details)
+        details.append(f"Selected execution device: {execution.device}.")
+    except Exception as exc:
+        details.append(f"PyTorch runtime could not initialize: {type(exc).__name__}: {exc}")
+        return RuntimeCheck(
+            name="Grounding DINO",
+            installed=True,
+            available=False,
+            status="INITIALIZATION FAILED",
+            details=details,
+        )
+
+    if execution.accelerated:
+        status = "GPU RUNTIME AVAILABLE"
+    else:
+        status = "CPU RUNTIME AVAILABLE"
+        details.append("CPU fallback is selected; Grounding DINO may run slowly.")
+    details.append("This is a readiness check only; it does not verify model accuracy or load the checkpoint.")
+    return RuntimeCheck(
+        name="Grounding DINO",
+        installed=True,
+        available=True,
+        status=status,
         details=details,
     )
 
@@ -173,5 +240,6 @@ def run_ai_runtime_checks() -> list[RuntimeCheck]:
     return [
         check_tesseract_runtime(),
         check_yolo_runtime(),
+        check_groundingdino_runtime(),
         check_ollama_runtime(),
     ]
