@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
     QListWidget,
     QListWidgetItem,
     QFileDialog,
+    QInputDialog,
     QMainWindow,
     QMessageBox,
     QPushButton,
@@ -34,6 +35,7 @@ from desktop.services.sqlite_store import (
     create_inspection,
     add_inspection_photo,
     list_inspections,
+    update_inspection_title,
 )
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
@@ -306,6 +308,12 @@ class InspectionHistoryPage(QWidget):
         self.search.setPlaceholderText("Search inspection name, status or date…")
         self.search.textChanged.connect(self._apply_filter)
         top.addWidget(self.search, 1)
+        self.rename_button = QPushButton("Rename selected")
+        self.rename_button.setObjectName("secondary")
+        self.rename_button.setEnabled(False)
+        self.rename_button.setToolTip("Change the name of the selected inspection workspace.")
+        self.rename_button.clicked.connect(self.rename_selected)
+        top.addWidget(self.rename_button)
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.setObjectName("secondary")
         self.refresh_button.clicked.connect(self.refresh)
@@ -319,6 +327,7 @@ class InspectionHistoryPage(QWidget):
         self.records.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.records.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.records.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.records.itemSelectionChanged.connect(self._update_rename_button)
         self.records.setAlternatingRowColors(True)
         self.records.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for column in (1, 2, 3):
@@ -363,10 +372,44 @@ class InspectionHistoryPage(QWidget):
             )
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
+                if column == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
                 if column == 1:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.records.setItem(row_index, column, item)
+        self._update_rename_button()
         self.count_label.setText(f"Showing {len(rows)} of {len(self._rows)} inspections")
+
+    def _update_rename_button(self) -> None:
+        selected = self.records.currentRow() >= 0
+        self.rename_button.setEnabled(selected)
+
+    def rename_selected(self) -> None:
+        row_index = self.records.currentRow()
+        if row_index < 0:
+            return
+        item = self.records.item(row_index, 0)
+        if item is None:
+            return
+        inspection_id = item.data(Qt.ItemDataRole.UserRole)
+        if not inspection_id:
+            return
+        new_title, accepted = QInputDialog.getText(
+            self,
+            "Rename inspection",
+            "Inspection name:",
+            QLineEdit.EchoMode.Normal,
+            item.text(),
+        )
+        if not accepted:
+            return
+        try:
+            update_inspection_title(str(inspection_id), new_title)
+        except (ValueError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Could not rename inspection", str(exc))
+            return
+        self.refresh()
+        self.count_label.setText(f"Renamed inspection to: {new_title.strip()}")
 
 
 class HardwareDiagnosticsPage(QWidget):
@@ -505,6 +548,7 @@ class NewInspectionPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.inspection_folder = None
+        self.current_inspection_title = ""
         self.reference_path = None
         self.ocr_results_by_image = {}
         self.ocr_text_by_image = {}
@@ -537,6 +581,19 @@ class NewInspectionPage(QWidget):
         )
         header.addWidget(self.session_label, 0, Qt.AlignmentFlag.AlignVCenter)
         root.addLayout(header)
+
+        name_row = QHBoxLayout()
+        name_label = QLabel("INSPECTION NAME")
+        name_label.setObjectName("metric_label")
+        self.title_input = QLineEdit()
+        self.title_input.setPlaceholderText("e.g. Main MCC Panel - Plant 1")
+        self.title_input.setMaxLength(120)
+        self.title_input.setMinimumWidth(260)
+        self.title_input.setToolTip("Give this inspection workspace a clear name.")
+        self.title_input.editingFinished.connect(self._save_inspection_title)
+        name_row.addWidget(name_label)
+        name_row.addWidget(self.title_input, 1)
+        root.addLayout(name_row)
 
         summary = QHBoxLayout()
         summary.setSpacing(7)
@@ -656,6 +713,23 @@ class NewInspectionPage(QWidget):
         self.info_label.setWordWrap(True)
         root.addWidget(self.info_label)
 
+    def _save_inspection_title(self) -> None:
+        if self.inspection_folder is None:
+            return
+        title = self.title_input.text().strip()
+        if not title:
+            self.title_input.setText(self.current_inspection_title)
+            self.info_label.setText("Inspection name cannot be empty. The previous name was kept.")
+            return
+        try:
+            update_inspection_title(self.inspection_folder.name, title)
+        except (ValueError, sqlite3.Error) as exc:
+            self.title_input.setText(self.current_inspection_title)
+            QMessageBox.warning(self, "Could not save inspection name", str(exc))
+            return
+        self.current_inspection_title = title
+        self.info_label.setText(f"Inspection name saved: {title}")
+
     def add_photographs(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
             self, "Select panel photographs", "",
@@ -667,11 +741,16 @@ class NewInspectionPage(QWidget):
         if self.inspection_folder is None:
             self.inspection_folder = create_inspection_folder()
             try:
+                title = self.title_input.text().strip()
+                if not title:
+                    title = f"Inspection {self.inspection_folder.name[-6:]}"
                 create_inspection(
                     self.inspection_folder.name,
                     str(self.inspection_folder),
-                    title=f"Inspection {self.inspection_folder.name[-6:]}",
+                    title=title,
                 )
+                self.current_inspection_title = title
+                self.title_input.setText(title)
             except sqlite3.Error as exc:
                 QMessageBox.critical(
                     self, "Could not create inspection",
