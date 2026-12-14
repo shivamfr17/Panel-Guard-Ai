@@ -40,3 +40,32 @@ def test_ollama_unavailable_is_reported_without_crashing(monkeypatch):
     result = check_ollama_runtime(timeout_seconds=0.01)
     assert result.name == "Ollama / Qwen3-VL 2B"
     assert result.available is False
+
+
+def test_runtime_reports_torch_cuda_even_when_ultralytics_is_missing(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import desktop.services.runtime_check as runtime_check
+
+    fake_torch = SimpleNamespace(
+        __version__="test-cuda",
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            current_device=lambda: 0,
+            get_device_name=lambda index: "Test GPU",
+        ),
+        empty=lambda shape, device: object(),
+    )
+    monkeypatch.setattr(
+        runtime_check.importlib.util,
+        "find_spec",
+        lambda name: object() if name == "torch" else None,
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+    result = check_yolo_runtime()
+
+    assert result.available is False
+    assert result.status == "PYTORCH GPU READY; YOLO MISSING"
+    assert any("Test GPU" in detail for detail in result.details)
+    assert any("Ultralytics is not installed" in detail for detail in result.details)
