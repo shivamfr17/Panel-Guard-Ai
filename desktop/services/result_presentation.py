@@ -7,22 +7,22 @@ from typing import Any
 
 
 STYLES = """
-body { font-family: 'Segoe UI'; color: #26394B; font-size: 10pt; }
-h2 { color: #172B45; font-size: 16pt; margin: 4px 0 5px 0; }
+body { font-family: 'Segoe UI'; color: #26394B; font-size: 11.5pt; }
+h2 { color: #172B45; font-size: 19pt; margin: 5px 0 7px 0; }
 p { margin: 5px 0 10px 0; }
 .muted { color: #687789; }
 .note { background: #F2F6FA; border-left: 4px solid #5C83A8; padding: 9px 11px; margin: 10px 0; }
 .warning { background: #FFF7E8; border-left: 4px solid #D69B35; padding: 9px 11px; margin: 10px 0; }
 .metric { background: #F3F6F9; border: 1px solid #E1E6EC; padding: 9px 12px; }
-.metric-value { color: #172B45; font-size: 17pt; font-weight: bold; }
-.metric-label { color: #687789; font-size: 8pt; }
+.metric-value { color: #172B45; font-size: 20pt; font-weight: bold; }
+.metric-label { color: #687789; font-size: 9.5pt; }
 table { border-collapse: collapse; width: 100%; margin-top: 8px; }
 th { background: #EAF0F5; color: #30465C; font-weight: bold; text-align: left; }
-th, td { border-bottom: 1px solid #E1E6EC; padding: 7px 8px; vertical-align: top; }
+th, td { border-bottom: 1px solid #E1E6EC; padding: 9px 10px; vertical-align: top; }
 .good { color: #176B48; font-weight: bold; }
 .review { color: #9A6410; font-weight: bold; }
 .bad { color: #A33B35; font-weight: bold; }
-.small { color: #687789; font-size: 8pt; }
+.small { color: #687789; font-size: 9.5pt; }
 """
 
 
