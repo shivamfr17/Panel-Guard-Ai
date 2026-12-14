@@ -686,7 +686,7 @@ class NewInspectionPage(QWidget):
 
         self._start_background_task(
             lambda: run_tesseract_ocr(image_key, output_dir),
-            self.ocr_button, "Running OCR…", "Run OCR on selected image",
+            self.ocr_button, "Reading text…", "Read text (OCR)",
             on_success, on_failure,
         )
 
@@ -724,8 +724,8 @@ class NewInspectionPage(QWidget):
             QMessageBox.warning(self, "Component scan unavailable", message)
 
         self._start_background_task(
-            task, self.component_button, "Scanning components…",
-            "Run Grounding DINO component scan", on_success, on_failure,
+            task, self.component_button, "Suggesting components…",
+            "Suggest components", on_success, on_failure,
         )
     def choose_reference(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
