@@ -63,6 +63,24 @@ def create_inspection(inspection_id: str, folder_path: str, title: str | None = 
         )
 
 
+def update_inspection_title(inspection_id: str, title: str) -> None:
+    """Update a saved workspace name without changing its folder or photo records."""
+    cleaned_title = str(title).strip()
+    if not cleaned_title:
+        raise ValueError("Inspection name cannot be empty.")
+    if len(cleaned_title) > 120:
+        raise ValueError("Inspection name must be 120 characters or fewer.")
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    with _connect() as connection:
+        cursor = connection.execute(
+            "UPDATE inspections SET title = ?, updated_at = ? WHERE id = ?",
+            (cleaned_title, now, inspection_id),
+        )
+        if cursor.rowcount == 0:
+            raise ValueError("The selected inspection no longer exists.")
+
+
 def add_inspection_photo(inspection_id: str, original_path: str) -> None:
     path = Path(original_path)
     now = datetime.now(timezone.utc).isoformat(timespec="seconds")
