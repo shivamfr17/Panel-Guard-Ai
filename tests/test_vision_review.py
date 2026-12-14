@@ -104,7 +104,7 @@ def test_vision_review_sends_only_to_local_ollama_and_reconciles_context(tmp_pat
     assert payload["observations"][0]["ocr_relation"] == "EXACT_MATCH"
     assert payload["observations"][0]["reference_relation"] == "EXACT_MATCH"
     assert payload["observations"][1]["ocr_relation"] == "NOT_APPLICABLE"
-    assert payload["source_image_sha256"] == hashlib.sha256(
+    assert payload["model_input_sha256"] == hashlib.sha256(
         _jpeg_bytes(photo)
     ).hexdigest()
     assert hashlib.sha256(photo.read_bytes()).hexdigest() == original_digest
