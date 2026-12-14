@@ -52,52 +52,53 @@ from desktop.services.result_presentation import (
 
 APP_STYLE = """
 QMainWindow, QWidget#root { background: #171A1D; color: #E7EAED; }
-QWidget { font-family: "Segoe UI"; font-size: 9pt; }
+QWidget { font-family: "Segoe UI"; font-size: 10.5pt; }
 QFrame#sidebar { background: #111416; border-right: 1px solid #30363A; }
 QFrame#brand_mark { background: #76B900; border: none; border-radius: 6px; }
-QLabel#brand_initials { color: #101410; font-size: 13pt; font-weight: 900; }
-QLabel#brand { color: #F5F7F8; font-size: 12pt; font-weight: 800; }
-QLabel#brand_sub { color: #858F96; font-size: 7.5pt; letter-spacing: 1px; }
-QLabel#nav_section { color: #778188; font-size: 7.5pt; font-weight: 800; padding: 14px 10px 5px; }
-QPushButton#nav_button { background: transparent; color: #B7C0C6; border: 1px solid transparent; border-radius: 6px; text-align: left; padding: 10px 11px; font-weight: 600; }
+QLabel#brand_initials { color: #101410; font-size: 15pt; font-weight: 900; }
+QLabel#brand { color: #F5F7F8; font-size: 13pt; font-weight: 800; }
+QLabel#brand_sub { color: #858F96; font-size: 9pt; letter-spacing: 1px; }
+QLabel#nav_section { color: #778188; font-size: 9pt; font-weight: 800; padding: 15px 10px 6px; }
+QPushButton#nav_button { background: transparent; color: #B7C0C6; border: 1px solid transparent; border-radius: 6px; text-align: left; padding: 12px 13px; min-height: 34px; font-size: 10.5pt; font-weight: 600; }
 QPushButton#nav_button:hover { background: #242A2E; color: #FFFFFF; }
 QPushButton#nav_button:checked { background: #29331F; color: #A6D85A; border-left: 3px solid #76B900; font-weight: 750; }
-QLabel#side_note { color: #9BA5AB; background: #1B2023; border: 1px solid #30383D; border-radius: 6px; padding: 10px; }
+QLabel#side_note { color: #9BA5AB; background: #1B2023; border: 1px solid #30383D; border-radius: 6px; padding: 12px; font-size: 10pt; }
 QFrame#topbar { background: #1D2226; border-bottom: 1px solid #30383D; }
-QLabel#topbar_title { color: #F2F4F5; font-size: 11pt; font-weight: 700; }
-QLabel#topbar_hint { color: #89949B; font-size: 8pt; }
-QLabel#page_title { color: #F1F3F4; font-size: 17pt; font-weight: 750; }
-QLabel#page_subtitle { color: #929DA4; font-size: 9pt; }
+QLabel#topbar_title { color: #F2F4F5; font-size: 13pt; font-weight: 700; }
+QLabel#topbar_hint { color: #89949B; font-size: 9.5pt; }
+QLabel#page_title { color: #F1F3F4; font-size: 20pt; font-weight: 750; }
+QLabel#page_subtitle { color: #929DA4; font-size: 10.5pt; }
 QLabel#muted { color: #929DA4; }
-QLabel#section_title { color: #E7EAEC; font-size: 10pt; font-weight: 750; }
-QLabel#metric_label { color: #97A1A7; font-size: 7.5pt; font-weight: 800; }
-QLabel#metric_value { color: #F4F6F7; font-size: 18pt; font-weight: 750; }
-QLabel#metric_note { color: #89949B; font-size: 8pt; }
+QLabel#section_title { color: #E7EAEC; font-size: 11.5pt; font-weight: 750; }
+QLabel#metric_label { color: #97A1A7; font-size: 9.5pt; font-weight: 800; }
+QLabel#metric_value { color: #F4F6F7; font-size: 21pt; font-weight: 750; }
+QLabel#metric_note { color: #89949B; font-size: 9.5pt; }
 QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel { background: #202529; border: 1px solid #343C41; border-radius: 7px; }
 QFrame#panel_header { background: #252B2F; border: none; border-bottom: 1px solid #343C41; border-top-left-radius: 7px; border-top-right-radius: 7px; }
-QLabel#panel_heading { color: #E7EAEC; font-size: 9pt; font-weight: 750; }
-QLabel#panel_hint { color: #89949B; font-size: 8pt; }
-QPushButton { background: #76B900; color: #12160D; border: 1px solid #76B900; border-radius: 5px; padding: 9px 13px; font-weight: 800; }
+QLabel#panel_heading { color: #E7EAEC; font-size: 11pt; font-weight: 750; }
+QLabel#panel_hint { color: #89949B; font-size: 9.5pt; }
+QPushButton { background: #76B900; color: #12160D; border: 1px solid #76B900; border-radius: 5px; padding: 11px 15px; min-height: 30px; font-size: 10.5pt; font-weight: 800; }
 QPushButton:hover { background: #8BCB21; border-color: #8BCB21; }
 QPushButton:disabled { background: #3C4449; border-color: #3C4449; color: #7D878D; }
 QPushButton#secondary { background: #30373B; color: #E2E6E8; border: 1px solid #485158; }
 QPushButton#secondary:hover { background: #3A4348; border-color: #5A666D; }
 QPushButton#subtle { background: #252B2F; color: #A9D76A; border: 1px solid #46533A; }
 QPushButton#subtle:hover { background: #303A26; }
-QPushButton#nav_button { padding: 10px 11px; }
+QPushButton#nav_button { padding: 12px 13px; min-height: 34px; }
 QLabel#preview_frame { background: #14181B; border: 1px solid #3B444A; border-radius: 5px; }
-QListWidget, QTableWidget, QLineEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 6px; color: #E1E6E9; selection-background-color: #35452A; selection-color: #D5F5A9; }
-QListWidget::item { padding: 8px; border-radius: 4px; }
+QListWidget, QTableWidget, QLineEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 8px; color: #E1E6E9; font-size: 10.5pt; selection-background-color: #35452A; selection-color: #D5F5A9; }
+QListWidget::item { padding: 10px; border-radius: 4px; }
 QListWidget::item:selected { background: #34442A; color: #D3F2A8; }
-QHeaderView::section { background: #2A3135; color: #AEB8BE; border: none; border-bottom: 1px solid #414B51; padding: 8px; font-size: 8pt; font-weight: 800; }
+QHeaderView::section { background: #2A3135; color: #AEB8BE; border: none; border-bottom: 1px solid #414B51; padding: 10px; font-size: 9.5pt; font-weight: 800; }
 QTableWidget { gridline-color: #30383D; alternate-background-color: #202629; }
-QTextEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 8px; color: #DCE2E5; }
+QTableWidget::item { padding: 7px 6px; }
+QTextEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 10px; color: #DCE2E5; font-size: 10.5pt; }
 QTabWidget::pane { background: #202529; border: 1px solid #343C41; border-radius: 5px; }
-QTabBar::tab { background: #262D31; color: #AAB4BA; padding: 8px 13px; margin-right: 3px; border: 1px solid #343C41; border-bottom: none; border-top-left-radius: 4px; border-top-right-radius: 4px; }
+QTabBar::tab { background: #262D31; color: #AAB4BA; padding: 10px 16px; margin-right: 3px; border: 1px solid #343C41; border-bottom: none; border-top-left-radius: 4px; border-top-right-radius: 4px; font-size: 10pt; }
 QTabBar::tab:selected { background: #202529; color: #A9D76A; font-weight: 800; }
-QLabel#status { color: #A7B0B5; padding: 6px 12px; background: #15191C; border-top: 1px solid #30383D; }
+QLabel#status { color: #A7B0B5; padding: 8px 14px; background: #15191C; border-top: 1px solid #30383D; font-size: 9.5pt; }
 QLabel#status_dot { color: #76B900; font-weight: 900; }
-QLineEdit { min-height: 24px; }
+QLineEdit { min-height: 32px; }
 QSplitter::handle { background: #171A1D; width: 5px; }
 QSplitter::handle:hover { background: #76B900; }
 """
@@ -124,8 +125,8 @@ def make_panel(title: str, hint: str = "") -> tuple[QFrame, QVBoxLayout]:
     panel = QFrame()
     panel.setObjectName("panel")
     layout = QVBoxLayout(panel)
-    layout.setContentsMargins(12, 11, 12, 12)
-    layout.setSpacing(8)
+    layout.setContentsMargins(14, 13, 14, 14)
+    layout.setSpacing(10)
     header = QFrame()
     header.setObjectName("panel_header")
     header_layout = QVBoxLayout(header)
@@ -148,8 +149,8 @@ class MetricCard(QFrame):
         super().__init__()
         self.setObjectName("metric")
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(13, 10, 13, 10)
-        layout.setSpacing(3)
+        layout.setContentsMargins(15, 12, 15, 12)
+        layout.setSpacing(4)
         heading = QLabel(label.upper())
         heading.setObjectName("metric_label")
         self.value_label = QLabel(value)
@@ -940,7 +941,7 @@ class MainWindow(QMainWindow):
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(205)
+        sidebar.setFixedWidth(220)
         side_layout = QVBoxLayout(sidebar)
         side_layout.setContentsMargins(12, 18, 12, 14)
         side_layout.setSpacing(4)
@@ -948,7 +949,7 @@ class MainWindow(QMainWindow):
         brand_row = QHBoxLayout()
         brand_mark = QFrame()
         brand_mark.setObjectName("brand_mark")
-        brand_mark.setFixedSize(34, 34)
+        brand_mark.setFixedSize(38, 38)
         mark_layout = QVBoxLayout(brand_mark)
         mark_layout.setContentsMargins(0, 0, 0, 0)
         initials = QLabel("PG")
@@ -1006,7 +1007,7 @@ class MainWindow(QMainWindow):
             self._add_nav_button(side_layout, index, icon, label)
 
         footer = QLabel("OFFLINE FIRST  •  HUMAN REVIEW")
-        footer.setStyleSheet("color: #667178; font-size: 7pt; padding: 12px 4px 2px;")
+        footer.setStyleSheet("color: #667178; font-size: 9pt; padding: 14px 4px 3px;")
         side_layout.addWidget(footer)
 
         content_column = QVBoxLayout()
@@ -1015,7 +1016,7 @@ class MainWindow(QMainWindow):
 
         topbar = QFrame()
         topbar.setObjectName("topbar")
-        topbar.setFixedHeight(48)
+        topbar.setFixedHeight(54)
         topbar_layout = QHBoxLayout(topbar)
         topbar_layout.setContentsMargins(18, 0, 18, 0)
         self.topbar_title = QLabel("Overview")

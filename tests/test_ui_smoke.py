@@ -33,6 +33,8 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert window.nav_buttons[0].isChecked()
         assert "171A1D" in window.styleSheet()
         assert "76B900" in window.styleSheet()
+        assert "font-size: 10.5pt" in window.styleSheet()
+        assert "font-size: 20pt" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
         assert window.new_inspection_page.result_tabs.count() == 3
         assert [
