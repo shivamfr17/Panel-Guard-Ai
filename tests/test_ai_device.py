@@ -90,3 +90,100 @@ def test_cuda_unavailable_uses_cpu():
 def test_invalid_backend_is_rejected():
     with pytest.raises(ValueError):
         select_execution_device("directml")
+
+
+def test_low_free_vram_selects_cpu_with_reason():
+    fake_torch = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            current_device=lambda: 0,
+            get_device_name=lambda index: "Test GPU",
+            mem_get_info=lambda index: (256 * 1024**2, 4096 * 1024**2),
+        ),
+        empty=lambda shape, device: object(),
+    )
+
+    result = select_execution_device(
+        "auto", torch_module=fake_torch, minimum_free_memory_mb=512
+    )
+
+    assert result.backend == "cpu"
+    assert result.gpu_name == "Test GPU"
+    assert result.free_memory_mb == 256
+    assert result.total_memory_mb == 4096
+    assert any("below this workload's 512 MiB" in item for item in result.details)
+
+
+def test_cuda_memory_and_compute_capability_are_reported():
+    fake_torch = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            current_device=lambda: 0,
+            get_device_name=lambda index: "Test GPU",
+            mem_get_info=lambda index: (3072 * 1024**2, 4096 * 1024**2),
+            get_device_capability=lambda index: (6, 1),
+        ),
+        empty=lambda shape, device: object(),
+    )
+
+    result = select_execution_device(
+        "auto", torch_module=fake_torch, minimum_free_memory_mb=1024
+    )
+
+    assert result.backend == "cuda"
+    assert result.free_memory_mb == 3072
+    assert result.total_memory_mb == 4096
+    assert result.compute_capability == "6.1"
+
+
+def test_cuda_out_of_memory_retries_operation_on_cpu():
+    from desktop.services.ai_device import run_with_device_fallback
+
+    fake_cuda = SimpleNamespace(
+        is_available=lambda: True,
+        current_device=lambda: 0,
+        get_device_name=lambda index: "Test GPU",
+        mem_get_info=lambda index: (3072 * 1024**2, 4096 * 1024**2),
+        empty_cache=lambda: None,
+    )
+    fake_torch = SimpleNamespace(
+        cuda=fake_cuda,
+        empty=lambda shape, device: object(),
+    )
+    execution = select_execution_device("auto", torch_module=fake_torch)
+    calls = []
+
+    def operation(device):
+        calls.append(device)
+        if device.startswith("cuda"):
+            raise RuntimeError("CUDA out of memory. Tried to allocate 2 GiB.")
+        return "cpu-result"
+
+    result, actual_execution = run_with_device_fallback(
+        operation, execution, torch_module=fake_torch
+    )
+
+    assert result == "cpu-result"
+    assert calls == ["cuda:0", "cpu"]
+    assert actual_execution.device == "cpu"
+    assert any("retrying this operation on CPU" in item for item in actual_execution.details)
+
+
+def test_non_memory_cuda_error_is_not_hidden_by_cpu_retry():
+    from desktop.services.ai_device import run_with_device_fallback
+
+    fake_torch = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            current_device=lambda: 0,
+            get_device_name=lambda index: "Test GPU",
+        ),
+        empty=lambda shape, device: object(),
+    )
+    execution = select_execution_device("auto", torch_module=fake_torch)
+
+    def operation(device):
+        raise RuntimeError("invalid model tensor shape")
+
+    with pytest.raises(RuntimeError, match="invalid model tensor shape"):
+        run_with_device_fallback(operation, execution, torch_module=fake_torch)
