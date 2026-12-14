@@ -17,29 +17,48 @@ from desktop.services.result_presentation import (
 from PySide6.QtWidgets import (
     QFrame, QGridLayout, QHBoxLayout, QLabel, QListWidget, QListWidgetItem, QFileDialog,
     QMainWindow, QPushButton, QStackedWidget, QTabWidget, QVBoxLayout, QWidget, QMessageBox,
-    QTextEdit,
+    QTextEdit, QLineEdit, QTableWidget, QTableWidgetItem, QHeaderView, QGroupBox,
 )
 
 APP_STYLE = """
 QMainWindow, QWidget#root { background: #F4F6F8; color: #182230; }
 QWidget { font-family: "Segoe UI"; font-size: 10pt; }
 QFrame#sidebar { background: #172B45; border: none; }
-QLabel#brand { color: #FFFFFF; font-size: 15pt; font-weight: 700; padding: 8px 4px 18px 4px; }
-QLabel#brand_sub { color: #B8C7D9; font-size: 8pt; padding: 0 4px 16px 4px; }
-QListWidget#navigation { background: transparent; border: none; color: #D7E0EA; outline: none; }
-QListWidget#navigation::item { padding: 12px; margin: 2px 0; border-radius: 5px; }
-QListWidget#navigation::item:selected { background: #294766; color: #FFFFFF; font-weight: 600; }
-QListWidget#navigation::item:hover { background: #203B59; }
-QLabel#page_title { color: #172B45; font-size: 21pt; font-weight: 650; }
+QLabel#brand { color: #FFFFFF; font-size: 16pt; font-weight: 750; padding: 5px 4px 2px 4px; }
+QLabel#brand_sub { color: #AFC0D2; font-size: 8pt; padding: 0 4px 18px 4px; }
+QLabel#nav_section { color: #8499AE; font-size: 8pt; font-weight: 700; padding: 12px 10px 5px 10px; }
+QPushButton#nav_button { background: transparent; color: #D8E1EA; border: none; border-radius: 7px; text-align: left; padding: 11px 12px; font-weight: 550; }
+QPushButton#nav_button:hover { background: #203B59; }
+QPushButton#nav_button:checked { background: #294766; color: #FFFFFF; font-weight: 700; }
+QLabel#side_note { color: #B7C6D5; background: #203B59; border: 1px solid #34516E; border-radius: 8px; padding: 12px; }
+QLabel#page_title { color: #172B45; font-size: 22pt; font-weight: 720; }
+QLabel#page_subtitle { color: #687789; font-size: 10pt; }
 QLabel#muted { color: #687789; }
-QFrame#panel, QFrame#metric { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 7px; }
-QLabel#metric_value { color: #172B45; font-size: 23pt; font-weight: 650; }
-QLabel#metric_label { color: #687789; font-size: 9pt; }
-QPushButton { background: #1F5F99; color: #FFFFFF; border: 1px solid #1F5F99; border-radius: 5px; padding: 9px 15px; font-weight: 600; }
+QFrame#panel, QFrame#metric, QFrame#step_card { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 9px; }
+QLabel#metric_value { color: #172B45; font-size: 22pt; font-weight: 700; }
+QLabel#metric_label { color: #687789; font-size: 8pt; font-weight: 700; }
+QLabel#section_title { color: #172B45; font-size: 12pt; font-weight: 700; }
+QLabel#step_number { color: #1F5F99; font-size: 11pt; font-weight: 800; }
+QLabel#step_title { color: #172B45; font-weight: 700; }
+QPushButton { background: #1F5F99; color: #FFFFFF; border: 1px solid #1F5F99; border-radius: 7px; padding: 10px 15px; font-weight: 650; }
 QPushButton:hover { background: #194D7D; }
-QPushButton:disabled { background: #AAB6C2; border-color: #AAB6C2; }
-QLabel#status { color: #526273; padding: 5px 10px; background: #FFFFFF; border-top: 1px solid #E1E6EC; }
-QTextEdit { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 5px; padding: 8px; color: #26394B; }
+QPushButton:disabled { background: #C4CDD6; border-color: #C4CDD6; color: #687789; }
+QPushButton#secondary { background: #FFFFFF; color: #1F5F99; border: 1px solid #CCD8E3; }
+QPushButton#secondary:hover { background: #EEF4F8; }
+QPushButton#subtle { background: #EEF3F7; color: #30465C; border: 1px solid #D9E2EA; }
+QPushButton#subtle:hover { background: #E3EBF2; }
+QFrame#preview_frame { background: #FFFFFF; border: 1px solid #DCE4EB; border-radius: 8px; }
+QGroupBox { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 9px; margin-top: 12px; padding: 12px 10px 10px 10px; font-weight: 700; color: #30465C; }
+QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 5px; }
+QListWidget, QTableWidget, QLineEdit { background: #FFFFFF; border: 1px solid #DCE4EB; border-radius: 7px; padding: 6px; color: #26394B; }
+QListWidget::item { padding: 8px; border-radius: 5px; }
+QListWidget::item:selected { background: #E7F0F7; color: #174D7A; }
+QHeaderView::section { background: #EEF3F7; color: #40546A; border: none; padding: 9px; font-weight: 700; }
+QTextEdit { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 7px; padding: 9px; color: #26394B; }
+QTabWidget::pane { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 7px; }
+QTabBar::tab { background: #EAF0F5; color: #536679; padding: 9px 14px; margin-right: 4px; border-top-left-radius: 6px; border-top-right-radius: 6px; }
+QTabBar::tab:selected { background: #FFFFFF; color: #174D7A; font-weight: 700; }
+QLabel#status { color: #526273; padding: 7px 12px; background: #FFFFFF; border-top: 1px solid #E1E6EC; }
 """
 
 
@@ -83,95 +102,204 @@ class MetricCard(QFrame):
 
 
 class DashboardPage(QWidget):
-    def __init__(self, on_new_inspection) -> None:
+    def __init__(self, on_new_inspection, on_history) -> None:
         super().__init__()
+        self.on_new_inspection = on_new_inspection
+        self.on_history = on_history
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setContentsMargins(30, 26, 30, 24)
         layout.setSpacing(18)
-        title = QLabel("Inspection overview")
+
+        title = QLabel("Good to see you")
         title.setObjectName("page_title")
-        subtitle = QLabel("Manage local inspection workspaces and review recent activity.")
-        subtitle.setObjectName("muted")
+        subtitle = QLabel("Your workspace for reviewing electrical-panel photographs.")
+        subtitle.setObjectName("page_subtitle")
         layout.addWidget(title)
         layout.addWidget(subtitle)
+
         metrics = QHBoxLayout()
         metrics.setSpacing(12)
-        self.inspection_metric = MetricCard("TOTAL INSPECTIONS", "0", "Saved locally")
-        self.photo_metric = MetricCard("PHOTOGRAPHS", "0", "Imported originals")
-        self.storage_metric = MetricCard("LOCAL STORAGE", "Ready", "Inspection data stays on this PC")
+        self.inspection_metric = MetricCard("INSPECTIONS", "0", "Saved on this computer")
+        self.photo_metric = MetricCard("PHOTOGRAPHS", "0", "Original images stored locally")
+        self.storage_metric = MetricCard("WORK MODE", "Offline", "Your inspection files stay local")
         metrics.addWidget(self.inspection_metric)
         metrics.addWidget(self.photo_metric)
         metrics.addWidget(self.storage_metric)
         layout.addLayout(metrics)
-        panel = QFrame()
-        panel.setObjectName("panel")
-        panel_layout = QVBoxLayout(panel)
-        panel_layout.setContentsMargins(20, 18, 20, 18)
-        panel_layout.setSpacing(10)
-        heading = QLabel("Start an inspection")
-        heading.setStyleSheet("font-size: 13pt; font-weight: 650; color: #172B45;")
-        description = QLabel("Create an inspection workspace, add panel photographs and reference documents, then review findings before generating a report.")
-        description.setObjectName("muted")
+
+        hero = QFrame()
+        hero.setObjectName("panel")
+        hero_layout = QHBoxLayout(hero)
+        hero_layout.setContentsMargins(24, 22, 24, 22)
+        hero_layout.setSpacing(18)
+        intro = QVBoxLayout()
+        heading = QLabel("Start a new inspection")
+        heading.setStyleSheet("font-size: 16pt; font-weight: 750; color: #172B45;")
+        description = QLabel(
+            "Add cabinet photos, read visible labels, compare them with your reference "
+            "list and review the suggested findings."
+        )
         description.setWordWrap(True)
-        button = QPushButton("＋  New inspection")
-        button.setFixedWidth(170)
-        button.clicked.connect(on_new_inspection)
-        panel_layout.addWidget(heading)
-        panel_layout.addWidget(description)
-        panel_layout.addWidget(button, alignment=Qt.AlignmentFlag.AlignLeft)
-        layout.addWidget(panel)
-        note = QLabel("Use local OCR to read visible labels, compare extracted text with a supplied CSV/XLSX reference, and review optional component proposals. All findings need human verification.")
-        note.setObjectName("muted")
-        layout.addWidget(note)
+        description.setObjectName("muted")
+        intro.addWidget(heading)
+        intro.addWidget(description)
+        intro.addStretch(1)
+        start_button = QPushButton("＋  Create inspection")
+        start_button.setMinimumWidth(190)
+        start_button.setMinimumHeight(44)
+        start_button.clicked.connect(on_new_inspection)
+        hero_layout.addLayout(intro, 1)
+        hero_layout.addWidget(start_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addWidget(hero)
+
+        steps_title = QLabel("How an inspection works")
+        steps_title.setObjectName("section_title")
+        layout.addWidget(steps_title)
+        steps = QHBoxLayout()
+        steps.setSpacing(12)
+        for number, heading_text, body_text in [
+            ("01", "Add photographs", "Import clear photos of the cabinet and its labels."),
+            ("02", "Read and compare", "Run OCR and compare text with a CSV or Excel list."),
+            ("03", "Review findings", "Check every result against the original photograph."),
+        ]:
+            card = QFrame()
+            card.setObjectName("step_card")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(16, 15, 16, 15)
+            number_label = QLabel(number)
+            number_label.setObjectName("step_number")
+            step_heading = QLabel(heading_text)
+            step_heading.setObjectName("step_title")
+            body = QLabel(body_text)
+            body.setObjectName("muted")
+            body.setWordWrap(True)
+            card_layout.addWidget(number_label)
+            card_layout.addWidget(step_heading)
+            card_layout.addWidget(body)
+            card_layout.addStretch(1)
+            steps.addWidget(card, 1)
+        layout.addLayout(steps)
+
+        recent_header = QHBoxLayout()
+        recent_title = QLabel("Recent inspections")
+        recent_title.setObjectName("section_title")
+        history_button = QPushButton("View all")
+        history_button.setObjectName("secondary")
+        history_button.clicked.connect(on_history)
+        recent_header.addWidget(recent_title)
+        recent_header.addStretch(1)
+        recent_header.addWidget(history_button)
+        layout.addLayout(recent_header)
+        self.recent_list = QListWidget()
+        self.recent_list.setMaximumHeight(140)
+        layout.addWidget(self.recent_list)
         layout.addStretch(1)
         self.refresh()
 
     def refresh(self) -> None:
         try:
-            rows = list_inspections()
+            rows = list_inspections(limit=5)
             photo_count = sum(int(row.get("photo_count", 0)) for row in rows)
-            self.inspection_metric.update_value(str(len(rows)), "Saved inspection workspaces")
-            self.photo_metric.update_value(str(photo_count), "Imported original photographs")
+            total_rows = list_inspections(limit=500)
+            total_photos = sum(int(row.get("photo_count", 0)) for row in total_rows)
+            self.inspection_metric.update_value(str(len(total_rows)), "Saved inspection workspaces")
+            self.photo_metric.update_value(str(total_photos), "Imported original photographs")
+            self.recent_list.clear()
+            if not rows:
+                self.recent_list.addItem("No inspections yet. Select “Create inspection” to begin.")
+            else:
+                for row in rows:
+                    date_text = str(row.get("created_at", "")).replace("T", " ")[:16]
+                    self.recent_list.addItem(
+                        f"{row.get('title', 'Untitled inspection')}    •    "
+                        f"{row.get('photo_count', 0)} photo(s)    •    {date_text}"
+                    )
         except (OSError, RuntimeError, sqlite3.Error) as exc:
             self.inspection_metric.update_value("Unavailable", "Could not read local database")
             self.photo_metric.update_value("—", str(exc))
+            self.recent_list.clear()
+            self.recent_list.addItem("Recent inspections could not be loaded.")
 
 
 class InspectionHistoryPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 24, 28, 24)
-        layout.setSpacing(12)
+        layout.setContentsMargins(30, 26, 30, 24)
+        layout.setSpacing(14)
         title = QLabel("Inspection history")
         title.setObjectName("page_title")
-        subtitle = QLabel("Saved inspection workspaces stored on this computer.")
-        subtitle.setObjectName("muted")
-        self.records = QListWidget()
-        self.refresh_button = QPushButton("Refresh history")
-        self.refresh_button.clicked.connect(self.refresh)
+        subtitle = QLabel("Find previously saved inspection workspaces on this computer.")
+        subtitle.setObjectName("page_subtitle")
         layout.addWidget(title)
         layout.addWidget(subtitle)
-        layout.addWidget(self.refresh_button, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("Search by inspection name, status or date…")
+        self.search.textChanged.connect(self._apply_filter)
+        layout.addWidget(self.search)
+
+        self.records = QTableWidget(0, 4)
+        self.records.setHorizontalHeaderLabels(["INSPECTION", "PHOTOS", "STATUS", "CREATED"])
+        self.records.verticalHeader().setVisible(False)
+        self.records.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
+        self.records.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
+        self.records.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
+        self.records.setAlternatingRowColors(True)
+        self.records.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in (1, 2, 3):
+            self.records.horizontalHeader().setSectionResizeMode(
+                column, QHeaderView.ResizeMode.ResizeToContents
+            )
         layout.addWidget(self.records, 1)
+
+        footer = QHBoxLayout()
+        self.count_label = QLabel("0 inspections")
+        self.count_label.setObjectName("muted")
+        self.refresh_button = QPushButton("Refresh")
+        self.refresh_button.setObjectName("secondary")
+        self.refresh_button.clicked.connect(self.refresh)
+        footer.addWidget(self.count_label)
+        footer.addStretch(1)
+        footer.addWidget(self.refresh_button)
+        layout.addLayout(footer)
+        self._rows = []
         self.refresh()
 
     def refresh(self) -> None:
-        self.records.clear()
         try:
-            rows = list_inspections()
+            self._rows = list_inspections(limit=500)
         except (OSError, RuntimeError, sqlite3.Error) as exc:
-            self.records.addItem(f"Database unavailable: {exc}")
+            self._rows = []
+            self.records.setRowCount(0)
+            self.count_label.setText(f"Could not load inspection history: {exc}")
             return
-        if not rows:
-            self.records.addItem("No inspections saved yet.")
-            return
-        for row in rows:
-            created = row["created_at"].replace("T", " ").replace("+00:00", " UTC")
-            self.records.addItem(
-                f'{row["title"]}  |  {row["photo_count"]} photo(s)  |  '
-                f'{row["status"]}  |  {created}'
+        self._apply_filter()
+
+    def _apply_filter(self, _query=None) -> None:
+        query = self.search.text().strip().casefold()
+        rows = [
+            row for row in self._rows
+            if not query or query in " ".join(
+                str(row.get(key, "")) for key in
+                ("title", "status", "created_at", "photo_count")
+            ).casefold()
+        ]
+        self.records.setRowCount(len(rows))
+        for row_index, row in enumerate(rows):
+            created = str(row.get("created_at", "")).replace("T", " ")[:16]
+            values = (
+                str(row.get("title", "Untitled inspection")),
+                str(row.get("photo_count", 0)),
+                str(row.get("status", "IN_PROGRESS")).replace("_", " ").title(),
+                created,
             )
+            for column, value in enumerate(values):
+                item = QTableWidgetItem(value)
+                if column == 1:
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.records.setItem(row_index, column, item)
+        self.count_label.setText(f"Showing {len(rows)} of {len(self._rows)} inspections")
 
 
 class HardwareDiagnosticsPage(QWidget):
@@ -286,72 +414,150 @@ class NewInspectionPage(QWidget):
         self._worker_failure_callback = None
         self._busy_button = None
         self._normal_button_text = ""
+
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(28, 24, 28, 24)
+        layout.setContentsMargins(26, 22, 26, 20)
         layout.setSpacing(12)
         title = QLabel("New inspection")
         title.setObjectName("page_title")
-        subtitle = QLabel("Import original panel photographs, then run local OCR on a selected image.")
-        subtitle.setObjectName("muted")
+        subtitle = QLabel("Follow the steps from left to right. You can run each check when you are ready.")
+        subtitle.setObjectName("page_subtitle")
         layout.addWidget(title)
         layout.addWidget(subtitle)
 
-        toolbar = QGridLayout()
-        toolbar.setHorizontalSpacing(8)
-        toolbar.setVerticalSpacing(8)
-        self.add_button = QPushButton("＋  Add photographs")
+        steps = QHBoxLayout()
+        steps.setSpacing(8)
+        for number, label in [("1", "Add photos"), ("2", "Read labels"), ("3", "Review results")]:
+            step = QFrame()
+            step.setObjectName("step_card")
+            step_layout = QHBoxLayout(step)
+            step_layout.setContentsMargins(12, 8, 12, 8)
+            badge = QLabel(number)
+            badge.setObjectName("step_number")
+            text_label = QLabel(label)
+            text_label.setObjectName("step_title")
+            step_layout.addWidget(badge)
+            step_layout.addWidget(text_label)
+            steps.addWidget(step, 1)
+        layout.addLayout(steps)
+
+        action_row = QHBoxLayout()
+        action_row.setSpacing(10)
+
+        photo_group = QGroupBox("STEP 1  •  PHOTOGRAPHS")
+        photo_layout = QVBoxLayout(photo_group)
+        photo_hint = QLabel("Add one or more clear cabinet photos.")
+        photo_hint.setObjectName("muted")
+        photo_hint.setWordWrap(True)
+        self.add_button = QPushButton("＋  Add cabinet photos")
+        self.add_button.setMinimumHeight(38)
         self.add_button.clicked.connect(self.add_photographs)
-        toolbar.addWidget(self.add_button, 0, 0)
-        self.ocr_button = QPushButton("Run OCR on selected image")
+        self.count_label = QLabel("No photos added yet")
+        self.count_label.setObjectName("muted")
+        photo_layout.addWidget(photo_hint)
+        photo_layout.addWidget(self.add_button)
+        photo_layout.addWidget(self.count_label)
+        action_row.addWidget(photo_group, 1)
+
+        text_group = QGroupBox("STEP 2  •  READ LABELS")
+        text_layout = QVBoxLayout(text_group)
+        text_hint = QLabel("Read visible text from the selected photo.")
+        text_hint.setObjectName("muted")
+        text_hint.setWordWrap(True)
+        self.ocr_button = QPushButton("Read text (OCR)")
+        self.ocr_button.setMinimumHeight(38)
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
-        toolbar.addWidget(self.ocr_button, 0, 1)
-        self.reference_button = QPushButton("Choose CSV/XLSX reference")
+        text_layout.addWidget(text_hint)
+        text_layout.addWidget(self.ocr_button)
+        text_layout.addStretch(1)
+        action_row.addWidget(text_group, 1)
+
+        review_group = QGroupBox("STEP 3  •  CHECK AGAINST REFERENCE")
+        review_layout = QVBoxLayout(review_group)
+        self.reference_button = QPushButton("Choose CSV / Excel file")
+        self.reference_button.setObjectName("secondary")
         self.reference_button.clicked.connect(self.choose_reference)
-        toolbar.addWidget(self.reference_button, 0, 2)
-        self.compare_button = QPushButton("Compare with reference")
+        self.compare_button = QPushButton("Compare labels")
+        self.compare_button.setMinimumHeight(38)
         self.compare_button.clicked.connect(self.compare_reference)
         self.compare_button.setEnabled(False)
-        toolbar.addWidget(self.compare_button, 1, 0)
-        self.component_button = QPushButton("Run Grounding DINO component scan")
+        self.reference_label = QLabel("No reference file selected")
+        self.reference_label.setObjectName("muted")
+        self.reference_label.setWordWrap(True)
+        review_layout.addWidget(self.reference_button)
+        review_layout.addWidget(self.reference_label)
+        review_layout.addWidget(self.compare_button)
+        action_row.addWidget(review_group, 1)
+        layout.addLayout(action_row)
+
+        optional_row = QHBoxLayout()
+        optional_note = QLabel(
+            "Optional AI tool: suggest possible components from the photo. "
+            "Requires Grounding DINO to be installed with its local model files."
+        )
+        optional_note.setObjectName("muted")
+        optional_note.setWordWrap(True)
+        self.component_button = QPushButton("Suggest components")
+        self.component_button.setObjectName("subtle")
         self.component_button.clicked.connect(self.run_component_scan)
         self.component_button.setEnabled(False)
-        toolbar.addWidget(self.component_button, 1, 1, 1, 2)
-        self.count_label = QLabel("No photographs added")
-        self.count_label.setObjectName("muted")
-        toolbar.addWidget(self.count_label, 1, 3)
-        layout.addLayout(toolbar)
+        optional_row.addWidget(optional_note, 1)
+        optional_row.addWidget(self.component_button)
+        layout.addLayout(optional_row)
+
+        gallery_header = QHBoxLayout()
+        gallery_title = QLabel("Photograph preview")
+        gallery_title.setObjectName("section_title")
+        gallery_hint = QLabel("Select a photo from the list to review it.")
+        gallery_hint.setObjectName("muted")
+        gallery_header.addWidget(gallery_title)
+        gallery_header.addStretch(1)
+        gallery_header.addWidget(gallery_hint)
+        layout.addLayout(gallery_header)
 
         content = QHBoxLayout()
+        content.setSpacing(10)
         self.file_list = QListWidget()
-        self.file_list.setMinimumWidth(260)
+        self.file_list.setMinimumWidth(220)
+        self.file_list.setMaximumWidth(300)
         self.file_list.currentItemChanged.connect(self.show_preview)
-        self.preview = QLabel("Select a photograph to preview")
+        self.preview = QLabel("Your selected photograph will appear here")
+        self.preview.setObjectName("preview_frame")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumSize(360, 260)
-        self.preview.setStyleSheet("background: #FFFFFF; border: 1px solid #E1E6EC; color: #687789;")
+        self.preview.setMinimumSize(380, 240)
+        self.preview.setWordWrap(True)
         content.addWidget(self.file_list, 1)
         content.addWidget(self.preview, 2)
         layout.addLayout(content, 2)
+
+        results_header = QHBoxLayout()
+        results_title = QLabel("Review results")
+        results_title.setObjectName("section_title")
+        results_header.addWidget(results_title)
+        results_header.addStretch(1)
+        layout.addLayout(results_header)
 
         self.result_tabs = QTabWidget()
         self.result_tabs.setDocumentMode(True)
         self.results = QTextEdit()
         self.results.setReadOnly(True)
-        self.results.setPlaceholderText("OCR output appears here. Text extraction does not verify wiring or electrical safety.")
+        self.results.setPlaceholderText("Text read from the selected photo will appear here.")
         self.comparison_results = QTextEdit()
         self.comparison_results.setReadOnly(True)
-        self.comparison_results.setPlaceholderText("Choose a CSV/XLSX reference, run OCR, then compare. Not-found labels require human review.")
+        self.comparison_results.setPlaceholderText("Choose a reference file and compare after running OCR.")
         self.component_results = QTextEdit()
         self.component_results.setReadOnly(True)
-        self.component_results.setPlaceholderText("Optional Grounding DINO proposals appear here when its local code, config and weights are installed.")
-        self.result_tabs.addTab(self.results, "OCR results")
-        self.result_tabs.addTab(self.comparison_results, "Reference comparison")
-        self.result_tabs.addTab(self.component_results, "Component proposals")
-        self.result_tabs.setMinimumHeight(230)
+        self.component_results.setPlaceholderText("Optional component suggestions appear here after a model is installed.")
+        self.result_tabs.addTab(self.results, "Text read")
+        self.result_tabs.addTab(self.comparison_results, "Reference check")
+        self.result_tabs.addTab(self.component_results, "Component suggestions")
+        self.result_tabs.setMinimumHeight(190)
         layout.addWidget(self.result_tabs, 2)
-        self.info_label = QLabel("OCR engine status is checked when OCR starts. Original photographs are never modified.")
+
+        self.info_label = QLabel("Ready. Original photographs are preserved; all AI findings must be checked by a person.")
         self.info_label.setObjectName("muted")
+        self.info_label.setWordWrap(True)
         layout.addWidget(self.info_label)
 
     def add_photographs(self) -> None:
@@ -608,73 +814,125 @@ class NewInspectionPage(QWidget):
 
 
 class MainWindow(QMainWindow):
-    NAV_ITEMS = [
-        ("▦", "Dashboard"), ("＋", "New inspection"), ("▤", "Inspection history"),
-        ("▧", "Mobile scanner"), ("⚙", "Settings"), ("ⓘ", "About"),
-    ]
-
     def __init__(self) -> None:
         super().__init__()
         initialize_database()
         self.setWindowTitle("Panel Guard AI")
-        self.resize(1280, 800)
-        self.setMinimumSize(900, 600)
+        self.resize(1380, 900)
+        self.setMinimumSize(1040, 720)
         self.setStyleSheet(APP_STYLE)
+
         root = QWidget()
         root.setObjectName("root")
         root_layout = QHBoxLayout(root)
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
+
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(228)
+        sidebar.setFixedWidth(242)
         side_layout = QVBoxLayout(sidebar)
-        side_layout.setContentsMargins(15, 20, 15, 14)
+        side_layout.setContentsMargins(15, 22, 15, 16)
+        side_layout.setSpacing(5)
+
         brand = QLabel("PANEL GUARD AI")
         brand.setObjectName("brand")
-        subtitle = QLabel("ELECTRICAL PANEL INSPECTION")
+        subtitle = QLabel("PANEL INSPECTION WORKSPACE")
         subtitle.setObjectName("brand_sub")
         side_layout.addWidget(brand)
         side_layout.addWidget(subtitle)
-        self.navigation = QListWidget()
-        self.navigation.setObjectName("navigation")
-        for icon, label in self.NAV_ITEMS:
-            item = QListWidgetItem(f"  {icon}     {label}")
-            item.setData(Qt.ItemDataRole.UserRole, label)
-            self.navigation.addItem(item)
-        self.navigation.setCurrentRow(0)
-        self.navigation.currentRowChanged.connect(self.change_page)
-        side_layout.addWidget(self.navigation, 1)
-        footer = QLabel("DESKTOP  •  LOCAL MODE")
-        footer.setStyleSheet("color: #9FB0C3; font-size: 8pt; padding: 8px 4px;")
-        side_layout.addWidget(footer)
+
         self.pages = QStackedWidget()
-        self.dashboard_page = DashboardPage(lambda: self.navigation.setCurrentRow(1))
-        self.pages.addWidget(self.dashboard_page)
+        self.dashboard_page = DashboardPage(
+            lambda: self.navigate_to(1),
+            lambda: self.navigate_to(2),
+        )
         self.new_inspection_page = NewInspectionPage()
-        self.pages.addWidget(self.new_inspection_page)
         self.history_page = InspectionHistoryPage()
-        self.pages.addWidget(self.history_page)
-        self.pages.addWidget(PlaceholderPage("Mobile scanner", "Pair the Android companion using a temporary QR code and transfer photographs over the same local Wi-Fi network. The receiver is not active yet."))
         self.hardware_page = HardwareDiagnosticsPage()
-        self.pages.addWidget(self.hardware_page)
-        self.pages.addWidget(PlaceholderPage("About Panel Guard AI", "An offline-first visual inspection aid. Findings require human verification and do not certify electrical safety."))
+        self.about_page = PlaceholderPage(
+            "About Panel Guard AI",
+            "Panel Guard AI is an offline-first visual inspection aid. It helps organize cabinet "
+            "photographs, read visible labels and compare extracted text with supplied references. "
+            "Optional vision models can suggest regions for review. Findings are not electrical "
+            "safety certification; a qualified person must verify every important result.",
+        )
+        for page in (
+            self.dashboard_page,
+            self.new_inspection_page,
+            self.history_page,
+            self.hardware_page,
+            self.about_page,
+        ):
+            self.pages.addWidget(page)
+
+        self.nav_buttons = {}
+        self._add_navigation_section(
+            side_layout,
+            "WORKSPACE",
+            [
+                (0, "⌂", "Overview"),
+                (1, "＋", "New inspection"),
+                (2, "▤", "History"),
+            ],
+        )
+        side_layout.addStretch(1)
+        local_note = QLabel(
+            "LOCAL WORKSPACE\nYour photographs and inspection records stay on this computer."
+        )
+        local_note.setObjectName("side_note")
+        local_note.setWordWrap(True)
+        side_layout.addWidget(local_note)
+        self._add_navigation_section(
+            side_layout,
+            "APP",
+            [
+                (3, "⚙", "Settings"),
+                (4, "ⓘ", "About"),
+            ],
+        )
+        footer = QLabel("OFFLINE-FIRST  •  HUMAN REVIEW")
+        footer.setStyleSheet("color: #8499AE; font-size: 8pt; padding: 14px 5px 2px 5px;")
+        side_layout.addWidget(footer)
+
         root_layout.addWidget(sidebar)
         root_layout.addWidget(self.pages, 1)
         self.setCentralWidget(root)
-        status = QLabel("●  Local workspace ready     |     CPU mode available     |     Optional AI acceleration")
+
+        status = QLabel(
+            "●  Local workspace ready     •     CPU mode available     •     Optional GPU acceleration"
+        )
         status.setObjectName("status")
         self.statusBar().addWidget(status, 1)
+        self.navigate_to(0)
 
-    def change_page(self, index: int) -> None:
-        if 0 <= index < self.pages.count():
-            self.pages.setCurrentIndex(index)
-            if index == 0:
-                self.dashboard_page.refresh()
-            elif index == 2:
-                self.history_page.refresh()
-            elif index == 4:
-                self.hardware_page.refresh()
+    def _add_navigation_section(self, layout, heading, items) -> None:
+        section = QLabel(heading)
+        section.setObjectName("nav_section")
+        layout.addWidget(section)
+        for page_index, icon, label in items:
+            button = QPushButton(f"{icon}    {label}")
+            button.setObjectName("nav_button")
+            button.setCheckable(True)
+            button.setAutoExclusive(False)
+            button.clicked.connect(
+                lambda _checked=False, index=page_index: self.navigate_to(index)
+            )
+            layout.addWidget(button)
+            self.nav_buttons[page_index] = button
+
+    def navigate_to(self, index: int) -> None:
+        if not 0 <= index < self.pages.count():
+            return
+        self.pages.setCurrentIndex(index)
+        for page_index, button in self.nav_buttons.items():
+            button.setChecked(page_index == index)
+        if index == 0:
+            self.dashboard_page.refresh()
+        elif index == 2:
+            self.history_page.refresh()
+        elif index == 3:
+            self.hardware_page.refresh()
 
     def closeEvent(self, event) -> None:
         active_workers = [
@@ -690,3 +948,4 @@ class MainWindow(QMainWindow):
             event.ignore()
             return
         super().closeEvent(event)
+
