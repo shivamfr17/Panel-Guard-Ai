@@ -92,10 +92,15 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         },
         "findings": [{
             "id": "QC-0001",
+            "fingerprint": "a" * 64,
             "code": "LOW_OCR_CONFIDENCE",
             "title": "Low OCR reading score",
             "evidence": "W10Z score is below threshold.",
             "guidance": "Confirm against the photograph.",
+            "review_status": "OPEN",
+            "reviewer": "",
+            "review_note": "",
+            "reviewed_at": None,
         }, {
             "id": "QC-0002",
             "code": "REFERENCE_LABEL_NOT_FOUND",
@@ -106,6 +111,10 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "limitations": ["Prompts require human review."],
     }), encoding="utf-8")
 
+    sqlite_store.save_qc_finding_review(
+        "inspection-demo", "photo-a.jpg", "QC-0001", "a" * 64,
+        reviewer="Shivam", note="Compared against the source photo.",
+    )
     report = build_inspection_report("inspection-demo")
 
     assert report["inspection"]["title"] == "Main MCC Panel"
@@ -121,6 +130,9 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "component_suggestions": 1,
         "qc_photos_reviewed": 1,
         "qc_review_findings": 2,
+        "qc_reviewed_findings": 1,
+        "qc_open_findings": 1,
+        "qc_review_completion_percent": 50,
         "qc_findings_by_code": {
             "LOW_OCR_CONFIDENCE": 1,
             "REFERENCE_LABEL_NOT_FOUND": 1,
@@ -134,6 +146,11 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
     assert photo_report["reference_check"]["summary"]["review_count"] == 1
     assert photo_report["component_suggestions"]["proposal_count"] == 1
     assert photo_report["qc_review"]["summary"]["finding_count"] == 2
+    assert photo_report["qc_review"]["summary"]["reviewed_count"] == 1
+    assert photo_report["qc_review"]["summary"]["open_count"] == 1
+    assert photo_report["qc_review"]["findings"][0]["review_status"] == "REVIEWED"
+    assert photo_report["qc_review"]["findings"][0]["reviewer"] == "Shivam"
+    assert photo_report["qc_review"]["findings"][0]["review_note"] == "Compared against the source photo."
     assert len(photo_report["qc_review"]["findings"]) == 2
 
 
