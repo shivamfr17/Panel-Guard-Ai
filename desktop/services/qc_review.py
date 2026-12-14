@@ -203,10 +203,10 @@ def build_qc_review(
     return {
         "schema_version": 1,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source_image": Path(str(ocr.get("source_image") or ocr_path.stem.removesuffix("_ocr"))).name,
+        "source_image": Path(str(ocr.get("source_image") or ocr_path.stem.removesuffix("_ocr")).replace("\\\\", "/")).name,
         "ocr_source": ocr_path.name,
         "reference_source": (
-            str(comparison.get("reference_source") or comparison_path.name)
+            Path(str(comparison.get("reference_source") or comparison_path.name).replace("\\\\", "/")).name
             if comparison is not None and comparison_path is not None else None
         ),
         "method": "deterministic rule checks over saved OCR and optional saved reference-comparison results",
@@ -267,7 +267,7 @@ def render_qc_review_html(review: dict[str, Any] | None) -> str:
         "th{color:#A9D76A;} .muted{color:#9BA5AB;} .code{color:#E6CB87;font-weight:bold;}",
         "</style></head><body>",
         "<h3>Deterministic QC review</h3>",
-        "<p class='muted'>Source photograph: " + escape(Path(str(review.get("source_image") or "")).name) + "</p>",
+        "<p class='muted'>Source photograph: " + escape(Path(str(review.get("source_image") or "").replace("\\\\", "/")).name) + "</p>",
         "<p><b>" + str(int(summary.get("finding_count", len(findings)) or 0)) +
         "</b> review prompt(s) generated. These are not confirmed defects.</p>",
     ]
