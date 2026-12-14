@@ -62,11 +62,21 @@ The selected candidate tag in the application is:
 
 This downloads model data and requires internet and disk space during setup. It is not required for the desktop application to launch. This layer may be slow or fail due to memory pressure on some computers; disable or defer it when resources are insufficient. Inference remains local after installation.
 
-Check that Ollama is responding:
+Check that Ollama is responding and the exact model tag is installed:
 
     ollama list
 
-The model tag must match the application configuration. Do not silently substitute another model.
+Qwen3-VL on Ollama requires Ollama 0.12.7 or newer. The model tag must match the application configuration. Do not silently substitute another model.
+
+### Run a visual review inside Panel Guard AI
+
+1. Start Ollama and confirm `qwen3-vl:2b` appears in `ollama list`.
+2. Open Panel Guard AI → **New inspection**, add/select a photograph.
+3. Optionally run **Read text (OCR)** and **Compare labels** first. Their saved outputs are supplied as context to the visual review.
+4. Choose **Review photo with Qwen3-VL**. The app calls Ollama's loopback-only `http://127.0.0.1:11434/api/chat` endpoint and displays the structured result in **Visual AI review**.
+5. Review the observations and every OCR/reference cross-check against the original photograph. The result is also saved beside the photo's other analysis JSON files and included in PDF/JSON exports.
+
+The request contains a resized in-memory JPEG copy and, when present, saved OCR/reference text. It is not sent to a cloud endpoint. The original photo is not changed. The app does not run `ollama pull` or download weights. It asks Ollama to unload the model after the request to reduce idle memory use. Inference can still be slow, and local model availability is not proof of useful accuracy.
 
 ## 6. Grounding DINO (optional third detector)
 
@@ -110,6 +120,7 @@ No driver, Python package, checkpoint or model is installed or downloaded by the
 ## 9. Safety and evidence rules
 
 - Model confidence and similarity scores are not calibrated probabilities.
+- Qwen3-VL observations and OCR/reference cross-checks are review prompts; an exact-text mismatch is not proof of a physical discrepancy.
 - A visual proposal is a candidate, not a confirmed component identity.
 - OCR failure or a missing detection is not proof that a wire or component is missing.
 - A photograph cannot establish continuity, torque, terminal connectivity, live/dead state or electrical safety.
