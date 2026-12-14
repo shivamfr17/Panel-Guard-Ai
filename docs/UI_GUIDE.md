@@ -6,7 +6,7 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 
 - **Overview** — see inspection and photo counts, recent saved inspections and quick actions.
 - **New inspection** — add photos, preview the selected image, run OCR, compare a CSV/Excel reference and optionally suggest components.
-- **History** — search saved inspection workspaces by name, status or date. Select a row and choose **Rename selected** to change a saved workspace name.
+- **History** — search saved inspection workspaces by name, status or date. Select a row to rename it or export a PDF/JSON report.
 - **Settings** — check CPU, memory, graphics adapter, CUDA/PyTorch, Tesseract and optional model readiness.
 - **About** — read what the application does and its safety limits.
 
@@ -14,13 +14,19 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 
 1. Open **New inspection** and enter a clear name in **Inspection name** (for example, “Main MCC Panel - Plant 1”). The name is saved with the workspace when you first add a photograph. If you leave it blank, the app creates a default inspection name.
 2. In the **Photographs** panel, select **Add photos** and choose JPG, PNG, BMP or WEBP files.
-2. Select a photo in the list. It appears in the large **Preview** panel.
-3. In **Inspection tools**, choose **Read text (OCR)**. The result appears in the bottom **Text read** tab.
-4. To compare labels, select **Choose CSV / Excel**. Then select **Compare labels**. Review the output in the **Reference check** tab.
-5. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
-6. Review each output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
+3. Select a photo in the list. It appears in the large **Preview** panel.
+4. In **Inspection tools**, choose **Read text (OCR)**. The result appears in the bottom **Text read** tab.
+5. To compare labels, select **Choose CSV / Excel**. Then select **Compare labels**. Review the output in the **Reference check** tab.
+6. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
+7. Review each output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
 
 You can also rename the current workspace by editing the **Inspection name** field and moving focus away from it. Renaming changes only the workspace title; it does not move or delete its photographs or results.
+
+## Export reports
+
+Use **Export PDF report** or **Export JSON report** in the New inspection tools panel to export the current workspace. You can also select any saved workspace in **History** and use **Export PDF** or **Export JSON**. Reports include every imported photograph, available OCR text, reference-label outcomes, saved component suggestions, summary counts, report warnings and safety limitations. The PDF embeds available original photographs. JSON is suitable for further processing and does not include private absolute file paths. Analyses that have not been run are marked as unavailable rather than invented.
+
+Component suggestions are saved locally after the scan so they remain available in later exports. Exporting a report does not rerun OCR or AI models.
 
 ## Results
 

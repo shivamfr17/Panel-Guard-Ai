@@ -50,6 +50,13 @@ from desktop.services.result_presentation import (
     render_comparison_result_html,
     render_ocr_result_html,
 )
+from desktop.services.inspection_reports import (
+    build_inspection_report,
+    export_inspection_json,
+    export_inspection_pdf,
+    safe_report_stem,
+    save_component_suggestions,
+)
 
 
 APP_STYLE = """
@@ -314,6 +321,18 @@ class InspectionHistoryPage(QWidget):
         self.rename_button.setToolTip("Change the name of the selected inspection workspace.")
         self.rename_button.clicked.connect(self.rename_selected)
         top.addWidget(self.rename_button)
+        self.export_pdf_button = QPushButton("Export PDF")
+        self.export_pdf_button.setObjectName("secondary")
+        self.export_pdf_button.setEnabled(False)
+        self.export_pdf_button.setToolTip("Export the selected workspace with photographs and saved findings.")
+        self.export_pdf_button.clicked.connect(lambda: self.export_selected("pdf"))
+        top.addWidget(self.export_pdf_button)
+        self.export_json_button = QPushButton("Export JSON")
+        self.export_json_button.setObjectName("secondary")
+        self.export_json_button.setEnabled(False)
+        self.export_json_button.setToolTip("Export machine-readable inspection data.")
+        self.export_json_button.clicked.connect(lambda: self.export_selected("json"))
+        top.addWidget(self.export_json_button)
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.setObjectName("secondary")
         self.refresh_button.clicked.connect(self.refresh)
@@ -383,6 +402,43 @@ class InspectionHistoryPage(QWidget):
     def _update_rename_button(self) -> None:
         selected = self.records.currentRow() >= 0
         self.rename_button.setEnabled(selected)
+        self.export_pdf_button.setEnabled(selected)
+        self.export_json_button.setEnabled(selected)
+
+    def export_selected(self, format_name: str) -> None:
+        row_index = self.records.currentRow()
+        if row_index < 0:
+            return
+        item = self.records.item(row_index, 0)
+        if item is None:
+            return
+        inspection_id = item.data(Qt.ItemDataRole.UserRole)
+        if not inspection_id:
+            return
+        selected_row = next(
+            (row for row in self._rows if str(row.get("id")) == str(inspection_id)),
+            None,
+        )
+        title = str((selected_row or {}).get("title") or item.text())
+        extension = ".pdf" if format_name == "pdf" else ".json"
+        default_name = safe_report_stem(title) + "_report" + extension
+        file_filter = "PDF report (*.pdf)" if format_name == "pdf" else "JSON report (*.json)"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export inspection report", str(Path.home() / default_name), file_filter
+        )
+        if not path:
+            return
+        try:
+            report = build_inspection_report(str(inspection_id))
+            output = (
+                export_inspection_pdf(report, path)
+                if format_name == "pdf"
+                else export_inspection_json(report, path)
+            )
+        except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Report export failed", str(exc))
+            return
+        self.count_label.setText(f"Report exported: {output.name}")
 
     def rename_selected(self) -> None:
         row_index = self.records.currentRow()
@@ -670,6 +726,23 @@ class NewInspectionPage(QWidget):
         optional_note.setWordWrap(True)
         optional_note.setObjectName("muted")
         tools_layout.addWidget(optional_note)
+        report_line = QFrame()
+        report_line.setFrameShape(QFrame.Shape.HLine)
+        report_line.setStyleSheet("color: #394247;")
+        tools_layout.addWidget(report_line)
+        report_title = QLabel("EXPORT REPORT")
+        report_title.setObjectName("metric_label")
+        tools_layout.addWidget(report_title)
+        self.export_pdf_button = QPushButton("Export PDF report")
+        self.export_pdf_button.setObjectName("secondary")
+        self.export_pdf_button.setEnabled(False)
+        self.export_pdf_button.clicked.connect(lambda: self.export_active_report("pdf"))
+        tools_layout.addWidget(self.export_pdf_button)
+        self.export_json_button = QPushButton("Export JSON report")
+        self.export_json_button.setObjectName("secondary")
+        self.export_json_button.setEnabled(False)
+        self.export_json_button.clicked.connect(lambda: self.export_active_report("json"))
+        tools_layout.addWidget(self.export_json_button)
         tools_layout.addStretch(1)
         workspace.addWidget(tools_panel)
 
@@ -788,6 +861,33 @@ class NewInspectionPage(QWidget):
         self.compare_button.setEnabled(
             bool(self.reference_path) and self._current_image_key() in self.ocr_results_by_image
         )
+        can_export = count > 0 and self.inspection_folder is not None
+        self.export_pdf_button.setEnabled(can_export)
+        self.export_json_button.setEnabled(can_export)
+
+    def export_active_report(self, format_name: str) -> None:
+        if self.inspection_folder is None or self.file_list.count() == 0:
+            return
+        title = self.current_inspection_title or self.inspection_folder.name
+        extension = ".pdf" if format_name == "pdf" else ".json"
+        default_name = safe_report_stem(title) + "_report" + extension
+        file_filter = "PDF report (*.pdf)" if format_name == "pdf" else "JSON report (*.json)"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export inspection report", str(Path.home() / default_name), file_filter
+        )
+        if not path:
+            return
+        try:
+            report = build_inspection_report(self.inspection_folder.name)
+            output = (
+                export_inspection_pdf(report, path)
+                if format_name == "pdf"
+                else export_inspection_json(report, path)
+            )
+        except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Report export failed", str(exc))
+            return
+        self.info_label.setText(f"Report exported successfully: {output.name}")
 
     def _start_background_task(
         self, task, busy_button, busy_text, normal_text, on_success, on_failure
@@ -797,6 +897,7 @@ class NewInspectionPage(QWidget):
         for widget in (
             self.add_button, self.ocr_button, self.reference_button,
             self.compare_button, self.component_button, self.file_list,
+            self.export_pdf_button, self.export_json_button,
         ):
             widget.setEnabled(False)
         busy_button.setText(busy_text)
@@ -882,6 +983,13 @@ class NewInspectionPage(QWidget):
 
         def on_success(result):
             proposals, overlay_path = result
+            try:
+                save_component_suggestions(image_key, proposals, output_dir, overlay_path)
+            except (OSError, TypeError, ValueError) as exc:
+                QMessageBox.warning(
+                    self, "Could not save component suggestions",
+                    f"The visual suggestions are available for this session, but could not be added to future reports.\n\n{exc}",
+                )
             output_text = render_component_result_html(proposals, overlay_path)
             self.component_output_by_image[image_key] = output_text
             if self._current_image_key() == image_key:

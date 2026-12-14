@@ -69,3 +69,24 @@ def test_update_inspection_title_rejects_blank_and_overlong_names(tmp_path, monk
         sqlite_store.update_inspection_title("inspection-demo", "x" * 121)
     with pytest.raises(ValueError, match="no longer exists"):
         sqlite_store.update_inspection_title("missing", "Panel B")
+
+
+
+def test_list_inspection_photos_returns_imported_metadata_in_order(tmp_path, monkeypatch):
+    db_file = tmp_path / "panel_guard.sqlite3"
+    monkeypatch.setattr(sqlite_store, "database_path", lambda: db_file)
+
+    sqlite_store.initialize_database()
+    folder = tmp_path / "inspection-demo"
+    folder.mkdir()
+    first = folder / "first.jpg"
+    second = folder / "second.jpg"
+    first.write_bytes(b"first")
+    second.write_bytes(b"second")
+    sqlite_store.create_inspection("inspection-demo", str(folder), "Panel A")
+    sqlite_store.add_inspection_photo("inspection-demo", str(first))
+    sqlite_store.add_inspection_photo("inspection-demo", str(second))
+
+    photos = sqlite_store.list_inspection_photos("inspection-demo")
+    assert [photo["filename"] for photo in photos] == ["first.jpg", "second.jpg"]
+    assert all(photo["original_path"] for photo in photos)

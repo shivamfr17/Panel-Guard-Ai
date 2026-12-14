@@ -1,0 +1,182 @@
+import json
+import os
+from pathlib import Path
+
+import pytest
+from PIL import Image
+
+from desktop.services import sqlite_store
+from desktop.services.inspection_reports import (
+    build_inspection_report,
+    export_inspection_json,
+    export_inspection_pdf,
+    save_component_suggestions,
+)
+
+
+@pytest.fixture(scope="module")
+def qapp():
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    from PySide6.QtWidgets import QApplication
+
+    return QApplication.instance() or QApplication([])
+
+
+def _make_workspace(tmp_path, monkeypatch):
+    db_file = tmp_path / "panel_guard.sqlite3"
+    monkeypatch.setattr(sqlite_store, "database_path", lambda: db_file)
+    sqlite_store.initialize_database()
+
+    folder = tmp_path / "inspection-demo"
+    originals = folder / "originals"
+    results = folder / "results"
+    originals.mkdir(parents=True)
+    results.mkdir(parents=True)
+    photo = originals / "photo-a.jpg"
+    Image.new("RGB", (320, 200), "white").save(photo)
+
+    sqlite_store.create_inspection("inspection-demo", str(folder), "Main MCC Panel")
+    sqlite_store.add_inspection_photo("inspection-demo", str(photo))
+    return folder, photo, results
+
+
+def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, monkeypatch):
+    folder, photo, results = _make_workspace(tmp_path, monkeypatch)
+
+    (results / "photo-a_ocr.json").write_text(json.dumps({
+        "schema_version": 1,
+        "engine": "Tesseract",
+        "engine_version": "5.4",
+        "engine_path": "C:/private/tesseract.exe",
+        "source_image": photo.name,
+        "word_count": 2,
+        "text": "W101\\nK1",
+        "words": [{"text": "W101"}, {"text": "K1"}],
+        "limitations": ["OCR requires human review."],
+    }), encoding="utf-8")
+    (results / "photo-a_ocr_reference_comparison.json").write_text(json.dumps({
+        "schema_version": 1,
+        "reference_source": "wire-list.csv",
+        "summary": {
+            "expected_count": 3,
+            "matched_count": 2,
+            "review_count": 1,
+            "unmatched_ocr_line_count": 0,
+        },
+        "results": [
+            {"expected_label": "W101", "status": "MATCHED", "ocr_lines": ["W101"]},
+            {"expected_label": "W102", "status": "NOT_FOUND_IN_OCR_REVIEW", "ocr_lines": []},
+            {"expected_label": "K1", "status": "MATCHED", "ocr_lines": ["K1"]},
+        ],
+        "unmatched_ocr_lines": [],
+    }), encoding="utf-8")
+    (results / "photo-a_component_suggestions.json").write_text(json.dumps({
+        "schema_version": 1,
+        "source_image": photo.name,
+        "proposal_count": 1,
+        "proposals": [{
+            "display_name": "Contactor",
+            "predicted_phrase": "electrical contactor",
+            "confidence": 0.81,
+            "review_required": True,
+        }],
+        "review_required": True,
+        "limitations": ["Suggestions are unconfirmed."],
+    }), encoding="utf-8")
+
+    report = build_inspection_report("inspection-demo")
+
+    assert report["inspection"]["title"] == "Main MCC Panel"
+    assert report["summary"] == {
+        "photograph_count": 1,
+        "ocr_completed_count": 1,
+        "total_words_read": 2,
+        "reference_checks_completed": 1,
+        "expected_labels": 3,
+        "labels_found_in_ocr": 2,
+        "labels_to_review": 1,
+        "component_scans_completed": 1,
+        "component_suggestions": 1,
+    }
+    photo_report = report["photos"][0]
+    assert photo_report["filename"] == "photo-a.jpg"
+    assert photo_report["dimensions"] == {"width": 320, "height": 200}
+    assert photo_report["ocr"]["text"] == "W101\\nK1"
+    assert "engine_path" not in photo_report["ocr"]
+    assert photo_report["reference_check"]["summary"]["review_count"] == 1
+    assert photo_report["component_suggestions"]["proposal_count"] == 1
+
+
+def test_json_export_is_portable_and_excludes_private_paths(tmp_path, monkeypatch):
+    _folder, _photo, _results = _make_workspace(tmp_path, monkeypatch)
+    report = build_inspection_report("inspection-demo")
+
+    output = export_inspection_json(report, tmp_path / "out" / "inspection.json")
+    payload = json.loads(output.read_text(encoding="utf-8"))
+
+    assert payload["application"] == "Panel Guard AI"
+    assert payload["inspection"]["title"] == "Main MCC Panel"
+    assert "_source_path" not in output.read_text(encoding="utf-8")
+    assert str(tmp_path) not in output.read_text(encoding="utf-8")
+    assert payload["limitations"]
+
+
+def test_component_suggestions_are_persisted_for_future_reports(tmp_path):
+    source = tmp_path / "panel.jpg"
+    output_dir = tmp_path / "results"
+    source.write_bytes(b"placeholder")
+    output_dir.mkdir()
+    overlay = output_dir / "panel_groundingdino_review.png"
+    overlay.write_bytes(b"overlay")
+
+    saved = save_component_suggestions(
+        source,
+        [{"display_name": "MCB", "confidence": 0.9, "review_required": True}],
+        output_dir,
+        overlay,
+    )
+    payload = json.loads(saved.read_text(encoding="utf-8"))
+
+    assert payload["proposal_count"] == 1
+    assert payload["proposals"][0]["display_name"] == "MCB"
+    assert payload["overlay_image"] == overlay.name
+    assert payload["review_required"] is True
+
+
+def test_pdf_export_creates_a_real_pdf_with_report_content(tmp_path, qapp):
+    report = {
+        "generated_at_utc": "2026-12-15T12:00:00+00:00",
+        "inspection": {"title": "Panel PDF Test", "status": "IN_PROGRESS"},
+        "summary": {
+            "photograph_count": 1,
+            "ocr_completed_count": 1,
+            "total_words_read": 2,
+            "reference_checks_completed": 0,
+            "labels_found_in_ocr": 0,
+            "labels_to_review": 0,
+            "component_scans_completed": 0,
+            "component_suggestions": 0,
+        },
+        "photos": [{
+            "filename": "cabinet.jpg",
+            "dimensions": {"width": 320, "height": 200},
+            "file_size_bytes": 1234,
+            "ocr": {
+                "engine": "Tesseract",
+                "engine_version": "5.4",
+                "word_count": 2,
+                "text": "W101\\nK1",
+            },
+            "_source_path": "",
+            "reference_check": None,
+            "component_suggestions": None,
+        }],
+        "warnings": [],
+        "limitations": ["Human verification is required."],
+    }
+
+    output = export_inspection_pdf(report, tmp_path / "panel.pdf")
+
+    assert output.is_file()
+    assert output.read_bytes().startswith(b"%PDF")
+    assert output.stat().st_size > 100
