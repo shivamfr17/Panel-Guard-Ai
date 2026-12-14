@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from desktop.services.ai_device import select_execution_device
 from desktop.services.component_catalog import COMPONENT_CLASSES, DISPLAY_NAMES
 
 
@@ -101,6 +102,13 @@ def _match_class(phrase: str) -> str:
     return "unknown_component"
 
 
+def load_groundingdino_model(config_path, weights_path, loader, torch_module=None):
+    """Load Grounding DINO on the verified CUDA device or safe CPU fallback."""
+    execution = select_execution_device("auto", torch_module=torch_module)
+    model = loader(str(config_path), str(weights_path), device=execution.device)
+    return model, execution
+
+
 def detect_open_vocabulary_components(
     image_path: str | Path,
     config_path: str | Path | None = None,
@@ -138,7 +146,11 @@ def detect_open_vocabulary_components(
     if image_source is None:
         raise ValueError(f"Could not decode image: {image_file}")
     height, width = image_source.shape[:2]
-    model = load_model(str(config), str(weights))
+    import torch
+
+    model, _execution = load_groundingdino_model(
+        config, weights, load_model, torch_module=torch
+    )
     _, transformed_image = load_image(str(image_file))
     boxes, logits, phrases = predict(
         model=model,
