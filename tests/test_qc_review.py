@@ -79,11 +79,12 @@ def test_qc_review_save_load_and_report_path_are_stable(tmp_path):
 
 def test_qc_review_html_escapes_untrusted_text_and_explains_empty_results(tmp_path):
     ocr = tmp_path / "empty_ocr.json"
-    ocr.write_text(json.dumps({"source_image": "<panel>.jpg", "words": [], "text": ""}), encoding="utf-8")
+    ocr.write_text(json.dumps({"source_image": "/private/panel-folder/<panel>.jpg", "words": [], "text": ""}), encoding="utf-8")
     review = build_qc_review(ocr)
     html = render_qc_review_html(review)
 
-    assert "&lt;panel&gt;.jpg" not in html
+    assert "&lt;panel&gt;.jpg" in html
+    assert "private" not in html
     assert "No readable OCR text" in html
     assert "not proof" in render_qc_review_html({
         "summary": {"finding_count": 0},
