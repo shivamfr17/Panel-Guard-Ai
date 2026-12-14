@@ -368,15 +368,15 @@ def run_vision_review(
         clean["observations"],
         ocr_labels,
         reference_labels,
-        has_ocr=ocr_payload is not None,
-        has_reference=comparison_payload is not None,
+        has_ocr=bool(ocr_labels),
+        has_reference=bool(reference_labels),
     )
     payload = {
         "schema_version": 1,
         "model": VISION_MODEL,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "source_image": Path(image_path).name,
-        "source_image_sha256": image_digest,
+        "model_input_sha256": image_digest,
         "summary": clean["summary"],
         "observations": reconciled,
         "context": {
