@@ -25,7 +25,7 @@ You can also rename the current workspace by editing the **Inspection name** fie
 
 ## Export reports
 
-Use **Export PDF report** or **Export JSON report** in the New inspection tools panel to export the current workspace. You can also select any saved workspace in **History** and use **Export PDF** or **Export JSON**. Reports include every imported photograph, available OCR text, reference-label outcomes, saved component suggestions, summary counts, report warnings and safety limitations. The PDF embeds available original photographs. JSON is suitable for further processing and does not include private absolute file paths. Analyses that have not been run are marked as unavailable rather than invented.
+Use **Export PDF report** or **Export JSON report** in the New inspection tools panel to export the current workspace. You can also select any saved workspace in **History** and use **Export PDF** or **Export JSON**. Reports include every imported photograph, available OCR text, reference-label outcomes, saved deterministic QC prompts, component suggestions, summary counts, report warnings and safety limitations. QC findings are not confirmed defects; empty findings do not prove a panel is correct or safe. The PDF embeds available original photographs. JSON is suitable for further processing and does not include private absolute file paths. Analyses that have not been run are marked as unavailable rather than invented.
 
 Component suggestions are saved locally after the scan so they remain available in later exports. Exporting a report does not rerun OCR or AI models.
 
@@ -34,6 +34,7 @@ Component suggestions are saved locally after the scan so they remain available 
 - **Text read** shows lines extracted by OCR and the OCR engine's reading score. The score is not the probability that text is correct.
 - **Reference check** reports whether a reference label matched the extracted OCR text. “Not found” means no text match was found; check the photograph.
 - **Component suggestions** shows candidate regions from the optional vision model. Suggestions are not confirmed component detections.
+- **QC review** shows rule-generated review prompts from saved OCR and optional reference results. The default low-score threshold is 60; this is an OCR engine score, not a probability. Repeated labels may be intentional, and all prompts require human verification.
 
 ## Settings
 
