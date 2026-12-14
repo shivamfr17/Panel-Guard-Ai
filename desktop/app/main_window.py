@@ -1266,7 +1266,8 @@ class NewInspectionPage(QWidget):
             count = len(payload.get("observations") or [])
             self.info_label.setText(
                 f"Local Qwen3-VL review saved for {Path(image_key).name}: "
-                f"{count} visual observation(s). Verify each on the original photo."
+                f"{count} visual observation(s) · JSON: {Path(saved_path).name}. "
+                "Verify each on the original photo."
             )
 
         def on_failure(message):
@@ -1461,8 +1462,11 @@ class NewInspectionPage(QWidget):
                 if vision_payload is not None:
                     vision_html = render_vision_review_html(vision_payload)
                     self.vision_review_html_by_image[image_key] = vision_html
-            except (OSError, ValueError) as exc:
-                self.vision_results.setPlainText(f"Saved visual review could not be loaded: {exc}")
+            except (OSError, ValueError):
+                vision_html = (
+                    "<html><body><p>Saved visual review could not be loaded. "
+                    "Run the visual review again for this photo.</p></body></html>"
+                )
         if vision_html is None:
             vision_html = "<html><body><p>No visual AI review is available for this photo yet.</p></body></html>"
         self.vision_results.setHtml(vision_html)
@@ -1642,7 +1646,7 @@ class MainWindow(QMainWindow):
             QMessageBox.information(
                 self,
                 "Local task still running",
-                "Wait for the current OCR, component scan or system check to finish before closing Panel Guard AI.",
+                "Wait for the current OCR, component scan, visual AI review or system check to finish before closing Panel Guard AI.",
             )
             event.ignore()
             return
