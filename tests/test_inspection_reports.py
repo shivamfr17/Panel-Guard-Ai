@@ -54,7 +54,7 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "words": [{"text": "W101"}, {"text": "K1"}],
         "limitations": ["OCR requires human review."],
     }), encoding="utf-8")
-    (results / "photo-a_reference_comparison.json").write_text(json.dumps({
+    (results / "photo-a_ocr_reference_comparison.json").write_text(json.dumps({
         "schema_version": 1,
         "reference_source": "wire-list.csv",
         "summary": {
