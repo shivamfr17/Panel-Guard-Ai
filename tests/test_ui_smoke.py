@@ -44,6 +44,8 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert not window.new_inspection_page.ocr_button.isEnabled()
         assert not window.new_inspection_page.compare_button.isEnabled()
         assert "Suggest components" in window.new_inspection_page.component_button.text()
+        assert not window.new_inspection_page.export_pdf_button.isEnabled()
+        assert not window.new_inspection_page.export_json_button.isEnabled()
     finally:
         window.close()
         qapp.processEvents()
@@ -201,5 +203,47 @@ def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, mo
         assert page.current_inspection_title == "MCC Line 1 Control Panel"
         assert page.title_input.text() == "MCC Line 1 Control Panel"
         assert page.file_list.count() == 1
+    finally:
+        page.close()
+
+
+
+def test_history_report_exports_enable_for_selected_inspection(monkeypatch, qapp, tmp_path):
+    from pathlib import Path
+    from desktop.app import main_window
+
+    rows = [{
+        "id": "inspection-1",
+        "title": "Main MCC Panel",
+        "photo_count": 1,
+        "status": "IN_PROGRESS",
+        "created_at": "2026-12-14T10:00:00+00:00",
+        "updated_at": "2026-12-14T10:00:00+00:00",
+    }]
+    exported = []
+    monkeypatch.setattr(main_window, "list_inspections", lambda limit=500: rows)
+    monkeypatch.setattr(
+        main_window.QFileDialog,
+        "getSaveFileName",
+        lambda *args, **kwargs: (str(tmp_path / "panel.pdf"), "PDF report (*.pdf)"),
+    )
+    monkeypatch.setattr(
+        main_window,
+        "build_inspection_report",
+        lambda inspection_id: {"inspection": {"title": "Main MCC Panel"}},
+    )
+    monkeypatch.setattr(
+        main_window, "export_inspection_pdf",
+        lambda report, path: exported.append((report, path)) or Path(path),
+    )
+    page = main_window.InspectionHistoryPage()
+    try:
+        assert not page.export_pdf_button.isEnabled()
+        assert not page.export_json_button.isEnabled()
+        page.records.selectRow(0)
+        assert page.export_pdf_button.isEnabled()
+        assert page.export_json_button.isEnabled()
+        page.export_pdf_button.click()
+        assert exported and exported[0][1].endswith("panel.pdf")
     finally:
         page.close()
