@@ -29,3 +29,34 @@ def test_model_paths_are_local():
     config, weights = configured_paths()
     assert config.as_posix() == "models/GroundingDINO_SwinT_OGC.py"
     assert weights.as_posix() == "models/groundingdino_swint_ogc.pth"
+
+
+def test_groundingdino_loader_receives_verified_execution_device():
+    from types import SimpleNamespace
+    from desktop.services.open_vocabulary_detector import load_groundingdino_model
+
+    fake_torch = SimpleNamespace(
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            current_device=lambda: 0,
+            get_device_name=lambda index: "Test GPU",
+        ),
+        empty=lambda shape, device: object(),
+    )
+    received = {}
+
+    def fake_loader(config, weights, device):
+        received.update(config=config, weights=weights, device=device)
+        return "loaded-model"
+
+    model, execution = load_groundingdino_model(
+        "config.py", "weights.pth", fake_loader, torch_module=fake_torch
+    )
+
+    assert model == "loaded-model"
+    assert received == {
+        "config": "config.py",
+        "weights": "weights.pth",
+        "device": "cuda:0",
+    }
+    assert execution.accelerated is True

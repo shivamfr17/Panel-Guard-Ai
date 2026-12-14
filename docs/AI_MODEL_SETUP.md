@@ -49,7 +49,7 @@ The checkpoint does not exist just because Ultralytics is installed. We still ne
 
 Do not use a generic pretrained COCO checkpoint as if it recognizes all 47 electrical component classes. Do not claim a component is absent because YOLO did not detect it.
 
-PyTorch installation must be selected for the actual machine and model. Start with a CPU-compatible build unless a supported accelerator is confirmed. For NVIDIA acceleration, use the official PyTorch selector and match its supported CUDA build; for other hardware, check the framework's officially supported backend. Do not guess a CUDA version or install accelerator-specific packages blindly. Installing a GPU framework is optional and must never be required for the core app.
+PyTorch installation must be selected for the actual machine and model. Start with a CPU-compatible build unless a supported accelerator is confirmed. For NVIDIA acceleration, use the official PyTorch selector and match its supported CUDA build; for other hardware, check the framework's officially supported backend. Do not guess a CUDA version or install accelerator-specific packages blindly. Installing a GPU framework is optional and must never be required for the core app. The YOLO and Grounding DINO adapters both use the shared adaptive device selector: they select CUDA only after a small tensor-allocation probe succeeds, otherwise they request CPU. The diagnostics page reports PyTorch/CUDA availability even when Ultralytics is not installed; YOLO inference still requires Ultralytics and a trained local checkpoint.
 
 ## 5. Qwen3-VL 2B through Ollama (optional)
 
@@ -83,7 +83,21 @@ You may override them with PANEL_GUARD_GDINO_CONFIG and PANEL_GUARD_GDINO_WEIGHT
 
 Do not redistribute a checkpoint until its exact license and terms have been checked. Source-code license and checkpoint license are not automatically the same. CPU-only execution may be possible but can be very slow. The module must remain optional and must not prevent the desktop app from starting.
 
-## 7. What is still missing
+## 7. Adaptive GPU and CPU execution
+
+The YOLO and Grounding DINO adapters share one device-selection service.
+
+- CUDA is selected only after PyTorch confirms CUDA availability and a tiny tensor allocation initializes the CUDA context.
+- The selector queries free and total VRAM when the installed PyTorch build supports that query.
+- YOLO requires at least 768 MiB of free VRAM before it initially selects CUDA. Grounding DINO uses a more conservative 1536 MiB floor.
+- These values are safety thresholds, not model-size guarantees. Actual model memory use varies with image dimensions, model architecture, other running applications and driver overhead.
+- If the inference operation raises a recognized CUDA out-of-memory error, the application clears the CUDA cache where possible and retries that operation once on CPU. Other errors are not hidden or retried.
+- CPU remains available when PyTorch, CUDA, a GPU, or sufficient free VRAM is absent. GPU support is optional and does not gate application startup.
+- Diagnostics report runtime readiness and available VRAM, but do not benchmark speed or certify detection accuracy.
+
+No driver, Python package, checkpoint or model is installed or downloaded by these checks.
+
+## 8. What is still missing
 
 - Annotated and quality-checked electrical cabinet image dataset.
 - Trained Panel Guard YOLO checkpoint for our component taxonomy.
@@ -93,7 +107,7 @@ Do not redistribute a checkpoint until its exact license and terms have been che
 - Held-out evaluation with per-class precision/recall, false positives, missed detections, peak RAM/VRAM and inference time.
 - Human review workflow and final safety-focused report validation.
 
-## 8. Safety and evidence rules
+## 9. Safety and evidence rules
 
 - Model confidence and similarity scores are not calibrated probabilities.
 - A visual proposal is a candidate, not a confirmed component identity.

@@ -5,7 +5,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from desktop.services.ai_device import select_execution_device
+from desktop.services.ai_device import run_with_device_fallback, select_execution_device
 from desktop.services.component_catalog import DISPLAY_NAMES, REVIEW_SENSITIVE_CLASSES
 
 DEFAULT_MODEL_PATH = Path("models") / "panel_components.pt"
@@ -68,11 +68,17 @@ def detect_components(
     if image_size < 320 or image_size > 2048:
         raise ValueError("image_size must be between 320 and 2048.")
 
-    execution = select_execution_device("auto", torch_module=torch)
+    execution = select_execution_device(
+        "auto", torch_module=torch, minimum_free_memory_mb=768
+    )
     model = YOLO(str(weights))
-    predictions = model.predict(
-        source=str(image), conf=confidence_threshold, imgsz=image_size,
-        verbose=False, device=execution.device,
+    predictions, _actual_execution = run_with_device_fallback(
+        lambda device: model.predict(
+            source=str(image), conf=confidence_threshold, imgsz=image_size,
+            verbose=False, device=device,
+        ),
+        execution,
+        torch_module=torch,
     )
     detections: list[ComponentDetection] = []
     for result in predictions:

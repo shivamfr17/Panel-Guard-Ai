@@ -1,6 +1,6 @@
 # Implementation status
 
-Last updated: 2026-12-11
+Last updated: 2026-12-14
 
 Zero-cost policy: all required software and services must remain free; see [ZERO_COST_POLICY.md](ZERO_COST_POLICY.md).
 
@@ -25,8 +25,9 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 ## Milestone 3 — Layer 1 inspection
 
 - [x] Local YOLO/PyTorch runtime readiness check (installation and CUDA/CPU availability; no model weights downloaded).
-- [x] Adaptive YOLO device selector: CUDA is chosen only after runtime initialization succeeds; CPU fallback remains available.
-- [x] Automated tests for CPU fallback, missing PyTorch, successful CUDA probe and failed CUDA initialization.
+- [x] Adaptive YOLO and Grounding DINO device selector: CUDA is chosen only after runtime initialization and model-specific free-VRAM checks; CPU fallback remains available.
+- [x] Recognized CUDA out-of-memory during YOLO/Grounding DINO inference triggers one CPU retry; unrelated errors are surfaced.
+- [x] Automated tests for CPU fallback, missing PyTorch, CUDA initialization, VRAM thresholds and CPU retry.
 - [x] Initial electrical-cabinet component taxonomy (47 classes) and local YOLO inference adapter scaffold.
 - [ ] Train and validate cabinet-specific YOLO weights for the taxonomy.
 - [x] Optional Grounding DINO third-layer open-vocabulary component proposal adapter and New Inspection UI action.
@@ -68,7 +69,7 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 ## Milestone 7 — Packaging and quality
 
 - [x] Cross-platform hardware information detection (RAM, OS, CPU count and graphics adapters), with CPU fallback.
-- [x] Settings page hardware diagnostics with no fixed RAM/GPU pass-fail gate.
+- [x] Settings page hardware diagnostics with no fixed RAM/GPU pass-fail gate; optional runtime checks report VRAM and Grounding DINO setup readiness.
 - [x] Run automated tests and Python compile checks on Windows and Linux in GitHub Actions.
 - [ ] Verify detection on Windows 10/11 systems with Intel/AMD integrated and NVIDIA/AMD dedicated graphics; add representative Linux/macOS UI tests.
 - [ ] Benchmark selected models and confirm CPU/GPU execution compatibility and VRAM requirements.
@@ -79,4 +80,4 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 
 ## Current truth
 
-The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and Tesseract OCR adapter are implemented in source. The OCR service now searches PATH and common OS installation locations, supports the explicit TESSERACT_CMD path, verifies the engine can start and checks that English language data is available. OCR and component-proposal tasks run in background workers so the window remains responsive. The dashboard reads live inspection/photo counts, the inspection results are separated into tabs and cached per selected image, and reference-comparison report names are unique per photo. The image-storage service no longer imports Qt and validates image files with Pillow before preserving the original bytes. The regression suite currently passes 38 tests on both Ubuntu and Windows CI, including a main-window startup smoke test; these are automated software tests, not end-to-end hardware or OCR-accuracy validation. No trained cabinet-specific YOLO weights or labelled dataset exist yet. The YOLO adapter resolves its execution device through a tested selector: CPU is the fallback, and CUDA is selected only after a tensor-allocation initialization probe succeeds. CUDA acceleration is not yet benchmarked across hardware families; DirectML and Metal are not integrated. Grounding DINO requires its local code, config and checkpoint and its proposals are not yet accuracy-validated. OCR quality still needs to be tested on representative cabinet photographs. PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. The browser preview is static and is not the inspection engine. Hardware detection is advisory rather than a hardware gate. Runtime checks never download model weights. OCR output is not proof of correct wiring or electrical safety.
+The desktop shell, local photograph import/preview, SQLite inspection records/history, hardware diagnostics and Tesseract OCR adapter are implemented in source. The OCR service now searches PATH and common OS installation locations, supports the explicit TESSERACT_CMD path, verifies the engine can start and checks that English language data is available. OCR and component-proposal tasks run in background workers so the window remains responsive. The dashboard reads live inspection/photo counts, the inspection results are separated into tabs and cached per selected image, and reference-comparison report names are unique per photo. The image-storage service no longer imports Qt and validates image files with Pillow before preserving the original bytes. The regression suite currently passes 49 tests on both Ubuntu and Windows CI, including a main-window startup smoke test; these are automated software tests, not end-to-end hardware or OCR-accuracy validation. A manual CUDA smoke test also succeeded on an NVIDIA Quadro P620 using PyTorch 2.14.0+cu126, but this does not establish model-specific speed or detection accuracy. No trained cabinet-specific YOLO weights or labelled dataset exist yet. The YOLO and Grounding DINO adapters resolve their execution device through a shared tested selector: CPU is the fallback, and CUDA is selected only after a tensor-allocation initialization probe and model-specific free-VRAM threshold succeed. Recognized CUDA out-of-memory errors trigger one CPU retry. Diagnostics report free VRAM when PyTorch exposes it and Grounding DINO package/config/checkpoint readiness. CUDA acceleration is not yet benchmarked across hardware families; DirectML and Metal are not integrated. Grounding DINO requires its local code, config and checkpoint and its proposals are not yet accuracy-validated. OCR quality still needs to be tested on representative cabinet photographs. PaddleOCR benchmarking, database migration/versioning, report generation and mobile transfer remain unimplemented. The browser preview is static and is not the inspection engine. Hardware detection is advisory rather than a hardware gate. Runtime checks never download model weights. OCR output is not proof of correct wiring or electrical safety.

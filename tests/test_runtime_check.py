@@ -1,5 +1,6 @@
 from desktop.services.runtime_check import (
     EXPECTED_VLM_MODEL,
+    check_groundingdino_runtime,
     check_ollama_runtime,
     check_tesseract_runtime,
     check_yolo_runtime,
@@ -40,3 +41,51 @@ def test_ollama_unavailable_is_reported_without_crashing(monkeypatch):
     result = check_ollama_runtime(timeout_seconds=0.01)
     assert result.name == "Ollama / Qwen3-VL 2B"
     assert result.available is False
+
+
+def test_runtime_reports_torch_cuda_even_when_ultralytics_is_missing(monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import desktop.services.runtime_check as runtime_check
+
+    fake_torch = SimpleNamespace(
+        __version__="test-cuda",
+        cuda=SimpleNamespace(
+            is_available=lambda: True,
+            current_device=lambda: 0,
+            get_device_name=lambda index: "Test GPU",
+        ),
+        empty=lambda shape, device: object(),
+    )
+    monkeypatch.setattr(
+        runtime_check.importlib.util,
+        "find_spec",
+        lambda name: object() if name == "torch" else None,
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+
+    result = check_yolo_runtime()
+
+    assert result.available is False
+    assert result.status == "PYTORCH GPU READY; YOLO MISSING"
+    assert any("Test GPU" in detail for detail in result.details)
+    assert any("Ultralytics is not installed" in detail for detail in result.details)
+
+
+def test_groundingdino_readiness_check_reports_missing_local_setup(monkeypatch, tmp_path):
+    import desktop.services.runtime_check as runtime_check
+
+    monkeypatch.setattr(runtime_check.importlib.util, "find_spec", lambda name: None)
+    monkeypatch.setattr(
+        runtime_check,
+        "groundingdino_paths",
+        lambda: (tmp_path / "config.py", tmp_path / "model.pth"),
+    )
+
+    result = check_groundingdino_runtime()
+
+    assert result.name == "Grounding DINO"
+    assert result.available is False
+    assert result.status == "SETUP INCOMPLETE"
+    assert any("package is not installed" in item for item in result.details)
+    assert any("Checkpoint is missing" in item for item in result.details)

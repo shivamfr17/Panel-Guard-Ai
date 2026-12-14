@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from desktop.services.ai_device import run_with_device_fallback, select_execution_device
 from desktop.services.component_catalog import COMPONENT_CLASSES, DISPLAY_NAMES
 
 
@@ -101,6 +102,15 @@ def _match_class(phrase: str) -> str:
     return "unknown_component"
 
 
+def load_groundingdino_model(config_path, weights_path, loader, torch_module=None):
+    """Load Grounding DINO on a verified device; keep this helper easy to test."""
+    execution = select_execution_device(
+        "auto", torch_module=torch_module, minimum_free_memory_mb=1536
+    )
+    model = loader(str(config_path), str(weights_path), device=execution.device)
+    return model, execution
+
+
 def detect_open_vocabulary_components(
     image_path: str | Path,
     config_path: str | Path | None = None,
@@ -138,14 +148,25 @@ def detect_open_vocabulary_components(
     if image_source is None:
         raise ValueError(f"Could not decode image: {image_file}")
     height, width = image_source.shape[:2]
-    model = load_model(str(config), str(weights))
+    import torch
+
+    execution = select_execution_device(
+        "auto", torch_module=torch, minimum_free_memory_mb=1536
+    )
     _, transformed_image = load_image(str(image_file))
-    boxes, logits, phrases = predict(
-        model=model,
-        image=transformed_image,
-        caption=build_component_prompt(),
-        box_threshold=box_threshold,
-        text_threshold=text_threshold,
+
+    def infer_on(device: str):
+        model = load_model(str(config), str(weights), device=device)
+        return predict(
+            model=model,
+            image=transformed_image,
+            caption=build_component_prompt(),
+            box_threshold=box_threshold,
+            text_threshold=text_threshold,
+        )
+
+    (boxes, logits, phrases), _actual_execution = run_with_device_fallback(
+        infer_on, execution, torch_module=torch
     )
 
     proposals: list[OpenVocabularyProposal] = []
