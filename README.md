@@ -35,7 +35,7 @@ models/                 # Model configuration; large weights are not committed
 docs/                   # Architecture, setup and project decisions
 ```
 
-## Safety boundary
+## Desktop navigation\n\nThe desktop app uses a guided workflow: **Overview → New inspection → History**, with hardware and AI checks under **Settings**. The New Inspection screen groups photo import, OCR, reference comparison and optional component suggestions into three clear steps. Inspection history includes a search field. See the [desktop user guide](docs/UI_GUIDE.md) for screenshots-free step-by-step instructions.\n\n## Safety boundary
 
 Panel Guard AI is an inspection aid. It reports visible observations and discrepancies for human review. A photograph cannot establish electrical continuity, prove that a conductor is disconnected, or certify electrical safety. Uncertain findings must remain reviewable.
 

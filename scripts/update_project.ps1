@@ -26,6 +26,7 @@ $Files = @(
     "scripts/check_ai_setup.ps1"
     "scripts/setup_and_run.ps1"
     "docs/AI_MODEL_SETUP.md"
+    "docs/UI_GUIDE.md"
     "docs/IMPLEMENTATION_STATUS.md"
     "docs/SYSTEM_REQUIREMENTS.md"
     "docs/TESSERACT_TROUBLESHOOTING.md"
