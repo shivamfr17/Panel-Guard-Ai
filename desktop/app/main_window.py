@@ -36,6 +36,8 @@ from desktop.services.sqlite_store import (
     add_inspection_photo,
     list_inspections,
     update_inspection_title,
+    list_qc_finding_reviews,
+    save_qc_finding_review,
 )
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
@@ -58,10 +60,10 @@ from desktop.services.inspection_reports import (
     save_component_suggestions,
 )
 from desktop.services.qc_review import (
+    apply_qc_review_decisions,
     build_qc_review,
     load_qc_review,
     qc_review_file_path,
-    render_qc_review_html,
     save_qc_review,
 )
 
@@ -618,7 +620,7 @@ class NewInspectionPage(QWidget):
         self.ocr_html_by_image = {}
         self.comparison_output_by_image = {}
         self.component_output_by_image = {}
-        self.qc_review_html_by_image = {}
+        self.qc_review_payload_by_image = {}
         self._worker = None
         self._worker_success_callback = None
         self._worker_failure_callback = None
@@ -791,13 +793,78 @@ class NewInspectionPage(QWidget):
         self.component_results = QTextEdit()
         self.component_results.setReadOnly(True)
         self.component_results.setPlaceholderText("Optional component suggestions will appear here.")
-        self.qc_review_results = QTextEdit()
-        self.qc_review_results.setReadOnly(True)
-        self.qc_review_results.setPlaceholderText("Run deterministic QC review after OCR.")
+        self.qc_review_widget = QWidget()
+        qc_layout = QVBoxLayout(self.qc_review_widget)
+        qc_layout.setContentsMargins(8, 8, 8, 8)
+        qc_layout.setSpacing(6)
+        self.qc_review_summary = QLabel(
+            "Run QC review after OCR. Select an individual prompt to record a review decision."
+        )
+        self.qc_review_summary.setObjectName("muted")
+        self.qc_review_summary.setWordWrap(True)
+        qc_layout.addWidget(self.qc_review_summary)
+
+        self.qc_review_table = QTableWidget(0, 4)
+        self.qc_review_table.setHorizontalHeaderLabels(
+            ["FINDING", "RULE", "REVIEW STATE", "EVIDENCE"]
+        )
+        self.qc_review_table.verticalHeader().setVisible(False)
+        self.qc_review_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.qc_review_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.qc_review_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.qc_review_table.setAlternatingRowColors(True)
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(
+            1, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(
+            2, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(
+            3, QHeaderView.ResizeMode.Stretch
+        )
+        self.qc_review_table.itemSelectionChanged.connect(self._on_qc_finding_selected)
+        qc_layout.addWidget(self.qc_review_table, 1)
+
+        review_meta = QHBoxLayout()
+        self.qc_reviewer_input = QLineEdit()
+        self.qc_reviewer_input.setPlaceholderText("Reviewer name (optional)")
+        self.qc_reviewer_input.setMaxLength(100)
+        review_meta.addWidget(QLabel("REVIEWER"))
+        review_meta.addWidget(self.qc_reviewer_input, 1)
+        qc_layout.addLayout(review_meta)
+
+        self.qc_note_input = QTextEdit()
+        self.qc_note_input.setPlaceholderText(
+            "Reviewer note (optional, up to 2,000 characters)"
+        )
+        self.qc_note_input.setFixedHeight(62)
+        qc_layout.addWidget(self.qc_note_input)
+
+        review_actions = QHBoxLayout()
+        self.qc_mark_reviewed_button = QPushButton("Mark as reviewed")
+        self.qc_mark_reviewed_button.setObjectName("secondary")
+        self.qc_mark_reviewed_button.setEnabled(False)
+        self.qc_mark_reviewed_button.clicked.connect(
+            lambda: self._save_selected_qc_decision("REVIEWED")
+        )
+        self.qc_reopen_button = QPushButton("Reopen finding")
+        self.qc_reopen_button.setObjectName("secondary")
+        self.qc_reopen_button.setEnabled(False)
+        self.qc_reopen_button.clicked.connect(
+            lambda: self._save_selected_qc_decision("OPEN")
+        )
+        review_actions.addWidget(self.qc_mark_reviewed_button)
+        review_actions.addWidget(self.qc_reopen_button)
+        review_actions.addStretch(1)
+        qc_layout.addLayout(review_actions)
+
         self.result_tabs.addTab(self.results, "Text read")
         self.result_tabs.addTab(self.comparison_results, "Reference check")
         self.result_tabs.addTab(self.component_results, "Component suggestions")
-        self.result_tabs.addTab(self.qc_review_results, "QC review")
+        self.result_tabs.addTab(self.qc_review_widget, "QC review")
         self.result_tabs.setMinimumHeight(170)
         result_layout.addWidget(self.result_tabs)
         root.addWidget(result_panel, 2)
@@ -967,18 +1034,137 @@ class NewInspectionPage(QWidget):
         self._update_photo_state()
 
     def _invalidate_saved_review(self, image_key: str, *, clear_comparison: bool = False) -> None:
-        """Remove derived QC data when an upstream OCR/reference result changes."""
+        """Remove derived QC output; old reviewer decisions remain fingerprinted in the audit store."""
         if self.inspection_folder is None:
             return
         stem = Path(image_key).stem
         results_dir = self.inspection_folder / "results"
         qc_path = qc_review_file_path(image_key, results_dir)
         qc_path.unlink(missing_ok=True)
-        self.qc_review_html_by_image.pop(image_key, None)
+        self.qc_review_payload_by_image.pop(image_key, None)
         if clear_comparison:
             comparison_path = results_dir / f"{stem}_ocr_reference_comparison.json"
             comparison_path.unlink(missing_ok=True)
             self.comparison_output_by_image.pop(image_key, None)
+
+    def _display_qc_review(self, image_key: str | None, review: dict | None) -> None:
+        """Render one photo's QC findings and overlay matching saved review decisions."""
+        if image_key is None or review is None or self.inspection_folder is None:
+            self.qc_review_payload_by_image.pop(image_key, None) if image_key else None
+            self.qc_review_table.setRowCount(0)
+            self.qc_review_summary.setText(
+                "Run QC review after OCR. Select an individual prompt to record a review decision."
+            )
+            self.qc_reviewer_input.clear()
+            self.qc_note_input.clear()
+            self.qc_mark_reviewed_button.setEnabled(False)
+            self.qc_reopen_button.setEnabled(False)
+            return
+
+        try:
+            decisions = list_qc_finding_reviews(
+                self.inspection_folder.name, Path(image_key).name
+            )
+            review = apply_qc_review_decisions(review, decisions)
+        except sqlite3.Error as exc:
+            QMessageBox.warning(self, "Could not load review decisions", str(exc))
+
+        self.qc_review_payload_by_image[image_key] = review
+        summary = review.get("summary") or {}
+        reviewed = int(summary.get("reviewed_count", 0) or 0)
+        total = int(summary.get("finding_count", 0) or 0)
+        open_count = int(summary.get("open_count", max(0, total - reviewed)) or 0)
+        percent = int(summary.get("review_completion_percent", 100 if total == 0 else 0) or 0)
+        self.qc_review_summary.setText(
+            f"Review progress: {reviewed}/{total} reviewed ({percent}%) · {open_count} open. "
+            "A reviewed prompt is a recorded human decision, not a confirmed electrical finding."
+        )
+
+        findings = [item for item in (review.get("findings") or []) if isinstance(item, dict)]
+        self.qc_review_table.blockSignals(True)
+        self.qc_review_table.setRowCount(len(findings))
+        for row, finding in enumerate(findings):
+            values = (
+                str(finding.get("id") or ""),
+                str(finding.get("code") or ""),
+                str(finding.get("review_status") or "OPEN"),
+                str(finding.get("evidence") or ""),
+            )
+            for column, value in enumerate(values):
+                cell = QTableWidgetItem(value)
+                if column == 0:
+                    cell.setData(Qt.ItemDataRole.UserRole, values[0])
+                self.qc_review_table.setItem(row, column, cell)
+            self.qc_review_table.setRowHeight(row, 38)
+        self.qc_review_table.blockSignals(False)
+
+        if findings:
+            self.qc_review_table.setCurrentCell(0, 0)
+        else:
+            self._on_qc_finding_selected()
+        self.qc_review_table.resizeRowsToContents()
+
+    def _selected_qc_finding(self) -> dict | None:
+        image_key = self._current_image_key()
+        if image_key is None:
+            return None
+        review = self.qc_review_payload_by_image.get(image_key)
+        row = self.qc_review_table.currentRow()
+        if review is None or row < 0:
+            return None
+        item = self.qc_review_table.item(row, 0)
+        finding_id = item.data(Qt.ItemDataRole.UserRole) if item else None
+        return next(
+            (finding for finding in review.get("findings", [])
+             if finding.get("id") == finding_id),
+            None,
+        )
+
+    def _on_qc_finding_selected(self) -> None:
+        finding = self._selected_qc_finding()
+        if finding is None:
+            self.qc_reviewer_input.clear()
+            self.qc_note_input.clear()
+            self.qc_mark_reviewed_button.setEnabled(False)
+            self.qc_reopen_button.setEnabled(False)
+            return
+        self.qc_reviewer_input.setText(str(finding.get("reviewer") or ""))
+        self.qc_note_input.setPlainText(str(finding.get("review_note") or ""))
+        status = str(finding.get("review_status") or "OPEN").upper()
+        self.qc_mark_reviewed_button.setEnabled(status != "REVIEWED")
+        self.qc_reopen_button.setEnabled(status == "REVIEWED")
+
+    def _save_selected_qc_decision(self, status: str) -> None:
+        finding = self._selected_qc_finding()
+        image_key = self._current_image_key()
+        if finding is None or image_key is None or self.inspection_folder is None:
+            return
+        try:
+            save_qc_finding_review(
+                self.inspection_folder.name,
+                Path(image_key).name,
+                str(finding.get("id") or ""),
+                str(finding.get("fingerprint") or ""),
+                status=status,
+                reviewer=self.qc_reviewer_input.text(),
+                note=self.qc_note_input.toPlainText(),
+            )
+        except (ValueError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Could not save review decision", str(exc))
+            return
+
+        payload = self.qc_review_payload_by_image.get(image_key)
+        row_id = finding.get("id")
+        self._display_qc_review(image_key, payload)
+        for row in range(self.qc_review_table.rowCount()):
+            item = self.qc_review_table.item(row, 0)
+            if item and item.data(Qt.ItemDataRole.UserRole) == row_id:
+                self.qc_review_table.setCurrentCell(row, 0)
+                break
+        self.info_label.setText(
+            "QC finding marked reviewed." if status == "REVIEWED"
+            else "QC finding reopened for review."
+        )
 
     def run_qc_review(self) -> None:
         item = self.file_list.currentItem()
@@ -1000,11 +1186,9 @@ class NewInspectionPage(QWidget):
 
         def on_success(result):
             review, saved_path = result
-            html = render_qc_review_html(review)
-            self.qc_review_html_by_image[image_key] = html
             if self._current_image_key() == image_key:
-                self.qc_review_results.setHtml(html)
-                self.result_tabs.setCurrentWidget(self.qc_review_results)
+                self._display_qc_review(image_key, review)
+                self.result_tabs.setCurrentWidget(self.qc_review_widget)
             count = int((review.get("summary") or {}).get("finding_count", 0))
             self.info_label.setText(
                 f"QC review saved: {count} review prompt(s) for {Path(image_key).name}. "
@@ -1036,7 +1220,7 @@ class NewInspectionPage(QWidget):
                 self.comparison_results.setHtml(
                     "<html><body><p>Reference comparison needs to be run again after new OCR.</p></body></html>"
                 )
-                self.qc_review_results.setHtml(render_qc_review_html(None))
+                self._display_qc_review(image_key, None)
                 self.result_tabs.setCurrentWidget(self.results)
                 self._update_photo_state()
             self.info_label.setText(
@@ -1117,7 +1301,7 @@ class NewInspectionPage(QWidget):
         self.comparison_results.setPlainText(
             "Reference selected. Read text from a photo, then choose Compare labels."
         )
-        self.qc_review_results.setHtml(render_qc_review_html(None))
+        self._display_qc_review(current_key, None)
         self._update_photo_state()
         self.result_tabs.setCurrentWidget(self.comparison_results)
 
@@ -1158,7 +1342,7 @@ class NewInspectionPage(QWidget):
             self.results.clear()
             self.comparison_results.clear()
             self.component_results.clear()
-            self.qc_review_results.clear()
+            self._display_qc_review(None, None)
             self._update_photo_state()
             return
 
@@ -1187,17 +1371,14 @@ class NewInspectionPage(QWidget):
             image_key,
             "<html><body><p>No component suggestions are available for this photo yet.</p></body></html>",
         ))
-        qc_html = self.qc_review_html_by_image.get(image_key)
-        if qc_html is None and self.inspection_folder is not None:
+        qc_payload = self.qc_review_payload_by_image.get(image_key)
+        if qc_payload is None and self.inspection_folder is not None:
             qc_path = qc_review_file_path(image_key, self.inspection_folder / "results")
             try:
                 qc_payload = load_qc_review(qc_path)
-                qc_html = render_qc_review_html(qc_payload)
-                if qc_payload is not None:
-                    self.qc_review_html_by_image[image_key] = qc_html
             except (OSError, ValueError) as exc:
-                qc_html = f"<html><body><p>Saved QC review could not be loaded: {str(exc)}</p></body></html>"
-        self.qc_review_results.setHtml(qc_html or render_qc_review_html(None))
+                self.qc_review_summary.setText(f"Saved QC review could not be loaded: {exc}")
+        self._display_qc_review(image_key, qc_payload)
         self._update_photo_state()
 
     def resizeEvent(self, event) -> None:
