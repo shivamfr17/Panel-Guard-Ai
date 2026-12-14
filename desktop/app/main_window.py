@@ -47,7 +47,7 @@ QPushButton#secondary { background: #FFFFFF; color: #1F5F99; border: 1px solid #
 QPushButton#secondary:hover { background: #EEF4F8; }
 QPushButton#subtle { background: #EEF3F7; color: #30465C; border: 1px solid #D9E2EA; }
 QPushButton#subtle:hover { background: #E3EBF2; }
-QFrame#preview_frame { background: #FFFFFF; border: 1px solid #DCE4EB; border-radius: 8px; }
+QLabel#preview_frame { background: #FFFFFF; border: 1px solid #DCE4EB; border-radius: 8px; }
 QGroupBox { background: #FFFFFF; border: 1px solid #E1E6EC; border-radius: 9px; margin-top: 12px; padding: 12px 10px 10px 10px; font-weight: 700; color: #30465C; }
 QGroupBox::title { subcontrol-origin: margin; left: 12px; padding: 0 5px; }
 QListWidget, QTableWidget, QLineEdit { background: #FFFFFF; border: 1px solid #DCE4EB; border-radius: 7px; padding: 6px; color: #26394B; }
