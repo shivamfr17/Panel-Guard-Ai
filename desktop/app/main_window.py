@@ -85,7 +85,7 @@ QPushButton#secondary:hover { background: #3A4348; border-color: #5A666D; }
 QPushButton#subtle { background: #252B2F; color: #A9D76A; border: 1px solid #46533A; }
 QPushButton#subtle:hover { background: #303A26; }
 QPushButton#nav_button { padding: 10px 11px; }
-QFrame#preview_frame { background: #14181B; border: 1px solid #3B444A; border-radius: 5px; }
+QLabel#preview_frame { background: #14181B; border: 1px solid #3B444A; border-radius: 5px; }
 QListWidget, QTableWidget, QLineEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 6px; color: #E1E6E9; selection-background-color: #35452A; selection-color: #D5F5A9; }
 QListWidget::item { padding: 8px; border-radius: 4px; }
 QListWidget::item:selected { background: #34442A; color: #D3F2A8; }
