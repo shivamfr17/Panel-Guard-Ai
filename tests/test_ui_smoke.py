@@ -36,18 +36,20 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert "font-size: 10.5pt" in window.styleSheet()
         assert "font-size: 20pt" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
-        assert window.new_inspection_page.result_tabs.count() == 4
+        assert window.new_inspection_page.result_tabs.count() == 5
         assert [
-            window.new_inspection_page.result_tabs.tabText(i) for i in range(4)
-        ] == ["Text read", "Reference check", "Component suggestions", "QC review"]
+            window.new_inspection_page.result_tabs.tabText(i) for i in range(5)
+        ] == ["Text read", "Reference check", "Component suggestions", "Visual AI review", "QC review"]
         assert window.new_inspection_page.file_list.count() == 0
         assert not window.new_inspection_page.ocr_button.isEnabled()
         assert not window.new_inspection_page.compare_button.isEnabled()
         assert not window.new_inspection_page.qc_button.isEnabled()
+        assert not window.new_inspection_page.vision_button.isEnabled()
         assert not window.new_inspection_page.qc_mark_reviewed_button.isEnabled()
         assert not window.new_inspection_page.qc_reopen_button.isEnabled()
         assert window.new_inspection_page.qc_review_table.columnCount() == 4
         assert "Suggest components" in window.new_inspection_page.component_button.text()
+        assert "Qwen3-VL" in window.new_inspection_page.vision_button.text()
         assert not window.new_inspection_page.export_pdf_button.isEnabled()
         assert not window.new_inspection_page.export_json_button.isEnabled()
     finally:

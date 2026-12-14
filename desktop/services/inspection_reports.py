@@ -129,6 +129,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
     ocr_completed = 0
     reference_completed = 0
     component_scans_completed = 0
+    vision_reviews_completed = 0
     qc_photos_reviewed = 0
     total_qc_findings = 0
     total_qc_reviewed = 0
@@ -150,6 +151,9 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
         )
         qc_payload = _read_json(
             results_dir / f"{stem}_qc_review.json", warnings, "QC review"
+        )
+        vision_payload = _read_json(
+            results_dir / f"{stem}_vision_review.json", warnings, "Qwen3-VL visual review"
         )
 
         dimensions = None
@@ -184,6 +188,9 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
                 component_data.get("proposal_count", len(component_data.get("proposals") or [])) or 0
             )
 
+        if vision_payload is not None:
+            vision_reviews_completed += 1
+
         qc_data = qc_payload
         if qc_data is not None:
             decisions = list_qc_finding_reviews(inspection_id, original_path.name)
@@ -212,6 +219,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
             "reference_check": reference_data,
             "component_suggestions": component_data,
             "qc_review": qc_data,
+            "vision_review": vision_payload,
             "ocr_annotated_image": annotated_path.name if annotated_path.is_file() else None,
             "component_overlay_image": overlay_path.name if overlay_path and overlay_path.is_file() else None,
             "_source_path": str(original_path),
@@ -239,6 +247,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
             "labels_to_review": total_review,
             "component_scans_completed": component_scans_completed,
             "component_suggestions": total_suggestions,
+            "vision_reviews_completed": vision_reviews_completed,
             "qc_photos_reviewed": qc_photos_reviewed,
             "qc_review_findings": total_qc_findings,
             "qc_reviewed_findings": total_qc_reviewed,
@@ -375,6 +384,41 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
     else:
         html.append("<h3>Deterministic QC review</h3><p class='muted'>Not run for this photograph.</p>")
 
+    vision = photo.get("vision_review")
+    if vision:
+        html.append("<h3>Qwen3-VL visual review — human review required</h3>")
+        html.append(
+            "<p>" + escape(str(vision.get("summary") or "No summary returned.")) + "</p>"
+        )
+        observations = vision.get("observations") or []
+        if observations:
+            html.append("<table><tr><th>Observation / visibility</th><th>Visible evidence</th><th>OCR / reference cross-check</th><th>Follow-up</th></tr>")
+            for item in observations:
+                relations = []
+                if item.get("ocr_relation") not in (None, "NOT_APPLICABLE"):
+                    relations.append("OCR: " + str(item.get("ocr_relation")))
+                if item.get("reference_relation") not in (None, "NOT_APPLICABLE"):
+                    relations.append("Reference: " + str(item.get("reference_relation")))
+                html.append(
+                    "<tr><td><b>" + escape(str(item.get("category", "")).upper()) +
+                    "</b><br>" + escape(str(item.get("observation", ""))) +
+                    "<br><i>" + escape(str(item.get("visibility", ""))) +
+                    "</i></td><td>" + escape(str(item.get("visual_evidence", ""))) +
+                    (("<br><b>Visible text:</b> " + escape(str(item.get("visible_text"))))
+                     if item.get("visible_text") else "") +
+                    "</td><td>" + ("<br>".join(escape(value) for value in relations) or "Not a text label") +
+                    "</td><td>" + escape(str(item.get("follow_up", ""))) + "</td></tr>"
+                )
+            html.append("</table>")
+        else:
+            html.append("<p>No specific visual observations were returned.</p>")
+        html.append(
+            "<p class='review'><b>Human verification required:</b> model observations and text cross-checks " 
+            "are prompts, not confirmed defects. They cannot establish electrical safety.</p>"
+        )
+    else:
+        html.append("<h3>Qwen3-VL visual review</h3><p class='muted'>Not run for this photograph.</p>")
+
     components = photo.get("component_suggestions")
     if components:
         proposals = components.get("proposals") or []
@@ -438,7 +482,8 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         f"Labels found: {int(summary.get('labels_found_in_ocr', 0) or 0)} · ",
         f"Labels to review: {int(summary.get('labels_to_review', 0) or 0)}<br>",
         f"Component scans: {int(summary.get('component_scans_completed', 0) or 0)} · ",
-        f"Suggestions: {int(summary.get('component_suggestions', 0) or 0)}<br>",
+        f"Suggestions: {int(summary.get('component_suggestions', 0) or 0)} · ",
+        f"Visual AI reviews: {int(summary.get('vision_reviews_completed', 0) or 0)}<br>",
         f"QC review photos: {int(summary.get('qc_photos_reviewed', 0) or 0)} · ",
         f"QC prompts: {int(summary.get('qc_review_findings', 0) or 0)} · ",
         f"Reviewed: {int(summary.get('qc_reviewed_findings', 0) or 0)} · ",
