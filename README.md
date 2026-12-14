@@ -35,7 +35,11 @@ models/                 # Model configuration; large weights are not committed
 docs/                   # Architecture, setup and project decisions
 ```
 
-## Desktop navigation\n\nThe desktop app uses a guided workflow: **Overview → New inspection → History**, with hardware and AI checks under **Settings**. The New Inspection screen groups photo import, OCR, reference comparison and optional component suggestions into three clear steps. Inspection history includes a search field. See the [desktop user guide](docs/UI_GUIDE.md) for screenshots-free step-by-step instructions.\n\n## Safety boundary
+## Desktop interface
+
+The desktop app uses a compact dark control-center layout with a grouped left sidebar, boxed workspace panels, a photo list and preview, and a dedicated inspection-tools area. The main work areas are **Overview**, **New inspection**, **History**, **Settings** and **About**. See the [desktop user guide](docs/UI_GUIDE.md).
+
+## Safety boundary
 
 Panel Guard AI is an inspection aid. It reports visible observations and discrepancies for human review. A photograph cannot establish electrical continuity, prove that a conductor is disconnected, or certify electrical safety. Uncertain findings must remain reviewable.
 
