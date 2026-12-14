@@ -1,5 +1,7 @@
 from pathlib import Path
 
+import pytest
+
 from desktop.services import sqlite_store
 
 
@@ -60,8 +62,6 @@ def test_update_inspection_title_rejects_blank_and_overlong_names(tmp_path, monk
     folder = tmp_path / "inspection-demo"
     folder.mkdir()
     sqlite_store.create_inspection("inspection-demo", str(folder), "Panel A")
-
-    import pytest
 
     with pytest.raises(ValueError, match="cannot be empty"):
         sqlite_store.update_inspection_title("inspection-demo", "   ")
