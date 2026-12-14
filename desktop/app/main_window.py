@@ -183,7 +183,7 @@ class HardwareDiagnosticsPage(QWidget):
         layout.setSpacing(14)
         title = QLabel("Hardware & AI diagnostics")
         title.setObjectName("page_title")
-        subtitle = QLabel("Review this computer's detected hardware and optional AI runtime support.")
+        subtitle = QLabel("Review hardware, free GPU memory and optional AI runtime readiness. CPU remains available as a fallback.")
         subtitle.setObjectName("muted")
         self.details = QTextEdit()
         self.details.setReadOnly(True)
@@ -235,8 +235,9 @@ class HardwareDiagnosticsPage(QWidget):
             "IMPORTANT NOTES",
             *[f"- {note}" for note in report.notes],
             "",
-            "This scan reports hardware information only. CPU mode is the baseline; GPU acceleration is optional. "
-            "It does not benchmark GPU support, available VRAM, model speed or guarantee that the optional VLM can run.",
+            "This scan reports hardware information and optional runtime readiness. CPU mode is the baseline; GPU acceleration is optional. "
+            "Free VRAM is queried when PyTorch exposes it. This is not a speed benchmark and cannot guarantee that a particular model will fit.",
+            "CUDA is selected only when its runtime probe and a model-specific free-memory threshold pass; recognized CUDA out-of-memory errors trigger one CPU retry.",
             "",
             "LOCAL RUNTIME CHECKS",
         ]
