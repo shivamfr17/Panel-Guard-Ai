@@ -10,6 +10,7 @@ from desktop.services.inspection_reports import (
     build_inspection_report,
     export_inspection_json,
     export_inspection_pdf,
+    render_inspection_report_html,
     save_component_suggestions,
 )
 
@@ -151,6 +152,16 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
     assert photo_report["qc_review"]["findings"][0]["review_status"] == "REVIEWED"
     assert photo_report["qc_review"]["findings"][0]["reviewer"] == "Shivam"
     assert photo_report["qc_review"]["findings"][0]["review_note"] == "Compared against the source photo."
+    report_html = render_inspection_report_html(report)
+    assert "REVIEWED" in report_html
+    assert "Shivam" in report_html
+    assert "Compared against the source photo." in report_html
+    assert "1 open" in report_html
+    portable = export_inspection_json(report, tmp_path / "out" / "with-review.json")
+    exported_payload = json.loads(portable.read_text(encoding="utf-8"))
+    exported_finding = exported_payload["photos"][0]["qc_review"]["findings"][0]
+    assert exported_finding["review_status"] == "REVIEWED"
+    assert exported_finding["review_note"] == "Compared against the source photo."
     assert len(photo_report["qc_review"]["findings"]) == 2
 
 
