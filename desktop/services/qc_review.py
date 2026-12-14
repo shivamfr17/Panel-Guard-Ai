@@ -165,7 +165,10 @@ def build_qc_review(
     reference_missing = 0
     unmatched_lines = 0
     if comparison is not None:
-        for row in comparison.get("results") or []:
+        comparison_results = comparison.get("results")
+        if not isinstance(comparison_results, list):
+            comparison_results = []
+        for row in comparison_results:
             if not isinstance(row, dict) or row.get("status") != "NOT_FOUND_IN_OCR_REVIEW":
                 continue
             label = str(row.get("expected_label") or "").strip()
@@ -179,7 +182,10 @@ def build_qc_review(
                 details={"expected_label": label},
             )
 
-        for line in comparison.get("unmatched_ocr_lines") or []:
+        unmatched_values = comparison.get("unmatched_ocr_lines")
+        if not isinstance(unmatched_values, list):
+            unmatched_values = []
+        for line in unmatched_values:
             value = str(line).strip()
             if not value:
                 continue
@@ -197,7 +203,7 @@ def build_qc_review(
     return {
         "schema_version": 1,
         "generated_at_utc": datetime.now(timezone.utc).isoformat(),
-        "source_image": str(ocr.get("source_image") or ocr_path.stem.removesuffix("_ocr")),
+        "source_image": Path(str(ocr.get("source_image") or ocr_path.stem.removesuffix("_ocr"))).name,
         "ocr_source": ocr_path.name,
         "reference_source": (
             str(comparison.get("reference_source") or comparison_path.name)
@@ -261,6 +267,7 @@ def render_qc_review_html(review: dict[str, Any] | None) -> str:
         "th{color:#A9D76A;} .muted{color:#9BA5AB;} .code{color:#E6CB87;font-weight:bold;}",
         "</style></head><body>",
         "<h3>Deterministic QC review</h3>",
+        "<p class='muted'>Source photograph: " + escape(Path(str(review.get("source_image") or "")).name) + "</p>",
         "<p><b>" + str(int(summary.get("finding_count", len(findings)) or 0)) +
         "</b> review prompt(s) generated. These are not confirmed defects.</p>",
     ]
