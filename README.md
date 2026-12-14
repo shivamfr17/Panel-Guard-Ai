@@ -87,6 +87,10 @@ The `preview/index.html` page is a static browser interface preview only. OCR, l
 
 Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.md). Run the read-only preflight script with `.\\scripts\\check_ai_setup.ps1` from the repository root. It checks local prerequisites without installing or downloading anything.
 
+## Optional offline visual AI review
+
+Panel Guard AI can call a locally installed `qwen3-vl:2b` model through Ollama. In **New inspection**, choose **Review photo with Qwen3-VL** to inspect one photograph and create structured observations tied to visible evidence. When available, saved OCR and reference labels are supplied for exact-text cross-checking. Results are saved per photograph and included in PDF/JSON reports. This feature uses the local Ollama loopback API only; it does not use cloud inference, download model weights or modify the original photograph. It requires Ollama 0.12.7 or newer with the exact model tag installed. All observations require human confirmation and have not yet been accuracy-validated on a representative electrical-panel dataset. See [the AI model setup guide](docs/AI_MODEL_SETUP.md).
+
 ## Third AI layer: Grounding DINO
 
 An optional open-vocabulary component-proposal model is connected to the New Inspection screen. It can prompt for electrical component names and return candidate boxes for human review. It requires a separately installed local Grounding DINO codebase, config and checkpoint; no model is downloaded automatically. It is not yet validated on electrical cabinet images. See [docs/THIRD_AI_LAYER.md](docs/THIRD_AI_LAYER.md).
