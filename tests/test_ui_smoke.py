@@ -38,7 +38,7 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert window.dashboard_page.recent_table.columnCount() == 3
         assert window.new_inspection_page.result_tabs.count() == 5
         assert [
-            window.new_inspection_page.result_tabs.tabText(i) for i in range(4)
+            window.new_inspection_page.result_tabs.tabText(i) for i in range(5)
         ] == ["Text read", "Reference check", "Component suggestions", "Visual AI review", "QC review"]
         assert window.new_inspection_page.file_list.count() == 0
         assert not window.new_inspection_page.ocr_button.isEnabled()
