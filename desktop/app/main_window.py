@@ -66,6 +66,12 @@ from desktop.services.qc_review import (
     qc_review_file_path,
     save_qc_review,
 )
+from desktop.services.vision_review import (
+    load_vision_review,
+    render_vision_review_html,
+    run_vision_review,
+    vision_review_file_path,
+)
 
 
 APP_STYLE = """
@@ -620,6 +626,7 @@ class NewInspectionPage(QWidget):
         self.ocr_html_by_image = {}
         self.comparison_output_by_image = {}
         self.component_output_by_image = {}
+        self.vision_review_html_by_image = {}
         self.qc_review_payload_by_image = {}
         self._worker = None
         self._worker_success_callback = None
@@ -722,6 +729,13 @@ class NewInspectionPage(QWidget):
         self.component_button.setObjectName("subtle")
         self.component_button.clicked.connect(self.run_component_scan)
         self.component_button.setEnabled(False)
+        self.vision_button = QPushButton("Review photo with Qwen3-VL")
+        self.vision_button.setObjectName("subtle")
+        self.vision_button.setToolTip(
+            "Send a resized copy of this photo to the local Ollama service. No cloud service or automatic model download is used."
+        )
+        self.vision_button.clicked.connect(self.run_vision_review)
+        self.vision_button.setEnabled(False)
 
         tools_layout.addWidget(self.ocr_button)
         line = QFrame()
@@ -743,7 +757,10 @@ class NewInspectionPage(QWidget):
         optional_title.setObjectName("metric_label")
         tools_layout.addWidget(optional_title)
         tools_layout.addWidget(self.component_button)
-        optional_note = QLabel("Needs local Grounding DINO files. Results are suggestions only.")
+        tools_layout.addWidget(self.vision_button)
+        optional_note = QLabel(
+            "Grounding DINO needs local files. Qwen3-VL needs Ollama + qwen3-vl:2b. Both are suggestions only."
+        )
         optional_note.setWordWrap(True)
         optional_note.setObjectName("muted")
         tools_layout.addWidget(optional_note)
@@ -793,6 +810,11 @@ class NewInspectionPage(QWidget):
         self.component_results = QTextEdit()
         self.component_results.setReadOnly(True)
         self.component_results.setPlaceholderText("Optional component suggestions will appear here.")
+        self.vision_results = QTextEdit()
+        self.vision_results.setReadOnly(True)
+        self.vision_results.setPlaceholderText(
+            "Run a local Qwen3-VL review to see visual observations and text cross-checks."
+        )
         self.qc_review_widget = QWidget()
         qc_layout = QVBoxLayout(self.qc_review_widget)
         qc_layout.setContentsMargins(8, 8, 8, 8)
@@ -864,6 +886,7 @@ class NewInspectionPage(QWidget):
         self.result_tabs.addTab(self.results, "Text read")
         self.result_tabs.addTab(self.comparison_results, "Reference check")
         self.result_tabs.addTab(self.component_results, "Component suggestions")
+        self.result_tabs.addTab(self.vision_results, "Visual AI review")
         self.result_tabs.addTab(self.qc_review_widget, "QC review")
         self.result_tabs.setMinimumHeight(170)
         result_layout.addWidget(self.result_tabs)
@@ -948,6 +971,7 @@ class NewInspectionPage(QWidget):
         self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
         self.ocr_button.setEnabled(count > 0)
         self.component_button.setEnabled(count > 0)
+        self.vision_button.setEnabled(count > 0)
         current_key = self._current_image_key()
         self.compare_button.setEnabled(
             bool(self.reference_path) and current_key in self.ocr_results_by_image
@@ -988,7 +1012,7 @@ class NewInspectionPage(QWidget):
             return
         for widget in (
             self.add_button, self.ocr_button, self.reference_button,
-            self.compare_button, self.qc_button, self.component_button, self.file_list,
+            self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
             self.export_pdf_button, self.export_json_button,
         ):
             widget.setEnabled(False)
@@ -1046,6 +1070,16 @@ class NewInspectionPage(QWidget):
             comparison_path = results_dir / f"{stem}_ocr_reference_comparison.json"
             comparison_path.unlink(missing_ok=True)
             self.comparison_output_by_image.pop(image_key, None)
+
+    def _invalidate_vision_review(self, image_key: str) -> None:
+        """Remove stale visual output when its OCR/reference context changes."""
+        if self.inspection_folder is None:
+            return
+        path = vision_review_file_path(image_key, self.inspection_folder / "results")
+        path.unlink(missing_ok=True)
+        self.vision_review_html_by_image.pop(image_key, None)
+        if self._current_image_key() == image_key:
+            self.vision_results.clear()
 
     def _display_qc_review(self, image_key: str | None, review: dict | None) -> None:
         """Render one photo's QC findings and overlay matching saved review decisions."""
@@ -1205,6 +1239,47 @@ class NewInspectionPage(QWidget):
             task, self.qc_button, "Reviewing…", "Run QC review", on_success, on_failure,
         )
 
+    def run_vision_review(self) -> None:
+        item = self.file_list.currentItem()
+        if item is None or self.inspection_folder is None:
+            return
+        image_key = str(item.data(Qt.ItemDataRole.UserRole))
+        results_dir = self.inspection_folder / "results"
+        stem = Path(image_key).stem
+        ocr_path = results_dir / f"{stem}_ocr.json"
+        comparison_path = results_dir / f"{stem}_ocr_reference_comparison.json"
+        usable_ocr = ocr_path if ocr_path.is_file() else None
+        usable_comparison = comparison_path if comparison_path.is_file() else None
+
+        def task():
+            return run_vision_review(
+                image_key, results_dir, usable_ocr, usable_comparison
+            )
+
+        def on_success(result):
+            payload, saved_path = result
+            output = render_vision_review_html(payload)
+            self.vision_review_html_by_image[image_key] = output
+            if self._current_image_key() == image_key:
+                self.vision_results.setHtml(output)
+                self.result_tabs.setCurrentWidget(self.vision_results)
+            count = len(payload.get("observations") or [])
+            self.info_label.setText(
+                f"Local Qwen3-VL review saved for {Path(image_key).name}: "
+                f"{count} visual observation(s). Verify each on the original photo."
+            )
+
+        def on_failure(message):
+            QMessageBox.warning(self, "Visual AI review unavailable", message)
+            self.info_label.setText(
+                "Visual AI review did not complete. Existing OCR, reference and QC results were kept."
+            )
+
+        self._start_background_task(
+            task, self.vision_button, "Reviewing locally…",
+            "Review photo with Qwen3-VL", on_success, on_failure,
+        )
+
     def run_ocr(self) -> None:
         item = self.file_list.currentItem()
         if item is None or self.inspection_folder is None:
@@ -1214,6 +1289,7 @@ class NewInspectionPage(QWidget):
 
         def on_success(result):
             self._invalidate_saved_review(image_key, clear_comparison=True)
+            self._invalidate_vision_review(image_key)
             self.ocr_results_by_image[image_key] = result["json_path"]
             self.ocr_text_by_image[image_key] = result["text"]
             self.ocr_html_by_image[image_key] = render_ocr_result_html(result)
@@ -1295,6 +1371,7 @@ class NewInspectionPage(QWidget):
             photo_item = self.file_list.item(index)
             photo_key = str(photo_item.data(Qt.ItemDataRole.UserRole))
             self._invalidate_saved_review(photo_key, clear_comparison=True)
+            self._invalidate_vision_review(photo_key)
         current_key = self._current_image_key()
         self.compare_button.setEnabled(current_key in self.ocr_results_by_image)
         self.info_label.setText(
@@ -1322,6 +1399,7 @@ class NewInspectionPage(QWidget):
             report = compare_ocr_to_reference(ocr_json, self.reference_path)
             report_path = save_comparison_report(report, self.inspection_folder / "results")
             self._invalidate_saved_review(image_key)
+            self._invalidate_vision_review(image_key)
             html = render_comparison_result_html(report, report_path)
             self.comparison_output_by_image[image_key] = html
             self.comparison_results.setHtml(html)
@@ -1344,6 +1422,7 @@ class NewInspectionPage(QWidget):
             self.results.clear()
             self.comparison_results.clear()
             self.component_results.clear()
+            self.vision_results.clear()
             self._display_qc_review(None, None)
             self._update_photo_state()
             return
@@ -1373,6 +1452,20 @@ class NewInspectionPage(QWidget):
             image_key,
             "<html><body><p>No component suggestions are available for this photo yet.</p></body></html>",
         ))
+        vision_html = self.vision_review_html_by_image.get(image_key)
+        if vision_html is None and self.inspection_folder is not None:
+            try:
+                vision_payload = load_vision_review(
+                    vision_review_file_path(image_key, self.inspection_folder / "results")
+                )
+                if vision_payload is not None:
+                    vision_html = render_vision_review_html(vision_payload)
+                    self.vision_review_html_by_image[image_key] = vision_html
+            except (OSError, ValueError) as exc:
+                self.vision_results.setPlainText(f"Saved visual review could not be loaded: {exc}")
+        if vision_html is None:
+            vision_html = "<html><body><p>No visual AI review is available for this photo yet.</p></body></html>"
+        self.vision_results.setHtml(vision_html)
         qc_payload = self.qc_review_payload_by_image.get(image_key)
         if qc_payload is None and self.inspection_folder is not None:
             qc_path = qc_review_file_path(image_key, self.inspection_folder / "results")
