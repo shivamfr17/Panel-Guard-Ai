@@ -17,8 +17,9 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 3. Select a photo in the list. It appears in the large **Preview** panel.
 4. In **Inspection tools**, choose **Read text (OCR)**. The result appears in the bottom **Text read** tab.
 5. To compare labels, select **Choose CSV / Excel**. Then select **Compare labels**. Review the output in the **Reference check** tab.
-6. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
-7. Review each output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
+6. Select **Run QC review** after OCR. It checks low OCR engine scores, repeated OCR lines and (when a reference comparison exists) expected labels not found and unmatched OCR lines. Review prompts are saved with the photo and appear in the **QC review** tab.
+7. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
+8. Review each output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
 
 You can also rename the current workspace by editing the **Inspection name** field and moving focus away from it. Renaming changes only the workspace title; it does not move or delete its photographs or results.
 
