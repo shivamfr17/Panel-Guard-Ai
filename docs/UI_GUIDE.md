@@ -6,18 +6,21 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 
 - **Overview** — see inspection and photo counts, recent saved inspections and quick actions.
 - **New inspection** — add photos, preview the selected image, run OCR, compare a CSV/Excel reference and optionally suggest components.
-- **History** — search saved inspection workspaces by name, status or date.
+- **History** — search saved inspection workspaces by name, status or date. Select a row and choose **Rename selected** to change a saved workspace name.
 - **Settings** — check CPU, memory, graphics adapter, CUDA/PyTorch, Tesseract and optional model readiness.
 - **About** — read what the application does and its safety limits.
 
 ## Complete an inspection
 
-1. Open **New inspection**. In the **Photographs** panel, select **Add photos** and choose JPG, PNG, BMP or WEBP files.
+1. Open **New inspection** and enter a clear name in **Inspection name** (for example, “Main MCC Panel - Plant 1”). The name is saved with the workspace when you first add a photograph. If you leave it blank, the app creates a default inspection name.
+2. In the **Photographs** panel, select **Add photos** and choose JPG, PNG, BMP or WEBP files.
 2. Select a photo in the list. It appears in the large **Preview** panel.
 3. In **Inspection tools**, choose **Read text (OCR)**. The result appears in the bottom **Text read** tab.
 4. To compare labels, select **Choose CSV / Excel**. Then select **Compare labels**. Review the output in the **Reference check** tab.
 5. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
 6. Review each output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
+
+You can also rename the current workspace by editing the **Inspection name** field and moving focus away from it. Renaming changes only the workspace title; it does not move or delete its photographs or results.
 
 ## Results
 
