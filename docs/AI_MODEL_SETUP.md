@@ -83,7 +83,21 @@ You may override them with PANEL_GUARD_GDINO_CONFIG and PANEL_GUARD_GDINO_WEIGHT
 
 Do not redistribute a checkpoint until its exact license and terms have been checked. Source-code license and checkpoint license are not automatically the same. CPU-only execution may be possible but can be very slow. The module must remain optional and must not prevent the desktop app from starting.
 
-## 7. What is still missing
+## 7. Adaptive GPU and CPU execution
+
+The YOLO and Grounding DINO adapters share one device-selection service.
+
+- CUDA is selected only after PyTorch confirms CUDA availability and a tiny tensor allocation initializes the CUDA context.
+- The selector queries free and total VRAM when the installed PyTorch build supports that query.
+- YOLO requires at least 768 MiB of free VRAM before it initially selects CUDA. Grounding DINO uses a more conservative 1536 MiB floor.
+- These values are safety thresholds, not model-size guarantees. Actual model memory use varies with image dimensions, model architecture, other running applications and driver overhead.
+- If the inference operation raises a recognized CUDA out-of-memory error, the application clears the CUDA cache where possible and retries that operation once on CPU. Other errors are not hidden or retried.
+- CPU remains available when PyTorch, CUDA, a GPU, or sufficient free VRAM is absent. GPU support is optional and does not gate application startup.
+- Diagnostics report runtime readiness and available VRAM, but do not benchmark speed or certify detection accuracy.
+
+No driver, Python package, checkpoint or model is installed or downloaded by these checks.
+
+## 8. What is still missing
 
 - Annotated and quality-checked electrical cabinet image dataset.
 - Trained Panel Guard YOLO checkpoint for our component taxonomy.
@@ -93,7 +107,7 @@ Do not redistribute a checkpoint until its exact license and terms have been che
 - Held-out evaluation with per-class precision/recall, false positives, missed detections, peak RAM/VRAM and inference time.
 - Human review workflow and final safety-focused report validation.
 
-## 8. Safety and evidence rules
+## 9. Safety and evidence rules
 
 - Model confidence and similarity scores are not calibrated probabilities.
 - A visual proposal is a candidate, not a confirmed component identity.
