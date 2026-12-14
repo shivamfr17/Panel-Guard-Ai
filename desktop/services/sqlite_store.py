@@ -111,3 +111,17 @@ def list_inspections(limit: int = 100) -> list[dict[str, Any]]:
             (safe_limit,),
         ).fetchall()
     return [dict(row) for row in rows]
+
+
+
+def list_inspection_photos(inspection_id: str) -> list[dict[str, Any]]:
+    """Return imported photo metadata for one saved inspection workspace."""
+    with _connect() as connection:
+        rows = connection.execute(
+            """SELECT id, original_path, filename, imported_at
+               FROM inspection_photos
+               WHERE inspection_id = ?
+               ORDER BY imported_at ASC, id ASC""",
+            (inspection_id,),
+        ).fetchall()
+    return [dict(row) for row in rows]
