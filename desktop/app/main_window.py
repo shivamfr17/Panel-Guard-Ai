@@ -1103,6 +1103,8 @@ class NewInspectionPage(QWidget):
         else:
             self._on_qc_finding_selected()
         self.qc_review_table.resizeRowsToContents()
+        # setCurrentCell may not emit a selection signal when the same row stays selected.
+        self._on_qc_finding_selected()
 
     def _selected_qc_finding(self) -> dict | None:
         image_key = self._current_image_key()
