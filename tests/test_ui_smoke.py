@@ -44,6 +44,9 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert not window.new_inspection_page.ocr_button.isEnabled()
         assert not window.new_inspection_page.compare_button.isEnabled()
         assert not window.new_inspection_page.qc_button.isEnabled()
+        assert not window.new_inspection_page.qc_mark_reviewed_button.isEnabled()
+        assert not window.new_inspection_page.qc_reopen_button.isEnabled()
+        assert window.new_inspection_page.qc_review_table.columnCount() == 4
         assert "Suggest components" in window.new_inspection_page.component_button.text()
         assert not window.new_inspection_page.export_pdf_button.isEnabled()
         assert not window.new_inspection_page.export_json_button.isEnabled()
@@ -270,5 +273,77 @@ def test_qc_button_is_enabled_only_after_ocr_exists(monkeypatch, qapp):
         page.ocr_results_by_image[photo] = Path("panel_ocr.json")
         page._update_photo_state()
         assert page.qc_button.isEnabled()
+    finally:
+        page.close()
+
+
+
+def test_qc_finding_can_be_reviewed_reopened_and_persisted(tmp_path, monkeypatch, qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QListWidgetItem
+    from desktop.services import sqlite_store
+    from desktop.services.qc_review import save_qc_review
+    from desktop.app import main_window
+
+    db_file = tmp_path / "panel_guard.sqlite3"
+    monkeypatch.setattr(sqlite_store, "database_path", lambda: db_file)
+    sqlite_store.initialize_database()
+    folder = tmp_path / "inspection-demo"
+    results_dir = folder / "results"
+    originals = folder / "originals"
+    results_dir.mkdir(parents=True)
+    originals.mkdir()
+    sqlite_store.create_inspection("inspection-demo", str(folder), "Panel A")
+    photo = originals / "panel.jpg"
+    photo.write_bytes(b"not-a-real-image")
+
+    review = {
+        "schema_version": 1,
+        "source_image": "panel.jpg",
+        "summary": {"finding_count": 1, "by_code": {"LOW_OCR_CONFIDENCE": 1}},
+        "findings": [{
+            "id": "QC-0001",
+            "fingerprint": "d" * 64,
+            "code": "LOW_OCR_CONFIDENCE",
+            "title": "Low OCR score",
+            "evidence": "Text W10Z scored 42.",
+            "guidance": "Check the source photo.",
+            "review_status": "OPEN",
+            "reviewer": "",
+            "review_note": "",
+            "reviewed_at": None,
+        }],
+    }
+    save_qc_review(review, results_dir / "panel_qc_review.json")
+
+    page = main_window.NewInspectionPage()
+    try:
+        page.inspection_folder = folder
+        item = QListWidgetItem("panel.jpg")
+        item.setData(Qt.ItemDataRole.UserRole, str(photo))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentRow(0)
+
+        page._display_qc_review(str(photo), review)
+        assert page.qc_review_table.rowCount() == 1
+        assert page.qc_mark_reviewed_button.isEnabled()
+
+        page.qc_reviewer_input.setText("Shivam")
+        page.qc_note_input.setPlainText("Checked against original.")
+        page.qc_mark_reviewed_button.click()
+
+        decision = sqlite_store.list_qc_finding_reviews("inspection-demo", "panel.jpg")[0]
+        assert decision["status"] == "REVIEWED"
+        assert decision["reviewer"] == "Shivam"
+        assert decision["note"] == "Checked against original."
+        assert decision["reviewed_at"]
+        assert page.qc_review_table.item(0, 2).text() == "REVIEWED"
+        assert page.qc_reopen_button.isEnabled()
+
+        page.qc_reopen_button.click()
+        reopened = sqlite_store.list_qc_finding_reviews("inspection-demo", "panel.jpg")[0]
+        assert reopened["status"] == "OPEN"
+        assert reopened["reviewed_at"] is None
+        assert page.qc_mark_reviewed_button.isEnabled()
     finally:
         page.close()

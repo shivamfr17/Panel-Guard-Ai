@@ -17,7 +17,7 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 3. Select a photo in the list. It appears in the large **Preview** panel.
 4. In **Inspection tools**, choose **Read text (OCR)**. The result appears in the bottom **Text read** tab.
 5. To compare labels, select **Choose CSV / Excel**. Then select **Compare labels**. Review the output in the **Reference check** tab.
-6. Select **Run QC review** after OCR. It checks low OCR engine scores, repeated OCR lines and (when a reference comparison exists) expected labels not found and unmatched OCR lines. Review prompts are saved with the photo and appear in the **QC review** tab.
+6. Select **Run QC review** after OCR. It checks low OCR engine scores, repeated OCR lines and (when a reference comparison exists) expected labels not found and unmatched OCR lines. Review prompts are saved with the photo and appear in the **QC review** tab. Select a finding in the table, optionally enter a reviewer name and note, then choose **Mark as reviewed**. Use **Reopen finding** to return a reviewed prompt to the open queue. Decisions are saved locally and remain available after restarting the app.
 7. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
 8. Review each output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
 
@@ -25,7 +25,7 @@ You can also rename the current workspace by editing the **Inspection name** fie
 
 ## Export reports
 
-Use **Export PDF report** or **Export JSON report** in the New inspection tools panel to export the current workspace. You can also select any saved workspace in **History** and use **Export PDF** or **Export JSON**. Reports include every imported photograph, available OCR text, reference-label outcomes, saved deterministic QC prompts, component suggestions, summary counts, report warnings and safety limitations. QC findings are not confirmed defects; empty findings do not prove a panel is correct or safe. The PDF embeds available original photographs. JSON is suitable for further processing and does not include private absolute file paths. Analyses that have not been run are marked as unavailable rather than invented.
+Use **Export PDF report** or **Export JSON report** in the New inspection tools panel to export the current workspace. You can also select any saved workspace in **History** and use **Export PDF** or **Export JSON**. Reports include every imported photograph, available OCR text, reference-label outcomes, saved QC prompts and their OPEN/REVIEWED states, reviewer names and notes, component suggestions, summary counts, report warnings and safety limitations. QC findings are not confirmed defects; empty findings do not prove a panel is correct or safe. The PDF embeds available original photographs. JSON is suitable for further processing and does not include private absolute file paths. Analyses that have not been run are marked as unavailable rather than invented.
 
 Component suggestions are saved locally after the scan so they remain available in later exports. Exporting a report does not rerun OCR or AI models.
 
@@ -34,7 +34,7 @@ Component suggestions are saved locally after the scan so they remain available 
 - **Text read** shows lines extracted by OCR and the OCR engine's reading score. The score is not the probability that text is correct.
 - **Reference check** reports whether a reference label matched the extracted OCR text. “Not found” means no text match was found; check the photograph.
 - **Component suggestions** shows candidate regions from the optional vision model. Suggestions are not confirmed component detections.
-- **QC review** shows rule-generated review prompts from saved OCR and optional reference results. The default low-score threshold is 60; this is an OCR engine score, not a probability. Repeated labels may be intentional, and all prompts require human verification.
+- **QC review** shows rule-generated review prompts from saved OCR and optional reference results. The default low-score threshold is 60; this is an OCR engine score, not a probability. Repeated labels may be intentional, and all prompts require human verification. Each prompt can be marked reviewed or reopened with a reviewer note. Review decisions are linked to the underlying evidence; if OCR/reference changes the finding evidence, the previous decision will not be applied to the changed finding.
 
 ## Settings
 

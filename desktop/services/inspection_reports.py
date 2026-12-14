@@ -11,7 +11,12 @@ from PIL import Image
 from PySide6.QtCore import QMarginsF, QSizeF
 from PySide6.QtGui import QFont, QPageLayout, QPageSize, QPdfWriter, QTextDocument
 
-from desktop.services.sqlite_store import list_inspections, list_inspection_photos
+from desktop.services.sqlite_store import (
+    list_inspections,
+    list_inspection_photos,
+    list_qc_finding_reviews,
+)
+from desktop.services.qc_review import apply_qc_review_decisions
 
 
 REPORT_LIMITATIONS = [
@@ -126,6 +131,8 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
     component_scans_completed = 0
     qc_photos_reviewed = 0
     total_qc_findings = 0
+    total_qc_reviewed = 0
+    total_qc_open = 0
     qc_findings_by_code: dict[str, int] = {}
 
     folder = Path(str(inspection["folder_path"]))
@@ -179,9 +186,13 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
 
         qc_data = qc_payload
         if qc_data is not None:
+            decisions = list_qc_finding_reviews(inspection_id, original_path.name)
+            qc_data = apply_qc_review_decisions(qc_data, decisions)
             qc_photos_reviewed += 1
             qc_summary = qc_data.get("summary") or {}
             total_qc_findings += int(qc_summary.get("finding_count", 0) or 0)
+            total_qc_reviewed += int(qc_summary.get("reviewed_count", 0) or 0)
+            total_qc_open += int(qc_summary.get("open_count", 0) or 0)
             for code, count in (qc_summary.get("by_code") or {}).items():
                 key = str(code)
                 qc_findings_by_code[key] = qc_findings_by_code.get(key, 0) + int(count or 0)
@@ -230,6 +241,12 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
             "component_suggestions": total_suggestions,
             "qc_photos_reviewed": qc_photos_reviewed,
             "qc_review_findings": total_qc_findings,
+            "qc_reviewed_findings": total_qc_reviewed,
+            "qc_open_findings": total_qc_open,
+            "qc_review_completion_percent": (
+                round(total_qc_reviewed * 100 / total_qc_findings)
+                if total_qc_findings else 100
+            ),
             "qc_findings_by_code": dict(sorted(qc_findings_by_code.items())),
         },
         "photos": photos,
@@ -332,18 +349,25 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
         html.append("<h3>Deterministic QC review — prompts for human review</h3>")
         html.append(
             f"<p>{int(qc_summary.get('finding_count', 0) or 0)} review prompt(s) · "
+            f"{int(qc_summary.get('reviewed_count', 0) or 0)} reviewed · "
+            f"{int(qc_summary.get('open_count', 0) or 0)} open · "
             f"{int(qc_summary.get('low_confidence_word_count', 0) or 0)} low-score OCR word(s) · "
             f"{int(qc_summary.get('reference_labels_not_found', 0) or 0)} expected label(s) not found</p>"
         )
         qc_findings = qc_review.get("findings") or []
         if qc_findings:
-            html.append("<table><tr><th>Rule</th><th>Evidence</th><th>What to check</th></tr>")
+            html.append("<table><tr><th>Rule / status</th><th>Evidence</th><th>Guidance / reviewer note</th></tr>")
             for finding in qc_findings:
                 html.append(
                     "<tr><td>" + escape(str(finding.get("code", ""))) +
                     "<br>" + escape(str(finding.get("title", ""))) +
-                    "</td><td>" + escape(str(finding.get("evidence", ""))) +
-                    "</td><td>" + escape(str(finding.get("guidance", ""))) + "</td></tr>"
+                    "<br><b>" + escape(str(finding.get("review_status", "OPEN"))) +
+                    "</b></td><td>" + escape(str(finding.get("evidence", ""))) +
+                    "</td><td>" + escape(str(finding.get("guidance", ""))) +
+                    (("<br><i>Reviewer: " + escape(str(finding.get("reviewer"))) + "</i>")
+                     if finding.get("reviewer") else "") +
+                    (("<br><i>Note: " + escape(str(finding.get("review_note"))) + "</i>")
+                     if finding.get("review_note") else "") + "</td></tr>"
                 )
             html.append("</table>")
         else:
@@ -416,7 +440,9 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         f"Component scans: {int(summary.get('component_scans_completed', 0) or 0)} · ",
         f"Suggestions: {int(summary.get('component_suggestions', 0) or 0)}<br>",
         f"QC review photos: {int(summary.get('qc_photos_reviewed', 0) or 0)} · ",
-        f"QC review prompts: {int(summary.get('qc_review_findings', 0) or 0)}",
+        f"QC prompts: {int(summary.get('qc_review_findings', 0) or 0)} · ",
+        f"Reviewed: {int(summary.get('qc_reviewed_findings', 0) or 0)} · ",
+        f"Open: {int(summary.get('qc_open_findings', 0) or 0)}",
         "</div>",
     ]
 

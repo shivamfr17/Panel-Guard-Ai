@@ -8,6 +8,10 @@ from typing import Any
 from desktop.services.image_store import inspection_root
 
 
+CURRENT_SCHEMA_VERSION = 2
+QC_REVIEW_STATUSES = {"OPEN", "REVIEWED"}
+
+
 def database_path() -> Path:
     path = inspection_root().parent / "panel_guard.sqlite3"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -21,10 +25,28 @@ def _connect() -> sqlite3.Connection:
     return connection
 
 
+def _utc_now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def get_schema_version() -> int:
+    with _connect() as connection:
+        return int(connection.execute("PRAGMA user_version").fetchone()[0])
+
+
 def initialize_database() -> None:
-    """Create the local schema. Safe to call each time the application starts."""
+    """Create the base schema and apply safe, ordered local database migrations."""
     with _connect() as connection:
         connection.execute("PRAGMA journal_mode = WAL")
+        current_version = int(connection.execute("PRAGMA user_version").fetchone()[0])
+        if current_version > CURRENT_SCHEMA_VERSION:
+            raise RuntimeError(
+                f"Database schema version {current_version} is newer than this app "
+                f"supports (maximum {CURRENT_SCHEMA_VERSION}). Update Panel Guard AI."
+            )
+
+        # Version 1 is the original released inspection/photo schema. This is also
+        # safe for existing databases created before PRAGMA user_version was used.
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS inspections (
@@ -50,10 +72,49 @@ def initialize_database() -> None:
                 ON inspection_photos(inspection_id);
             """
         )
+        if current_version < 1:
+            connection.execute("PRAGMA user_version = 1")
+            current_version = 1
+
+        # Version 2 adds an auditable, per-finding QC review decision store.
+        # Keep the migration in one transaction so an interrupted upgrade can retry.
+        if current_version < 2:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS qc_finding_reviews (
+                        inspection_id TEXT NOT NULL,
+                        photo_filename TEXT NOT NULL,
+                        finding_id TEXT NOT NULL,
+                        finding_fingerprint TEXT NOT NULL,
+                        status TEXT NOT NULL CHECK (status IN ('OPEN', 'REVIEWED')),
+                        reviewer TEXT NOT NULL DEFAULT '',
+                        note TEXT NOT NULL DEFAULT '',
+                        reviewed_at TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        PRIMARY KEY (inspection_id, photo_filename, finding_id),
+                        FOREIGN KEY (inspection_id) REFERENCES inspections(id)
+                            ON DELETE CASCADE
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_qc_finding_reviews_inspection
+                    ON qc_finding_reviews(inspection_id, photo_filename, status)
+                    """
+                )
+                connection.execute("PRAGMA user_version = 2")
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
 
 
 def create_inspection(inspection_id: str, folder_path: str, title: str | None = None) -> None:
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = _utc_now()
     with _connect() as connection:
         connection.execute(
             """INSERT INTO inspections
@@ -71,7 +132,7 @@ def update_inspection_title(inspection_id: str, title: str) -> None:
     if len(cleaned_title) > 120:
         raise ValueError("Inspection name must be 120 characters or fewer.")
 
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = _utc_now()
     with _connect() as connection:
         cursor = connection.execute(
             "UPDATE inspections SET title = ?, updated_at = ? WHERE id = ?",
@@ -83,7 +144,7 @@ def update_inspection_title(inspection_id: str, title: str) -> None:
 
 def add_inspection_photo(inspection_id: str, original_path: str) -> None:
     path = Path(original_path)
-    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    now = _utc_now()
     with _connect() as connection:
         connection.execute(
             """INSERT OR IGNORE INTO inspection_photos
@@ -113,7 +174,6 @@ def list_inspections(limit: int = 100) -> list[dict[str, Any]]:
     return [dict(row) for row in rows]
 
 
-
 def list_inspection_photos(inspection_id: str) -> list[dict[str, Any]]:
     """Return imported photo metadata for one saved inspection workspace."""
     with _connect() as connection:
@@ -124,4 +184,101 @@ def list_inspection_photos(inspection_id: str) -> list[dict[str, Any]]:
                ORDER BY imported_at ASC, id ASC""",
             (inspection_id,),
         ).fetchall()
+    return [dict(row) for row in rows]
+
+
+def save_qc_finding_review(
+    inspection_id: str,
+    photo_filename: str,
+    finding_id: str,
+    finding_fingerprint: str,
+    *,
+    status: str = "REVIEWED",
+    reviewer: str = "",
+    note: str = "",
+) -> dict[str, Any]:
+    """Upsert an auditable review decision for one deterministic QC finding."""
+    clean_photo = Path(str(photo_filename).replace("\\", "/")).name.strip()
+    clean_finding = str(finding_id).strip()
+    fingerprint = str(finding_fingerprint).strip().lower()
+    clean_status = str(status).strip().upper()
+    clean_reviewer = str(reviewer).strip()
+    clean_note = str(note).strip()
+
+    if not clean_photo or len(clean_photo) > 255:
+        raise ValueError("A valid photograph filename is required.")
+    if not clean_finding or len(clean_finding) > 100:
+        raise ValueError("A valid QC finding ID is required.")
+    if len(fingerprint) != 64 or any(char not in "0123456789abcdef" for char in fingerprint):
+        raise ValueError("Finding fingerprint must be a SHA-256 hex digest.")
+    if clean_status not in QC_REVIEW_STATUSES:
+        raise ValueError("QC review status must be OPEN or REVIEWED.")
+    if len(clean_reviewer) > 100:
+        raise ValueError("Reviewer name must be 100 characters or fewer.")
+    if len(clean_note) > 2000:
+        raise ValueError("Review note must be 2,000 characters or fewer.")
+
+    now = _utc_now()
+    reviewed_at = now if clean_status == "REVIEWED" else None
+    with _connect() as connection:
+        connection.execute(
+            """
+            INSERT INTO qc_finding_reviews (
+                inspection_id, photo_filename, finding_id, finding_fingerprint,
+                status, reviewer, note, reviewed_at, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (inspection_id, photo_filename, finding_id) DO UPDATE SET
+                finding_fingerprint = excluded.finding_fingerprint,
+                status = excluded.status,
+                reviewer = excluded.reviewer,
+                note = excluded.note,
+                reviewed_at = excluded.reviewed_at,
+                updated_at = excluded.updated_at
+            """,
+            (
+                inspection_id, clean_photo, clean_finding, fingerprint,
+                clean_status, clean_reviewer, clean_note, reviewed_at, now, now,
+            ),
+        )
+        row = connection.execute(
+            """
+            SELECT inspection_id, photo_filename, finding_id, finding_fingerprint,
+                   status, reviewer, note, reviewed_at, created_at, updated_at
+            FROM qc_finding_reviews
+            WHERE inspection_id = ? AND photo_filename = ? AND finding_id = ?
+            """,
+            (inspection_id, clean_photo, clean_finding),
+        ).fetchone()
+    return dict(row)
+
+
+def list_qc_finding_reviews(
+    inspection_id: str,
+    photo_filename: str | None = None,
+) -> list[dict[str, Any]]:
+    """Read saved review decisions, optionally limited to one source photograph."""
+    with _connect() as connection:
+        if photo_filename is None:
+            rows = connection.execute(
+                """
+                SELECT inspection_id, photo_filename, finding_id, finding_fingerprint,
+                       status, reviewer, note, reviewed_at, created_at, updated_at
+                FROM qc_finding_reviews
+                WHERE inspection_id = ?
+                ORDER BY photo_filename, finding_id
+                """,
+                (inspection_id,),
+            ).fetchall()
+        else:
+            clean_photo = Path(str(photo_filename).replace("\\", "/")).name
+            rows = connection.execute(
+                """
+                SELECT inspection_id, photo_filename, finding_id, finding_fingerprint,
+                       status, reviewer, note, reviewed_at, created_at, updated_at
+                FROM qc_finding_reviews
+                WHERE inspection_id = ? AND photo_filename = ?
+                ORDER BY finding_id
+                """,
+                (inspection_id, clean_photo),
+            ).fetchall()
     return [dict(row) for row in rows]
