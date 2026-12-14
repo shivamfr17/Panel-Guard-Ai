@@ -1,0 +1,421 @@
+from __future__ import annotations
+
+import json
+import re
+from datetime import datetime, timezone
+from html import escape
+from pathlib import Path
+from typing import Any
+
+from PIL import Image
+from PySide6.QtCore import QMarginsF, QSizeF
+from PySide6.QtGui import QFont, QPageLayout, QPageSize, QPdfWriter, QTextDocument
+
+from desktop.services.sqlite_store import list_inspections, list_inspection_photos
+
+
+REPORT_LIMITATIONS = [
+    "This report is a record of visible observations and software output, not electrical safety certification.",
+    "OCR can misread small, blurred, angled or low-contrast labels. OCR confidence is not the probability that a reading is correct.",
+    "A label not found by OCR is a review prompt. It does not prove a wire or component is missing.",
+    "Component proposals are unconfirmed model suggestions and require human verification.",
+    "Photographs and software results cannot establish electrical continuity, terminal torque, live/dead state or safe wiring.",
+]
+
+
+def safe_report_stem(title: str) -> str:
+    cleaned = re.sub(r"[^A-Za-z0-9._-]+", "_", str(title).strip()).strip("._")
+    return (cleaned or "inspection")[:80]
+
+
+def _read_json(path: Path, warnings: list[str], result_name: str) -> dict[str, Any] | None:
+    if not path.is_file():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        warnings.append(f"{result_name} for {path.stem} could not be read: {exc}")
+        return None
+    if not isinstance(payload, dict):
+        warnings.append(f"{result_name} for {path.stem} has an unexpected format.")
+        return None
+    return payload
+
+
+def _public_ocr_payload(payload: dict[str, Any] | None) -> dict[str, Any] | None:
+    if payload is None:
+        return None
+    allowed = (
+        "schema_version", "engine", "engine_version", "language",
+        "source_image", "created_at_utc", "word_count", "text", "words", "limitations",
+    )
+    return {key: payload[key] for key in allowed if key in payload}
+
+
+def save_component_suggestions(
+    image_path: str | Path,
+    proposals: list[Any],
+    output_dir: str | Path,
+    overlay_path: str | Path | None = None,
+) -> Path:
+    """Persist unconfirmed component proposals so reports can include them after restart."""
+    source = Path(image_path)
+    serialized = []
+    for proposal in proposals:
+        if isinstance(proposal, dict):
+            serialized.append(dict(proposal))
+        elif callable(getattr(proposal, "to_dict", None)):
+            serialized.append(proposal.to_dict())
+        else:
+            serialized.append({
+                key: getattr(proposal, key)
+                for key in (
+                    "predicted_phrase", "class_name", "display_name", "confidence",
+                    "x1", "y1", "x2", "y2", "review_required",
+                )
+                if hasattr(proposal, key)
+            })
+
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    output_path = destination / f"{source.stem}_component_suggestions.json"
+    payload = {
+        "schema_version": 1,
+        "source_image": source.name,
+        "created_at_utc": datetime.now(timezone.utc).isoformat(),
+        "proposal_count": len(serialized),
+        "proposals": serialized,
+        "overlay_image": Path(overlay_path).name if overlay_path else None,
+        "review_required": True,
+        "limitations": [
+            "These are candidate regions, not confirmed component detections.",
+            "Model scores are not probabilities of correctness.",
+            "Verify every suggestion against the original photograph.",
+        ],
+    }
+    temporary = output_path.with_suffix(output_path.suffix + ".tmp")
+    temporary.write_text(
+        json.dumps(payload, indent=2, ensure_ascii=False, allow_nan=False),
+        encoding="utf-8",
+    )
+    temporary.replace(output_path)
+    return output_path
+
+
+def build_inspection_report(inspection_id: str) -> dict[str, Any]:
+    """Collect a stable report snapshot from the local workspace and its saved results."""
+    inspections = list_inspections(limit=500)
+    inspection = next(
+        (row for row in inspections if str(row.get("id")) == str(inspection_id)),
+        None,
+    )
+    if inspection is None:
+        raise ValueError("The selected inspection no longer exists.")
+
+    photo_rows = list_inspection_photos(inspection_id)
+    warnings: list[str] = []
+    photos: list[dict[str, Any]] = []
+    total_words = 0
+    total_expected = 0
+    total_matched = 0
+    total_review = 0
+    total_suggestions = 0
+    ocr_completed = 0
+    reference_completed = 0
+    component_scans_completed = 0
+
+    folder = Path(str(inspection["folder_path"]))
+    results_dir = folder / "results"
+
+    for row in photo_rows:
+        original_path = Path(str(row["original_path"]))
+        stem = original_path.stem
+        ocr_payload = _read_json(results_dir / f"{stem}_ocr.json", warnings, "OCR result")
+        reference_payload = _read_json(
+            results_dir / f"{stem}_reference_comparison.json", warnings, "Reference comparison"
+        )
+        component_payload = _read_json(
+            results_dir / f"{stem}_component_suggestions.json", warnings, "Component suggestions"
+        )
+
+        dimensions = None
+        file_size = None
+        if original_path.is_file():
+            try:
+                file_size = original_path.stat().st_size
+                with Image.open(original_path) as image:
+                    dimensions = {"width": int(image.width), "height": int(image.height)}
+            except (OSError, ValueError):
+                warnings.append(f"Image metadata could not be read for {original_path.name}.")
+        else:
+            warnings.append(f"Original photograph is missing: {original_path.name}")
+
+        ocr_data = _public_ocr_payload(ocr_payload)
+        if ocr_data is not None:
+            ocr_completed += 1
+            total_words += int(ocr_data.get("word_count", 0) or 0)
+
+        reference_data = reference_payload
+        if reference_data is not None:
+            reference_completed += 1
+            summary = reference_data.get("summary") or {}
+            total_expected += int(summary.get("expected_count", 0) or 0)
+            total_matched += int(summary.get("matched_count", 0) or 0)
+            total_review += int(summary.get("review_count", 0) or 0)
+
+        component_data = component_payload
+        if component_data is not None:
+            component_scans_completed += 1
+            total_suggestions += int(
+                component_data.get("proposal_count", len(component_data.get("proposals") or [])) or 0
+            )
+
+        overlay_name = (
+            component_data.get("overlay_image") if component_data else None
+        ) or f"{stem}_groundingdino_review.png"
+        overlay_path = results_dir / Path(str(overlay_name)).name if overlay_name else None
+        annotated_path = results_dir / f"{stem}_ocr_annotated.png"
+
+        photos.append({
+            "filename": original_path.name,
+            "imported_at": row.get("imported_at"),
+            "dimensions": dimensions,
+            "file_size_bytes": file_size,
+            "ocr": ocr_data,
+            "reference_check": reference_data,
+            "component_suggestions": component_data,
+            "ocr_annotated_image": annotated_path.name if annotated_path.is_file() else None,
+            "component_overlay_image": overlay_path.name if overlay_path and overlay_path.is_file() else None,
+            "_source_path": str(original_path),
+            "_ocr_annotated_path": str(annotated_path) if annotated_path.is_file() else None,
+            "_component_overlay_path": str(overlay_path) if overlay_path and overlay_path.is_file() else None,
+        })
+
+    return {
+        "schema_version": 1,
+        "generated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "application": "Panel Guard AI",
+        "inspection": {
+            "title": str(inspection.get("title") or "Untitled inspection"),
+            "status": str(inspection.get("status") or "UNKNOWN"),
+            "created_at": inspection.get("created_at"),
+            "updated_at": inspection.get("updated_at"),
+        },
+        "summary": {
+            "photograph_count": len(photos),
+            "ocr_completed_count": ocr_completed,
+            "total_words_read": total_words,
+            "reference_checks_completed": reference_completed,
+            "expected_labels": total_expected,
+            "labels_found_in_ocr": total_matched,
+            "labels_to_review": total_review,
+            "component_scans_completed": component_scans_completed,
+            "component_suggestions": total_suggestions,
+        },
+        "photos": photos,
+        "warnings": warnings,
+        "limitations": REPORT_LIMITATIONS,
+    }
+
+
+def _without_private_fields(value: Any) -> Any:
+    if isinstance(value, dict):
+        return {
+            key: _without_private_fields(item)
+            for key, item in value.items()
+            if not str(key).startswith("_")
+        }
+    if isinstance(value, list):
+        return [_without_private_fields(item) for item in value]
+    return value
+
+
+def export_inspection_json(report: dict[str, Any], destination: str | Path) -> Path:
+    output_path = Path(destination)
+    if output_path.suffix.lower() != ".json":
+        output_path = output_path.with_suffix(".json")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = output_path.with_suffix(output_path.suffix + ".tmp")
+    temporary.write_text(
+        json.dumps(
+            _without_private_fields(report),
+            indent=2,
+            ensure_ascii=False,
+            allow_nan=False,
+        ),
+        encoding="utf-8",
+    )
+    temporary.replace(output_path)
+    return output_path
+
+
+def _photo_section(photo: dict[str, Any], index: int) -> str:
+    filename = escape(str(photo.get("filename") or f"Photograph {index}"))
+    dimensions = photo.get("dimensions") or {}
+    dimension_text = (
+        f"{dimensions.get('width')} × {dimensions.get('height')} px"
+        if dimensions else "Not available"
+    )
+    size = photo.get("file_size_bytes")
+    size_text = f"{size / (1024 * 1024):.2f} MB" if isinstance(size, (int, float)) else "Not available"
+    html = [
+        "<section class='photo'>",
+        f"<h2>{index}. {filename}</h2>",
+        f"<p class='muted'>{escape(dimension_text)} · {escape(size_text)}</p>",
+    ]
+    source_path = Path(str(photo.get("_source_path") or ""))
+    if source_path.is_file():
+        html.append(f"<img class='source-image' src='{escape(source_path.as_uri())}'>")
+
+    ocr = photo.get("ocr")
+    if ocr:
+        html.append("<h3>Text recognition (OCR)</h3>")
+        html.append(
+            f"<p><b>{int(ocr.get('word_count', 0) or 0)}</b> words read · "
+            f"{escape(str(ocr.get('engine') or 'OCR'))} "
+            f"{escape(str(ocr.get('engine_version') or ''))}</p>"
+        )
+        text_value = str(ocr.get("text") or "").strip()
+        html.append(
+            "<pre>" + (escape(text_value) if text_value else "No readable text was found.") + "</pre>"
+        )
+    else:
+        html.append("<h3>Text recognition (OCR)</h3><p class='muted'>Not run for this photograph.</p>")
+
+    reference = photo.get("reference_check")
+    if reference:
+        summary = reference.get("summary") or {}
+        html.append("<h3>Reference check</h3>")
+        html.append(
+            f"<p>{int(summary.get('matched_count', 0) or 0)} found · "
+            f"{int(summary.get('review_count', 0) or 0)} to review · "
+            f"{int(summary.get('expected_count', 0) or 0)} expected</p>"
+        )
+        html.append("<table><tr><th>Expected label</th><th>Result</th><th>OCR text</th></tr>")
+        for item in reference.get("results") or []:
+            found = item.get("status") == "MATCHED"
+            result_text = "Found in OCR" if found else "Not found — check photograph"
+            result_class = "good" if found else "review"
+            lines = " / ".join(str(value) for value in (item.get("ocr_lines") or [])) or "—"
+            html.append(
+                "<tr><td>" + escape(str(item.get("expected_label", ""))) +
+                "</td><td class='" + result_class + "'>" + escape(result_text) +
+                "</td><td>" + escape(lines) + "</td></tr>"
+            )
+        html.append("</table>")
+    else:
+        html.append("<h3>Reference check</h3><p class='muted'>Not run for this photograph.</p>")
+
+    components = photo.get("component_suggestions")
+    if components:
+        proposals = components.get("proposals") or []
+        html.append("<h3>Component suggestions — human review required</h3>")
+        if proposals:
+            html.append("<table><tr><th>Suggested component</th><th>Model phrase</th><th>Score</th></tr>")
+            for item in proposals:
+                html.append(
+                    "<tr><td>" + escape(str(item.get("display_name", "Unknown component"))) +
+                    "</td><td>" + escape(str(item.get("predicted_phrase", ""))) +
+                    "</td><td>" + escape(str(item.get("confidence", "Not available"))) + "</td></tr>"
+                )
+            html.append("</table>")
+        else:
+            html.append("<p>No component regions were suggested. This does not prove absence.</p>")
+        overlay = Path(str(photo.get("_component_overlay_path") or ""))
+        if overlay.is_file():
+            html.append(f"<p class='muted'>Review overlay: {escape(overlay.name)}</p>")
+            html.append(f"<img class='overlay-image' src='{escape(overlay.as_uri())}'>")
+    else:
+        html.append("<h3>Component suggestions</h3><p class='muted'>Not run for this photograph.</p>")
+
+    annotated = Path(str(photo.get("_ocr_annotated_path") or ""))
+    if annotated.is_file():
+        html.append(f"<p class='muted'>OCR annotation: {escape(annotated.name)}</p>")
+    html.append("</section>")
+    return "".join(html)
+
+
+def render_inspection_report_html(report: dict[str, Any]) -> str:
+    inspection = report.get("inspection") or {}
+    summary = report.get("summary") or {}
+    title = escape(str(inspection.get("title") or "Inspection report"))
+    generated = escape(str(report.get("generated_at_utc") or ""))
+    html = [
+        "<html><head><meta charset='utf-8'><style>",
+        "body{font-family:Arial,sans-serif;color:#263445;font-size:10pt;}",
+        "h1{color:#172b45;font-size:23pt;margin-bottom:4px;}",
+        "h2{color:#172b45;font-size:15pt;border-bottom:1px solid #d9e1e8;padding-bottom:5px;}",
+        "h3{color:#263f58;font-size:11.5pt;margin-bottom:4px;}",
+        ".muted{color:#64748b;}",
+        ".summary{background:#edf2f6;border:1px solid #d8e0e8;padding:10px;margin:10px 0;}",
+        "table{border-collapse:collapse;width:100%;margin:8px 0;}",
+        "th{background:#e9eff4;text-align:left;}",
+        "th,td{border-bottom:1px solid #dbe2e8;padding:6px;vertical-align:top;}",
+        ".good{color:#176b48;font-weight:bold;}.review{color:#98620d;font-weight:bold;}",
+        "pre{white-space:pre-wrap;background:#f5f7f9;border:1px solid #e1e6ec;padding:9px;font-size:9pt;}",
+        "img.source-image{max-width:100%;max-height:360px;object-fit:contain;}",
+        "img.overlay-image{max-width:100%;max-height:300px;object-fit:contain;}",
+        ".photo{page-break-before:always;}",
+        "</style></head><body>",
+        "<h1>Panel Guard AI</h1>",
+        "<h2>Inspection report: " + title + "</h2>",
+        "<p class='muted'>Generated " + generated + " · Status: " +
+        escape(str(inspection.get("status") or "UNKNOWN")) + "</p>",
+        "<div class='summary'><b>Inspection summary</b><br>",
+        f"Photographs: {int(summary.get('photograph_count', 0) or 0)} · ",
+        f"OCR completed: {int(summary.get('ocr_completed_count', 0) or 0)} · ",
+        f"Words read: {int(summary.get('total_words_read', 0) or 0)}<br>",
+        f"Reference checks: {int(summary.get('reference_checks_completed', 0) or 0)} · ",
+        f"Labels found: {int(summary.get('labels_found_in_ocr', 0) or 0)} · ",
+        f"Labels to review: {int(summary.get('labels_to_review', 0) or 0)}<br>",
+        f"Component scans: {int(summary.get('component_scans_completed', 0) or 0)} · ",
+        f"Suggestions: {int(summary.get('component_suggestions', 0) or 0)}",
+        "</div>",
+    ]
+
+    warnings = report.get("warnings") or []
+    if warnings:
+        html.append("<h3>Report warnings</h3><ul>")
+        html.extend("<li>" + escape(str(item)) + "</li>" for item in warnings)
+        html.append("</ul>")
+
+    html.append("<h2>Photograph findings</h2>")
+    photos = report.get("photos") or []
+    if photos:
+        html.extend(_photo_section(photo, index) for index, photo in enumerate(photos, start=1))
+    else:
+        html.append("<p>No photographs are attached to this inspection.</p>")
+
+    html.append("<section class='limitations'><h2>Important limitations</h2><ul>")
+    html.extend(
+        "<li>" + escape(str(item)) + "</li>"
+        for item in (report.get("limitations") or REPORT_LIMITATIONS)
+    )
+    html.append("</ul><p><b>Human verification is required for every important finding.</b></p></section>")
+    html.append("</body></html>")
+    return "".join(html)
+
+
+def export_inspection_pdf(report: dict[str, Any], destination: str | Path) -> Path:
+    """Render a printable A4 PDF using the Qt runtime already required by the app."""
+    output_path = Path(destination)
+    if output_path.suffix.lower() != ".pdf":
+        output_path = output_path.with_suffix(".pdf")
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+
+    writer = QPdfWriter(str(output_path))
+    writer.setResolution(144)
+    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    writer.setPageMargins(QMarginsF(15, 15, 15, 15), QPageLayout.Unit.Millimeter)
+
+    document = QTextDocument()
+    document.setDefaultFont(QFont("Arial", 9))
+    document.setHtml(render_inspection_report_html(report))
+    document.setPageSize(QSizeF(writer.width(), writer.height()))
+    document.print_(writer)
+    del document
+    del writer
+
+    if not output_path.is_file() or output_path.stat().st_size < 100:
+        raise OSError("The PDF report could not be generated.")
+    return output_path
