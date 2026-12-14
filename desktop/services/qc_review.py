@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import json
 import math
 from collections import Counter, defaultdict
@@ -96,10 +97,22 @@ def build_qc_review(
         source: str,
         details: dict[str, Any] | None = None,
     ) -> None:
+        fingerprint_payload = {"code": code, "evidence": evidence, "details": details or {}}
+        fingerprint = hashlib.sha256(
+            json.dumps(
+                fingerprint_payload, sort_keys=True, ensure_ascii=False,
+                separators=(",", ":"), allow_nan=False,
+            ).encode("utf-8")
+        ).hexdigest()
         finding = {
             "id": f"QC-{len(findings) + 1:04d}",
+            "fingerprint": fingerprint,
             "code": code,
             "status": "REVIEW_REQUIRED",
+            "review_status": "OPEN",
+            "reviewer": "",
+            "review_note": "",
+            "reviewed_at": None,
             "severity": "REVIEW",
             "title": title,
             "source": source,
@@ -213,6 +226,9 @@ def build_qc_review(
         "thresholds": {"low_ocr_confidence_below": threshold},
         "summary": {
             "finding_count": len(findings),
+            "reviewed_count": 0,
+            "open_count": len(findings),
+            "review_completion_percent": 100 if not findings else 0,
             "low_confidence_word_count": len(low_confidence_words),
             "duplicate_line_group_count": len(duplicate_groups),
             "reference_labels_not_found": reference_missing,
@@ -222,6 +238,43 @@ def build_qc_review(
         "findings": findings,
         "limitations": list(QC_LIMITATIONS),
     }
+
+
+def apply_qc_review_decisions(
+    review: dict[str, Any],
+    decisions: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Overlay saved reviewer decisions only when their evidence fingerprint still matches."""
+    by_finding = {
+        str(item.get("finding_id")): item
+        for item in decisions
+        if isinstance(item, dict)
+    }
+    findings = review.get("findings") or []
+    reviewed = 0
+    for finding in findings:
+        if not isinstance(finding, dict):
+            continue
+        saved = by_finding.get(str(finding.get("id")))
+        if saved and saved.get("finding_fingerprint") == finding.get("fingerprint"):
+            status = str(saved.get("status") or "OPEN").upper()
+            if status == "REVIEWED":
+                reviewed += 1
+            finding["review_status"] = status if status in {"OPEN", "REVIEWED"} else "OPEN"
+            finding["reviewer"] = str(saved.get("reviewer") or "")
+            finding["review_note"] = str(saved.get("note") or "")
+            finding["reviewed_at"] = saved.get("reviewed_at")
+        else:
+            finding["review_status"] = "OPEN"
+            finding["reviewer"] = ""
+            finding["review_note"] = ""
+            finding["reviewed_at"] = None
+
+    summary = review.setdefault("summary", {})
+    summary["reviewed_count"] = reviewed
+    summary["open_count"] = max(0, len(findings) - reviewed)
+    summary["review_completion_percent"] = round(reviewed * 100 / len(findings)) if findings else 100
+    return review
 
 
 def qc_review_file_path(image_path: str | Path, output_dir: str | Path) -> Path:
@@ -269,18 +322,23 @@ def render_qc_review_html(review: dict[str, Any] | None) -> str:
         "<h3>Deterministic QC review</h3>",
         "<p class='muted'>Source photograph: " + escape(Path(str(review.get("source_image") or "").replace("\\", "/")).name) + "</p>",
         "<p><b>" + str(int(summary.get("finding_count", len(findings)) or 0)) +
-        "</b> review prompt(s) generated. These are not confirmed defects.</p>",
+        "</b> review prompt(s) generated · " +
+        str(int(summary.get("reviewed_count", 0) or 0)) + " reviewed · " +
+        str(int(summary.get("open_count", len(findings)) or 0)) + " open. These are not confirmed defects.</p>",
     ]
     if findings:
-        html.append("<table><tr><th>Rule</th><th>Evidence</th><th>What to check</th></tr>")
+        html.append("<table><tr><th>Rule / review status</th><th>Evidence</th><th>What to check / reviewer note</th></tr>")
         for item in findings:
             if not isinstance(item, dict):
                 continue
             html.append(
                 "<tr><td><span class='code'>" + escape(str(item.get("code") or "")) +
-                "</span><br>" + escape(str(item.get("title") or "")) + "</td><td>" +
+                "</span><br>" + escape(str(item.get("title") or "")) +
+                "<br><b>" + escape(str(item.get("review_status") or "OPEN")) + "</b></td><td>" +
                 escape(str(item.get("evidence") or "")) + "</td><td>" +
-                escape(str(item.get("guidance") or "")) + "</td></tr>"
+                escape(str(item.get("guidance") or "")) +
+                (("<br><i>Reviewer note: " + escape(str(item.get("review_note"))) + "</i>")
+                 if item.get("review_note") else "") + "</td></tr>"
             )
         html.append("</table>")
     else:
