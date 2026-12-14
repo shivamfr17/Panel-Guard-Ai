@@ -44,6 +44,7 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
     from desktop.app import main_window
 
     window = _build_window(monkeypatch, main_window)
+    monkeypatch.setattr(window.hardware_page, "refresh", lambda: None)
     try:
         window.navigate_to(1)
         assert window.pages.currentIndex() == 1
@@ -59,10 +60,11 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
         qapp.processEvents()
 
 
-def test_history_search_filters_rows(qapp):
-    from desktop.app.main_window import InspectionHistoryPage
+def test_history_search_filters_rows(monkeypatch, qapp):
+    from desktop.app import main_window
 
-    page = InspectionHistoryPage()
+    monkeypatch.setattr(main_window, "list_inspections", lambda limit=100: [])
+    page = main_window.InspectionHistoryPage()
     try:
         page._rows = [
             {
