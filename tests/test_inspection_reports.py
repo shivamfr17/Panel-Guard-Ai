@@ -83,6 +83,28 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "review_required": True,
         "limitations": ["Suggestions are unconfirmed."],
     }), encoding="utf-8")
+    (results / "photo-a_qc_review.json").write_text(json.dumps({
+        "schema_version": 1,
+        "source_image": photo.name,
+        "summary": {
+            "finding_count": 2,
+            "by_code": {"LOW_OCR_CONFIDENCE": 1, "REFERENCE_LABEL_NOT_FOUND": 1},
+        },
+        "findings": [{
+            "id": "QC-0001",
+            "code": "LOW_OCR_CONFIDENCE",
+            "title": "Low OCR reading score",
+            "evidence": "W10Z score is below threshold.",
+            "guidance": "Confirm against the photograph.",
+        }, {
+            "id": "QC-0002",
+            "code": "REFERENCE_LABEL_NOT_FOUND",
+            "title": "Expected label not found",
+            "evidence": "W102 was not found.",
+            "guidance": "Check the photograph.",
+        }],
+        "limitations": ["Prompts require human review."],
+    }), encoding="utf-8")
 
     report = build_inspection_report("inspection-demo")
 
@@ -97,6 +119,12 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "labels_to_review": 1,
         "component_scans_completed": 1,
         "component_suggestions": 1,
+        "qc_photos_reviewed": 1,
+        "qc_review_findings": 2,
+        "qc_findings_by_code": {
+            "LOW_OCR_CONFIDENCE": 1,
+            "REFERENCE_LABEL_NOT_FOUND": 1,
+        },
     }
     photo_report = report["photos"][0]
     assert photo_report["filename"] == "photo-a.jpg"
@@ -105,6 +133,8 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
     assert "engine_path" not in photo_report["ocr"]
     assert photo_report["reference_check"]["summary"]["review_count"] == 1
     assert photo_report["component_suggestions"]["proposal_count"] == 1
+    assert photo_report["qc_review"]["summary"]["finding_count"] == 2
+    assert len(photo_report["qc_review"]["findings"]) == 2
 
 
 def test_json_export_is_portable_and_excludes_private_paths(tmp_path, monkeypatch):

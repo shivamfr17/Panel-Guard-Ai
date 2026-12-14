@@ -36,13 +36,14 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert "font-size: 10.5pt" in window.styleSheet()
         assert "font-size: 20pt" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
-        assert window.new_inspection_page.result_tabs.count() == 3
+        assert window.new_inspection_page.result_tabs.count() == 4
         assert [
-            window.new_inspection_page.result_tabs.tabText(i) for i in range(3)
-        ] == ["Text read", "Reference check", "Component suggestions"]
+            window.new_inspection_page.result_tabs.tabText(i) for i in range(4)
+        ] == ["Text read", "Reference check", "Component suggestions", "QC review"]
         assert window.new_inspection_page.file_list.count() == 0
         assert not window.new_inspection_page.ocr_button.isEnabled()
         assert not window.new_inspection_page.compare_button.isEnabled()
+        assert not window.new_inspection_page.qc_button.isEnabled()
         assert "Suggest components" in window.new_inspection_page.component_button.text()
         assert not window.new_inspection_page.export_pdf_button.isEnabled()
         assert not window.new_inspection_page.export_json_button.isEnabled()
@@ -245,5 +246,29 @@ def test_history_report_exports_enable_for_selected_inspection(monkeypatch, qapp
         assert page.export_json_button.isEnabled()
         page.export_pdf_button.click()
         assert exported and exported[0][1].endswith("panel.pdf")
+    finally:
+        page.close()
+
+
+
+def test_qc_button_is_enabled_only_after_ocr_exists(monkeypatch, qapp):
+    from pathlib import Path
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QListWidgetItem
+    from desktop.app import main_window
+
+    page = main_window.NewInspectionPage()
+    try:
+        photo = str(Path("panel.jpg"))
+        item = QListWidgetItem("panel.jpg")
+        item.setData(Qt.ItemDataRole.UserRole, photo)
+        page.file_list.addItem(item)
+        page.file_list.setCurrentRow(0)
+        page._update_photo_state()
+        assert not page.qc_button.isEnabled()
+
+        page.ocr_results_by_image[photo] = Path("panel_ocr.json")
+        page._update_photo_state()
+        assert page.qc_button.isEnabled()
     finally:
         page.close()
