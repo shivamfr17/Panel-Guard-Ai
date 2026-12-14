@@ -198,17 +198,16 @@ class DashboardPage(QWidget):
 
     def refresh(self) -> None:
         try:
-            rows = list_inspections(limit=5)
-            photo_count = sum(int(row.get("photo_count", 0)) for row in rows)
             total_rows = list_inspections(limit=500)
+            recent_rows = total_rows[:5]
             total_photos = sum(int(row.get("photo_count", 0)) for row in total_rows)
             self.inspection_metric.update_value(str(len(total_rows)), "Saved inspection workspaces")
             self.photo_metric.update_value(str(total_photos), "Imported original photographs")
             self.recent_list.clear()
-            if not rows:
+            if not recent_rows:
                 self.recent_list.addItem("No inspections yet. Select “Create inspection” to begin.")
             else:
-                for row in rows:
+                for row in recent_rows:
                     date_text = str(row.get("created_at", "")).replace("T", " ")[:16]
                     self.recent_list.addItem(
                         f"{row.get('title', 'Untitled inspection')}    •    "
@@ -736,6 +735,7 @@ class NewInspectionPage(QWidget):
         if not path:
             return
         self.reference_path = path
+        self.reference_label.setText(f"Selected: {Path(path).name}")
         self.comparison_output_by_image.clear()
         current = self.file_list.currentItem()
         current_key = current.data(Qt.ItemDataRole.UserRole) if current else None
