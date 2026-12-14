@@ -35,7 +35,11 @@ models/                 # Model configuration; large weights are not committed
 docs/                   # Architecture, setup and project decisions
 ```
 
-## Desktop navigation\n\nThe desktop app uses a guided workflow: **Overview → New inspection → History**, with hardware and AI checks under **Settings**. The New Inspection screen groups photo import, OCR, reference comparison and optional component suggestions into three clear steps. Inspection history includes a search field. See the [desktop user guide](docs/UI_GUIDE.md) for screenshots-free step-by-step instructions.\n\n## Safety boundary
+## Desktop interface
+
+The desktop app uses a compact dark control-center layout with a grouped left sidebar, boxed workspace panels, a photo list and preview, and a dedicated inspection-tools area. The main work areas are **Overview**, **New inspection**, **History**, **Settings** and **About**. See the [desktop user guide](docs/UI_GUIDE.md).
+
+## Safety boundary
 
 Panel Guard AI is an inspection aid. It reports visible observations and discrepancies for human review. A photograph cannot establish electrical continuity, prove that a conductor is disconnected, or certify electrical safety. Uncertain findings must remain reviewable.
 
@@ -71,7 +75,7 @@ OCR currently extracts visible English text, word boxes and engine confidence va
 
 ## Tesseract OCR troubleshooting
 
-The desktop app checks Tesseract when OCR starts. It searches the current PATH, the standard Windows installation folders and common Linux/macOS locations. It also verifies that the executable starts and that English language data (`eng`) is installed. The full executable path and version are shown in **Settings → Hardware & AI diagnostics**. See [docs/TESSERACT_TROUBLESHOOTING.md](docs/TESSERACT_TROUBLESHOOTING.md) when OCR is not detected.
+The desktop app checks Tesseract when OCR starts. It searches the current PATH, the standard Windows installation folders and common Linux/macOS locations. It also verifies that the executable starts and that English language data (`eng`) is installed. The full executable path and version are shown in **Settings**. See [docs/TESSERACT_TROUBLESHOOTING.md](docs/TESSERACT_TROUBLESHOOTING.md) when OCR is not detected.
 
 The `preview/index.html` page is a static browser interface preview only. OCR, local storage, model inference and reports run in the Python desktop app, not in that HTML preview.
 
