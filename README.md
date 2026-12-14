@@ -41,7 +41,7 @@ The desktop app uses a compact dark control-center layout with a grouped left si
 
 ## Inspection reports
 
-Export a complete workspace as PDF for review and sharing, or JSON for structured downstream use. Reports collect only analyses saved locally for the selected inspection; they do not silently rerun models. Original photos and review imagery are included where available. Reports distinguish OCR matches and unconfirmed component suggestions from verified electrical findings.
+Export a complete workspace as PDF for review and sharing, or JSON for structured downstream use. Reports collect only analyses saved locally for the selected inspection; they do not silently rerun models. Original photos and review imagery are included where available. Deterministic QC review rules can flag low OCR engine scores, repeated OCR lines, expected reference labels not found and unmatched OCR lines. These are prompts for human review, not confirmed defects or electrical-safety findings.
 
 ## Safety boundary
 
