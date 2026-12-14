@@ -132,7 +132,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
         stem = original_path.stem
         ocr_payload = _read_json(results_dir / f"{stem}_ocr.json", warnings, "OCR result")
         reference_payload = _read_json(
-            results_dir / f"{stem}_reference_comparison.json", warnings, "Reference comparison"
+            results_dir / f"{stem}_ocr_reference_comparison.json", warnings, "Reference comparison"
         )
         component_payload = _read_json(
             results_dir / f"{stem}_component_suggestions.json", warnings, "Component suggestions"
