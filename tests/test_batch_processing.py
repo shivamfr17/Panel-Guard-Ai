@@ -190,6 +190,7 @@ def test_full_batch_without_reference_still_runs_qc_and_removes_stale_comparison
     assert batch["summary"]["qc_success_count"] == 1
     assert qc_arguments == [None]
     assert not stale.exists()
+    assert not stale_vision.exists()
 
 
 def test_full_batch_rejects_missing_reference_before_processing(tmp_path):
@@ -252,6 +253,8 @@ def test_full_batch_removes_stale_overlay_even_when_ocr_fails(tmp_path):
     photo = tmp_path / "panel.jpg"
     stale = results_dir / "panel_comparison_overlay.png"
     stale.write_bytes(b"old result")
+    stale_vision = results_dir / "panel_vision_review.json"
+    stale_vision.write_text('{"summary":"old visual result"}', encoding="utf-8")
 
     batch = run_batch_inspection(
         [photo], results_dir,
