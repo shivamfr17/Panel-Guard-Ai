@@ -7,6 +7,7 @@ from typing import Callable, Iterable
 
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
+from desktop.services.vision_review import vision_review_file_path
 
 
 def _file_sha256(path: Path) -> str:
@@ -112,8 +113,11 @@ def run_batch_inspection(
         comparison_path = destination / f"{stem}_ocr_reference_comparison.json"
         overlay_path = destination / f"{stem}_comparison_overlay.png"
         qc_path = qc_review_file_path(image_path, destination)
+        vision_path = vision_review_file_path(image_path, destination)
         # Old derived files must not be mistaken for results of this run, even if OCR fails.
-        for stale_path in (ocr_json_path, ocr_annotated_path, comparison_path, overlay_path, qc_path):
+        for stale_path in (
+            ocr_json_path, ocr_annotated_path, comparison_path, overlay_path, qc_path, vision_path
+        ):
             stale_path.unlink(missing_ok=True)
         if progress_callback:
             progress_callback("OCR", index, len(paths), image_path.name)
