@@ -51,6 +51,16 @@ def _source_profile(tmp_path: Path, monkeypatch) -> tuple[Path, Path]:
     report = inspections / "inspection-1" / "results" / "report.json"
     report.parent.mkdir(parents=True)
     report.write_text('{"status":"saved"}', encoding="utf-8")
+    connection = sqlite3.connect(database)
+    try:
+        connection.execute(
+            "INSERT INTO inspection_photos "
+            "(inspection_id, original_path, filename, imported_at) VALUES (?, ?, ?, ?)",
+            ("inspection-1", str(photo), photo.name, "2026-12-15T10:00:00+00:00"),
+        )
+        connection.commit()
+    finally:
+        connection.close()
     monkeypatch.setattr(backup_restore, "database_path", lambda: database)
     monkeypatch.setattr(backup_restore, "inspection_root", lambda: inspections)
     return database, inspections
@@ -105,11 +115,20 @@ def test_restore_round_trip_into_empty_profile(tmp_path, monkeypatch):
     connection = sqlite3.connect(target_database)
     try:
         row = connection.execute(
-            "SELECT id, title FROM inspections WHERE id = 'inspection-1'"
+            "SELECT id, title, folder_path FROM inspections WHERE id = 'inspection-1'"
+        ).fetchone()
+        photo_row = connection.execute(
+            "SELECT original_path, filename FROM inspection_photos WHERE inspection_id = 'inspection-1'"
         ).fetchone()
     finally:
         connection.close()
-    assert row == ("inspection-1", "Panel A")
+    assert row == (
+        "inspection-1", "Panel A", str(target_inspections / "inspection-1")
+    )
+    assert photo_row == (
+        str(target_inspections / "inspection-1" / "originals" / "panel.jpg"),
+        "panel.jpg",
+    )
     assert (target_inspections / "inspection-1" / "originals" / "panel.jpg").read_bytes() == b"original photo bytes"
     assert (target_inspections / "inspection-1" / "results" / "report.json").is_file()
     assert result["restored_file_count"] == 3
