@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 from pathlib import Path
 from typing import Callable, Iterable
 
@@ -12,12 +13,7 @@ def run_batch_ocr(
     *,
     ocr_runner: Callable[[str | Path, str | Path], dict] | None = None,
 ) -> dict:
-    """Run OCR for every supplied image, continuing after individual failures.
-
-    Each successful result is written by the existing OCR service. Originals are
-    never modified. Errors are returned per image so one damaged photo cannot
-    stop the rest of an inspection batch.
-    """
+    """Run OCR for every supplied image, continuing after individual failures."""
     runner = ocr_runner or run_tesseract_ocr
     destination = Path(output_dir)
     paths = [Path(item) for item in image_paths]
@@ -29,10 +25,7 @@ def run_batch_ocr(
     for image_path in paths:
         try:
             result = runner(image_path, destination)
-            results.append({
-                "image_path": str(image_path),
-                "result": result,
-            })
+            results.append({"image_path": str(image_path), "result": result})
         except Exception as exc:
             errors.append({
                 "image_path": str(image_path),
@@ -45,4 +38,152 @@ def run_batch_ocr(
         "failure_count": len(errors),
         "results": results,
         "errors": errors,
+    }
+
+
+def run_batch_inspection(
+    image_paths: Iterable[str | Path],
+    output_dir: str | Path,
+    *,
+    reference_path: str | Path | None = None,
+    ocr_runner: Callable[[str | Path, str | Path], dict] | None = None,
+    comparison_runner: Callable[[str | Path, str | Path], dict] | None = None,
+    qc_runner: Callable[[str | Path, str | Path | None], dict] | None = None,
+) -> dict:
+    """Run OCR, optional reference comparison, and QC for every photo.
+
+    A failure at one image or stage is isolated: successful OCR is retained,
+    comparison failures do not prevent QC, and later photographs still run.
+    The original photographs are read-only inputs. A compact manifest is saved
+    beside the per-photo result files for audit and report workflows.
+    """
+    from desktop.services.qc_review import (
+        build_qc_review,
+        qc_review_file_path,
+        save_qc_review,
+    )
+    from desktop.services.reference_compare import (
+        compare_ocr_to_reference,
+        save_comparison_report,
+    )
+
+    paths = [Path(item) for item in image_paths]
+    if not paths:
+        raise ValueError("Add at least one photograph before running a full inspection.")
+
+    destination = Path(output_dir)
+    destination.mkdir(parents=True, exist_ok=True)
+    ocr = ocr_runner or run_tesseract_ocr
+    compare = comparison_runner or compare_ocr_to_reference
+    review_qc = qc_runner or build_qc_review
+    reference = Path(reference_path) if reference_path else None
+    if reference is not None and not reference.is_file():
+        raise ValueError("The selected reference file no longer exists. Choose it again.")
+
+    results: list[dict] = []
+    errors: list[dict[str, str]] = []
+    ocr_count = comparison_count = qc_count = 0
+
+    for image_path in paths:
+        item = {
+            "image_path": str(image_path),
+            "image_name": image_path.name,
+            "ocr": None,
+            "comparison": None,
+            "qc": None,
+            "stage_errors": [],
+        }
+        try:
+            ocr_result = ocr(image_path, destination)
+            ocr_json = Path(ocr_result["json_path"])
+            if not ocr_json.is_file():
+                raise ValueError("OCR completed without creating its JSON result file.")
+            item["ocr"] = ocr_result
+            ocr_count += 1
+        except Exception as exc:
+            error = {"stage": "OCR", "error": f"{type(exc).__name__}: {exc}"}
+            item["stage_errors"].append(error)
+            errors.append({"image_path": str(image_path), **error})
+            results.append(item)
+            continue
+
+        stem = image_path.stem
+        comparison_path = destination / f"{stem}_ocr_reference_comparison.json"
+        qc_path = qc_review_file_path(image_path, destination)
+        # New OCR invalidates derived decisions/results for the previous evidence.
+        qc_path.unlink(missing_ok=True)
+        if reference is None:
+            comparison_path.unlink(missing_ok=True)
+        else:
+            try:
+                report = compare(ocr_json, reference)
+                saved_comparison = save_comparison_report(report, destination)
+                item["comparison"] = {
+                    "report": report,
+                    "path": str(saved_comparison),
+                }
+                comparison_count += 1
+            except Exception as exc:
+                comparison_path.unlink(missing_ok=True)
+                error = {"stage": "REFERENCE", "error": f"{type(exc).__name__}: {exc}"}
+                item["stage_errors"].append(error)
+                errors.append({"image_path": str(image_path), **error})
+
+        usable_comparison = (
+            Path(item["comparison"]["path"])
+            if item["comparison"] is not None else None
+        )
+        try:
+            review = review_qc(ocr_json, usable_comparison)
+            saved_qc = save_qc_review(review, qc_path)
+            item["qc"] = {"review": review, "path": str(saved_qc)}
+            qc_count += 1
+        except Exception as exc:
+            error = {"stage": "QC", "error": f"{type(exc).__name__}: {exc}"}
+            item["stage_errors"].append(error)
+            errors.append({"image_path": str(image_path), **error})
+        results.append(item)
+
+    summary = {
+        "total": len(paths),
+        "ocr_success_count": ocr_count,
+        "ocr_failure_count": len(paths) - ocr_count,
+        "comparison_success_count": comparison_count,
+        "comparison_skipped_count": len(paths) - ocr_count if reference is None else 0,
+        "qc_success_count": qc_count,
+        "photo_with_stage_errors_count": sum(bool(row["stage_errors"]) for row in results),
+        "reference_name": reference.name if reference else None,
+    }
+    manifest = {
+        "schema_version": 1,
+        "summary": summary,
+        "photos": [
+            {
+                "image_name": row["image_name"],
+                "ocr_completed": row["ocr"] is not None,
+                "reference_completed": row["comparison"] is not None,
+                "qc_completed": row["qc"] is not None,
+                "stage_errors": row["stage_errors"],
+            }
+            for row in results
+        ],
+        "limitations": [
+            "Batch completion does not certify electrical safety or prove that a component is present or absent.",
+            "Reference comparison uses exact normalized full-line OCR matches; review every non-match on the original photograph.",
+            "QC results are prompts for qualified human review, not confirmed defects.",
+        ],
+    }
+    manifest_path = destination / "batch_inspection_summary.json"
+    temporary_path = manifest_path.with_suffix(".json.tmp")
+    temporary_path.write_text(
+        json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8"
+    )
+    temporary_path.replace(manifest_path)
+
+    return {
+        "summary": summary,
+        "results": results,
+        "errors": errors,
+        "manifest": manifest,
+        "manifest_path": str(manifest_path),
     }
