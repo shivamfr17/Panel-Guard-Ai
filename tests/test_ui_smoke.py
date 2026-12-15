@@ -43,6 +43,7 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert window.new_inspection_page.file_list.count() == 0
         assert not window.new_inspection_page.ocr_button.isEnabled()
         assert not window.new_inspection_page.batch_ocr_button.isEnabled()
+        assert not window.new_inspection_page.full_batch_button.isEnabled()
         assert not window.new_inspection_page.compare_button.isEnabled()
         assert not window.new_inspection_page.qc_button.isEnabled()
         assert not window.new_inspection_page.vision_button.isEnabled()
