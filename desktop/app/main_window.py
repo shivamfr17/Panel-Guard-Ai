@@ -6,7 +6,7 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QObject, QSize, QUrl, Qt, QThread, Signal, Slot
+from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, QUrl, Qt, QThread, Signal, Slot
 from PySide6.QtGui import QDesktopServices, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -54,6 +54,7 @@ from desktop.services.sqlite_store import (
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.services.component_pipeline import scan_components
+from desktop.services.inspection_verdict import build_verdict, verdict_text
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
 from desktop.services.batch_processing import run_batch_ocr, run_batch_inspection
@@ -111,7 +112,11 @@ def icon_pixmap(name: str, size: int = 20) -> QPixmap:
     painter = QPainter(pixmap)
     painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
     painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-    renderer.render(painter)
+    # SVG brand assets often omit intrinsic width/height and rely on viewBox.
+    # Render explicitly into the target square so Qt uses the SVG viewBox rather
+    # than a missing/default intrinsic size (which produced tiny/blank logos).
+    renderer.setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
+    renderer.render(painter, QRectF(0, 0, size, size))
     painter.end()
     return pixmap
 
@@ -2246,10 +2251,9 @@ class NewInspectionPage(QWidget):
             compare_total = int(summary.get("comparison_attempted_count", 0))
             qc_ok = int(summary.get("qc_success_count", 0))
             self.info_label.setText(
-                f"Full inspection finished · OCR {ocr_ok}/{total} · "
-                f"reference checks {compare_ok}/{compare_total} · "
-                f"QC {qc_ok}/{total}. Summary saved as batch_inspection_summary.json. "
-                "Verify every prompt against the original photographs."
+                verdict_text(build_verdict(batch))
+                + f" (OCR {ocr_ok}/{total} · reference checks {compare_ok}/{compare_total}"
+                f" · QC {qc_ok}/{total}; details saved in batch_inspection_summary.json.)"
             )
             errors = batch.get("errors") or []
             if errors:

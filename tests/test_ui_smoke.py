@@ -149,6 +149,21 @@ def test_icon_assets_exist_and_render_as_svg_pixmaps(qapp):
     for name in required_icons:
         pixmap = icon_pixmap(name, 24)
         assert not pixmap.isNull(), f"Icon did not render: {name}"
+        image = pixmap.toImage()
+        painted = [
+            (x, y)
+            for y in range(image.height())
+            for x in range(image.width())
+            if image.pixelColor(x, y).alpha() > 0
+        ]
+        assert painted, f"Icon rendered as a fully transparent image: {name}"
+        left = min(x for x, _ in painted)
+        right = max(x for x, _ in painted)
+        top = min(y for _, y in painted)
+        bottom = max(y for _, y in painted)
+        assert right - left >= 11 and bottom - top >= 11, (
+            f"Icon did not fill its viewBox correctly: {name}"
+        )
 
 
 def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, qapp):
