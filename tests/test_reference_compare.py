@@ -79,6 +79,7 @@ def test_reference_label_matches_as_complete_token_with_nearby_text(tmp_path):
         assert statuses["W101"]["ocr_lines"] == ["W101 24V"]
         assert statuses["W102"]["status"] == "NOT_FOUND_IN_OCR_REVIEW"
         assert statuses["W101A"]["status"] == "MATCHED"
+        assert statuses["W10"]["status"] == "NOT_FOUND_IN_OCR_REVIEW"
         assert report["unmatched_ocr_lines"] == []
 
 
