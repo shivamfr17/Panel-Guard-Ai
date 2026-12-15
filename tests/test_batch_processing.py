@@ -202,3 +202,60 @@ def test_full_batch_rejects_missing_reference_before_processing(tmp_path):
             reference_path=tmp_path / "missing.csv",
             ocr_runner=lambda *_: pytest.fail("OCR must not start"),
         )
+
+
+def test_full_batch_creates_colour_coded_photo_overlay(tmp_path):
+    from PIL import Image
+    from desktop.services.batch_processing import run_batch_inspection
+
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+    photo = tmp_path / "panel.jpg"
+    Image.new("RGB", (120, 80), "white").save(photo)
+    reference = tmp_path / "reference.csv"
+    reference.write_text("expected_label\\nW101\\n", encoding="utf-8")
+
+    def fake_ocr(image_path, output_dir):
+        output = Path(output_dir) / "panel_ocr.json"
+        output.write_text(
+            '{"words":[{"text":"W101","confidence":96,"block":1,"paragraph":1,"line":1,'
+            '"box":{"x":10,"y":15,"width":40,"height":14}},'
+            '{"text":"K1","confidence":95,"block":1,"paragraph":1,"line":2,'
+            '"box":{"x":10,"y":45,"width":20,"height":12}}]}',
+            encoding="utf-8",
+        )
+        return {"json_path": output, "text": "W101\\nK1", "word_count": 2}
+
+    def fake_compare(_ocr_path, _reference_path):
+        return {
+            "summary": {"expected_count": 1, "matched_count": 1, "review_count": 0,
+                        "unmatched_ocr_line_count": 1},
+            "results": [{"expected_label": "W101", "status": "MATCHED", "ocr_lines": ["W101"]}],
+            "unmatched_ocr_lines": ["K1"],
+        }
+
+    batch = run_batch_inspection(
+        [photo], results_dir, reference_path=reference,
+        ocr_runner=fake_ocr, comparison_runner=fake_compare,
+        qc_runner=lambda *_: {"summary": {"finding_count": 0}, "findings": []},
+    )
+    overlay = results_dir / "panel_comparison_overlay.png"
+    assert overlay.is_file()
+    assert batch["results"][0]["comparison_overlay"] == str(overlay)
+
+
+def test_full_batch_removes_stale_overlay_even_when_ocr_fails(tmp_path):
+    from desktop.services.batch_processing import run_batch_inspection
+
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+    photo = tmp_path / "panel.jpg"
+    stale = results_dir / "panel_comparison_overlay.png"
+    stale.write_bytes(b"old result")
+
+    batch = run_batch_inspection(
+        [photo], results_dir,
+        ocr_runner=lambda *_: (_ for _ in ()).throw(ValueError("OCR failed")),
+    )
+    assert batch["summary"]["ocr_failure_count"] == 1
+    assert not stale.exists()
