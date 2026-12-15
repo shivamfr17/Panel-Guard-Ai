@@ -187,6 +187,19 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
     assert len(photo_report["qc_review"]["findings"]) == 2
 
 
+def test_report_includes_colour_coded_comparison_photo_when_available(tmp_path, monkeypatch):
+    _folder, _photo, results = _make_workspace(tmp_path, monkeypatch)
+    overlay = results / "photo-a_comparison_overlay.png"
+    Image.new("RGB", (100, 80), "white").save(overlay)
+
+    report = build_inspection_report("inspection-demo")
+    photo_report = report["photos"][0]
+    assert photo_report["comparison_overlay_image"] == overlay.name
+    html = render_inspection_report_html(report)
+    assert "Colour-coded comparison photo" in html
+    assert "Green: matched" in html
+
+
 def test_report_includes_saved_reference_provenance_and_integrity_warning(tmp_path, monkeypatch):
     from desktop.services.reference_document import import_reference_document
 
