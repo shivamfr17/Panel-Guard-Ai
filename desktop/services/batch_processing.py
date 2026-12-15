@@ -142,16 +142,17 @@ def run_batch_inspection(
                     "report": report,
                     "path": str(saved_comparison),
                 }
-                try:
-                    overlay_path = create_comparison_overlay(
-                        image_path, ocr_json, report,
-                        destination / f"{stem}_comparison_overlay.png",
-                    )
-                    item["comparison_overlay"] = str(overlay_path)
-                except (OSError, RuntimeError, ValueError) as exc:
-                    error = {"stage": "OVERLAY", "error": f"{type(exc).__name__}: {exc}"}
-                    item["stage_errors"].append(error)
-                    errors.append({"image_path": str(image_path), **error})
+                if image_path.is_file():
+                    try:
+                        overlay_path = create_comparison_overlay(
+                            image_path, ocr_json, report,
+                            destination / f"{stem}_comparison_overlay.png",
+                        )
+                        item["comparison_overlay"] = str(overlay_path)
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        error = {"stage": "OVERLAY", "error": f"{type(exc).__name__}: {exc}"}
+                        item["stage_errors"].append(error)
+                        errors.append({"image_path": str(image_path), **error})
                 comparison_count += 1
             except Exception as exc:
                 comparison_path.unlink(missing_ok=True)
