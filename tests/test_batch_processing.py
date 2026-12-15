@@ -117,6 +117,8 @@ def test_full_batch_runs_ocr_reference_and_qc_and_writes_manifest(tmp_path):
     assert batch["summary"]["comparison_success_count"] == 2
     assert batch["summary"]["comparison_attempted_count"] == 2
     assert batch["summary"]["qc_success_count"] == 2
+    import hashlib
+    assert batch["summary"]["reference_sha256"] == hashlib.sha256(reference.read_bytes()).hexdigest()
     assert len(compare_calls) == len(qc_calls) == 2
     assert Path(batch["manifest_path"]).is_file()
     assert len(batch["manifest"]["photos"]) == 2
