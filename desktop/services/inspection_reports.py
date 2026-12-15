@@ -294,7 +294,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
                         "total", "ocr_success_count", "ocr_failure_count",
                         "comparison_success_count", "comparison_attempted_count", "comparison_skipped_count",
                         "qc_success_count", "photo_with_stage_errors_count",
-                        "reference_name",
+                        "reference_name", "reference_sha256",
                     )
                     if key in (batch_manifest.get("summary") or {})
                 },
