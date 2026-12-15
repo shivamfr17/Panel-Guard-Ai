@@ -132,6 +132,12 @@ def test_database_migration_preserves_legacy_inspections_and_sets_version(tmp_pa
         }
     assert {"finding_fingerprint", "status", "reviewer", "note", "reviewed_at"} <= columns
 
+    with sqlite3.connect(db_file) as connection:
+        vision_columns = {
+            row[1] for row in connection.execute("PRAGMA table_info(vision_observation_reviews)")
+        }
+    assert {"observation_fingerprint", "status", "reviewer", "note", "reviewed_at"} <= vision_columns
+
 
 def test_initialize_database_rejects_a_newer_unknown_schema(tmp_path, monkeypatch):
     import sqlite3
@@ -206,4 +212,70 @@ def test_qc_finding_review_rejects_invalid_values(tmp_path, monkeypatch, kwargs,
     with pytest.raises(ValueError, match=message):
         sqlite_store.save_qc_finding_review(
             "inspection-demo", "panel.jpg", "QC-0001", **args
+        )
+
+
+
+def test_vision_observation_review_is_saved_updated_and_retrieved(tmp_path, monkeypatch):
+    db_file = tmp_path / "panel_guard.sqlite3"
+    monkeypatch.setattr(sqlite_store, "database_path", lambda: db_file)
+    sqlite_store.initialize_database()
+    folder = tmp_path / "inspection-demo"
+    folder.mkdir()
+    sqlite_store.create_inspection("inspection-demo", str(folder), "Panel A")
+
+    first = sqlite_store.save_vision_observation_review(
+        "inspection-demo", "panel.jpg", "VLM-1234", "a" * 64,
+        reviewer="Shivam", note="Visible marker confirmed on the original photo.",
+    )
+    assert first["status"] == "CONFIRMED"
+    assert first["reviewed_at"]
+    assert first["reviewer"] == "Shivam"
+
+    dismissed = sqlite_store.save_vision_observation_review(
+        "inspection-demo", "panel.jpg", "VLM-1234", "a" * 64,
+        status="DISMISSED", reviewer="Shivam", note="The proposed detail is not supported.",
+    )
+    assert dismissed["status"] == "DISMISSED"
+    assert dismissed["reviewed_at"]
+
+    reopened = sqlite_store.save_vision_observation_review(
+        "inspection-demo", "panel.jpg", "VLM-1234", "a" * 64,
+        status="OPEN", reviewer="Shivam", note="Needs another look.",
+    )
+    assert reopened["status"] == "OPEN"
+    assert reopened["reviewed_at"] is None
+
+    other_photo = sqlite_store.save_vision_observation_review(
+        "inspection-demo", "panel-2.jpg", "VLM-1234", "b" * 64, status="OPEN",
+    )
+    assert other_photo["photo_filename"] == "panel-2.jpg"
+    rows = sqlite_store.list_vision_observation_reviews("inspection-demo", "panel.jpg")
+    assert len(rows) == 1
+    assert rows[0]["status"] == "OPEN"
+    assert len(sqlite_store.list_vision_observation_reviews("inspection-demo")) == 2
+
+
+@pytest.mark.parametrize(
+    "kwargs, message",
+    [
+        ({"status": "REVIEWED"}, "status must be OPEN, CONFIRMED or DISMISSED"),
+        ({"reviewer": "x" * 101}, "Reviewer name"),
+        ({"note": "x" * 2001}, "2,000 characters"),
+        ({"observation_fingerprint": "bad"}, "SHA-256"),
+    ],
+)
+def test_vision_observation_review_rejects_invalid_values(tmp_path, monkeypatch, kwargs, message):
+    db_file = tmp_path / "panel_guard.sqlite3"
+    monkeypatch.setattr(sqlite_store, "database_path", lambda: db_file)
+    sqlite_store.initialize_database()
+    folder = tmp_path / "inspection-demo"
+    folder.mkdir()
+    sqlite_store.create_inspection("inspection-demo", str(folder), "Panel A")
+
+    args = {"observation_fingerprint": "c" * 64, "status": "CONFIRMED"}
+    args.update(kwargs)
+    with pytest.raises(ValueError, match=message):
+        sqlite_store.save_vision_observation_review(
+            "inspection-demo", "panel.jpg", "VLM-0001", **args
         )
