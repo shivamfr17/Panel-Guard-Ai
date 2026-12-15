@@ -45,9 +45,15 @@ The project adapter expects a locally trained checkpoint at:
 
 or the path set by PANEL_GUARD_YOLO_MODEL.
 
-The checkpoint does not exist just because Ultralytics is installed. We still need to create and label an electrical-panel dataset, train the chosen detector, and validate per-class precision and recall on held-out photographs.
+The checkpoint does not exist just because Ultralytics is installed. The repository includes a training CLI and the canonical 51-class dataset template at examples/panel_components_dataset.yaml. We still need to create and label an electrical-panel dataset, train the chosen detector, and validate per-class precision and recall on held-out photographs.
 
-Do not use a generic pretrained COCO checkpoint as if it recognizes all 47 electrical component classes. Do not claim a component is absent because YOLO did not detect it.
+Prepare the YOLO-format dataset using the folder structure documented in examples/panel_components_dataset.yaml. Install a separate PyTorch/Ultralytics training environment, then run the training CLI from the repository root with a locally available, licensed pretrained checkpoint:
+
+    python scripts/train_component_detector.py --data examples/panel_components_dataset.yaml --model path\to\local_pretrained_yolo.pt
+
+The CLI validates the dataset class names and order, trains, evaluates the validation split, writes metrics and copies the best checkpoint to models/panel_components.pt. It never downloads a dataset or checkpoint. Keep private cabinet photos in the ignored datasets/ folder; do not upload customer or site images to a public repository.
+
+Do not use a generic pretrained COCO checkpoint as if it recognizes the 51 electrical-panel classes. Do not claim a component is absent because YOLO did not detect it.
 
 PyTorch installation must be selected for the actual machine and model. Start with a CPU-compatible build unless a supported accelerator is confirmed. For NVIDIA acceleration, use the official PyTorch selector and match its supported CUDA build; for other hardware, check the framework's officially supported backend. Do not guess a CUDA version or install accelerator-specific packages blindly. Installing a GPU framework is optional and must never be required for the core app. The YOLO and Grounding DINO adapters both use the shared adaptive device selector: they select CUDA only after a small tensor-allocation probe succeeds, otherwise they request CPU. The diagnostics page reports PyTorch/CUDA availability even when Ultralytics is not installed; YOLO inference still requires Ultralytics and a trained local checkpoint.
 
@@ -78,9 +84,9 @@ Qwen3-VL on Ollama requires Ollama 0.12.7 or newer. The model tag must match the
 
 The request contains a resized in-memory JPEG copy and, when present, saved OCR/reference text. It is not sent to a cloud endpoint. The original photo is not changed. The app does not run `ollama pull` or download weights. It asks Ollama to unload the model after the request to reduce idle memory use. Inference can still be slow, and local model availability is not proof of useful accuracy.
 
-## 6. Grounding DINO (optional third detector)
+## 6. Grounding DINO (optional fallback detector)
 
-Grounding DINO is optional because it has a heavier dependency stack and may require a compiled extension. Follow the official installation instructions for the exact release and the machine's PyTorch environment:
+Grounding DINO is an optional fallback when the cabinet-trained YOLO model cannot run. It has a heavier dependency stack and may require a compiled extension. Follow the official installation instructions for the exact release and the machine's PyTorch environment:
 
 https://github.com/IDEA-Research/GroundingDINO
 
@@ -109,13 +115,13 @@ No driver, Python package, checkpoint or model is installed or downloaded by the
 
 ## 8. What is still missing
 
-- Annotated and quality-checked electrical cabinet image dataset.
-- Trained Panel Guard YOLO checkpoint for our component taxonomy.
+- A diverse, quality-checked and permission-cleared electrical-cabinet dataset with YOLO-format annotations.
+- A trained Panel Guard YOLO checkpoint and held-out per-class evaluation, especially for wire-condition categories.
 - Grounding DINO install/config/checkpoint verification on supported Windows machines.
-- Ollama image-inference adapter and evidence-structured Qwen3-VL review.
-- PaddleOCR integration and fair OCR benchmark.
-- Held-out evaluation with per-class precision/recall, false positives, missed detections, peak RAM/VRAM and inference time.
-- Human review workflow and final safety-focused report validation.
+- PaddleOCR integration and a fair OCR benchmark against Tesseract.
+- Representative real-photo validation of Qwen3-VL observations, false observations, memory use and inference time.
+- Target-computer validation of the full desktop workflow and final PDF/JSON reports.
+- Optional mobile scanner companion; the current application scope is the Windows desktop client.
 
 ## 9. Safety and evidence rules
 
