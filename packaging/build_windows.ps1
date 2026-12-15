@@ -96,28 +96,52 @@ if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 
 Write-Step "Testing silent install, installed startup and uninstall"
 $installerPath = (Resolve-Path "release\PanelGuardAI-Setup-0.1.1.exe").Path
-$testInstallRoot = Join-Path $env:TEMP ("PanelGuardAI-Install-Test-" + [guid]::NewGuid().ToString("N"))
+# Test the installer's actual default per-user location. Avoid overriding
+# Inno Setup's /DIR switch here: this verifies the same destination normal
+# users receive when they click Next in the setup wizard.
+$testInstallRoot = Join-Path $env:LOCALAPPDATA "Programs\Panel Guard AI"
+if (Test-Path -LiteralPath $testInstallRoot) {
+    throw "Refusing to overwrite an existing Panel Guard AI installation at '$testInstallRoot'. Run the release smoke test on a clean Windows account."
+}
 $installLog = Join-Path $env:TEMP ("PanelGuardAI-Install-Test-" + [guid]::NewGuid().ToString("N") + ".log")
-# Inno Setup parses /DIR as a quoted command-line value. Keep the full path
-# together as one argument, including quotes, so paths containing spaces work.
-$installDirArgument = "/DIR=`"$testInstallRoot`""
-$installLogArgument = "/LOG=`"$installLog`""
-& $installerPath /VERYSILENT /SUPPRESSMSGBOXES /NORESTART $installDirArgument $installLogArgument
-if ($LASTEXITCODE -ne 0) { throw "Silent installer test failed with exit code $LASTEXITCODE. Installer log: $installLog" }
+$installLogArgument = '/LOG="' + $installLog + '"'
+$installerArguments = @(
+    "/VERYSILENT",
+    "/SUPPRESSMSGBOXES",
+    "/NORESTART",
+    $installLogArgument
+)
+Write-Host "Installing to the default per-user location: $testInstallRoot"
+$installProcess = Start-Process -FilePath $installerPath -ArgumentList $installerArguments -Wait -PassThru
+if ($installProcess.ExitCode -ne 0) {
+    if (Test-Path -LiteralPath $installLog) {
+        Get-Content -LiteralPath $installLog -Tail 120
+    }
+    throw "Silent installer test failed with exit code $($installProcess.ExitCode). Installer log: $installLog"
+}
 $installedExe = Join-Path $testInstallRoot "PanelGuardAI.exe"
 if (-not (Test-Path -LiteralPath $installedExe -PathType Leaf)) {
     Write-Host "Expected executable was not found at: $installedExe" -ForegroundColor Red
     if (Test-Path -LiteralPath $installLog) {
         Write-Host "Installer log tail:" -ForegroundColor Yellow
-        Get-Content -LiteralPath $installLog -Tail 80
+        Get-Content -LiteralPath $installLog -Tail 120
+    } else {
+        Write-Host "Installer log was not created: $installLog" -ForegroundColor Yellow
     }
-    if (Test-Path -LiteralPath $testInstallRoot) {
-        Write-Host "Files found in test install directory:" -ForegroundColor Yellow
-        Get-ChildItem -LiteralPath $testInstallRoot -Force -Recurse |
-            Select-Object -First 80 -ExpandProperty FullName |
-            Write-Host
+    $uninstallKeys = @(
+        "HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall",
+        "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall",
+        "HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall"
+    )
+    foreach ($key in $uninstallKeys) {
+        if (Test-Path $key) {
+            Get-ChildItem $key -ErrorAction SilentlyContinue |
+                ForEach-Object { Get-ItemProperty $_.PSPath -ErrorAction SilentlyContinue } |
+                Where-Object { $_.DisplayName -like "*Panel Guard AI*" } |
+                Format-List DisplayName, InstallLocation, UninstallString
+        }
     }
-    throw "Installer completed but the application executable is missing. Review the installer log above."
+    throw "Installer returned success but PanelGuardAI.exe is missing from the documented default install location."
 }
 & $installedExe --self-check
 if ($LASTEXITCODE -ne 0) { throw "Installed application startup self-check failed." }
