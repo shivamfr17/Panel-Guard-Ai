@@ -563,7 +563,7 @@ class HardwareDiagnosticsPage(QWidget):
         self.backup_button.clicked.connect(self._choose_backup_destination)
         self.restore_button = QPushButton("Restore backup")
         self.restore_button.setObjectName("secondary")
-        self.restore_button.setToolTip("Restore only when this app profile has no saved inspection data.")
+        self.restore_button.setToolTip("Restore into an empty app profile only. Existing inspection data is never overwritten.")
         self.restore_button.clicked.connect(self._choose_backup_source)
         storage_actions.addWidget(self.backup_button)
         storage_actions.addWidget(self.restore_button)
