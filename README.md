@@ -2,7 +2,7 @@
 
 Offline-first desktop inspection workspace for electrical control panels.
 
-[![Quality checks](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/ci.yml/badge.svg)](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/ci.yml)
+[![Quality checks](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/quality-checks.yml/badge.svg)](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/quality-checks.yml)
 [![Windows installer](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/windows-installer.yml/badge.svg)](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/windows-installer.yml)
 
 **Documentation:** [Start here](docs/README.md) · [Install](docs/INSTALLATION.md) · [Use the app](docs/UI_GUIDE.md) · [Test](docs/TESTING.md) · [Troubleshoot](docs/TROUBLESHOOTING.md) · [Contribute](CONTRIBUTING.md)
