@@ -99,9 +99,9 @@ An optional open-vocabulary component-proposal model is connected to the New Ins
 
 The project now defines an initial cabinet-component taxonomy and a local YOLO inference adapter for component bounding boxes. The adapter requires a separately trained local weights file at `models/panel_components.pt` (or `PANEL_GUARD_YOLO_MODEL`). No trained weights or annotated cabinet-photo dataset are included yet, so detection accuracy is not claimed. See [docs/COMPONENT_DETECTION.md](docs/COMPONENT_DETECTION.md).
 
-## Reference comparison
+## Reference comparison and document traceability
 
-The first conservative comparison service accepts CSV and XLSX reference lists and is connected to the New Inspection screen. See [docs/REFERENCE_COMPARISON.md](docs/REFERENCE_COMPARISON.md) and the [sample wire reference](examples/sample_wire_reference.csv).
+The conservative comparison service accepts CSV and XLSX reference lists. When a reference is selected, Panel Guard AI validates its structure and copies it into the inspection workspace under `references/`; it records the original filename, label count, file size, import time and SHA-256 digest. The report includes this provenance without exposing the original computer's absolute path. The saved copy is integrity-checked before it is reused by the reference-document service. Reference files are limited to 20 MB. See [docs/REFERENCE_COMPARISON.md](docs/REFERENCE_COMPARISON.md) and the [sample wire reference](examples/sample_wire_reference.csv).
 
 ## Current implementation status
 
