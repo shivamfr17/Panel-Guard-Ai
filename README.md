@@ -89,15 +89,23 @@ Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.
 
 ## Optional offline visual AI review
 
-Panel Guard AI can call a locally installed `qwen3-vl:2b` model through Ollama. In **New inspection**, choose **Review photo with Qwen3-VL** to inspect one photograph and create structured observations tied to visible evidence. When available, saved OCR and reference labels are supplied for exact-text cross-checking. Results are saved per photograph and included in PDF/JSON reports. This feature uses the local Ollama loopback API only; it does not use cloud inference, download model weights or modify the original photograph. It requires Ollama 0.12.7 or newer with the exact model tag installed. All observations require human confirmation and have not yet been accuracy-validated on a representative electrical-panel dataset. See [the AI model setup guide](docs/AI_MODEL_SETUP.md).
+Panel Guard AI can call a locally installed `qwen3-vl:2b` model through Ollama. In **New inspection → Visual AI**, choose **Review selected photo with Qwen3-VL** to create structured observations tied to visible evidence. When available, saved OCR and reference labels are supplied for exact-text cross-checking. Each observation can be marked **Confirmed**, **Dismissed** or **Open** with an optional reviewer name and note. Decisions are stored in SQLite with evidence fingerprints, restored when an inspection is reopened and included in PDF/JSON reports. A changed observation does not inherit an old decision. The feature uses the local Ollama loopback API only; it does not use cloud inference, download model weights or modify the original photograph. It requires Ollama 0.12.7 or newer with the exact model tag installed. Model accuracy and resource use still require evaluation on representative electrical-panel photographs. See [the AI model setup guide](docs/AI_MODEL_SETUP.md).
 
-## Third AI layer: Grounding DINO
+## Component detection: YOLO first, Grounding DINO fallback
 
-An optional open-vocabulary component-proposal model is connected to the New Inspection screen. It can prompt for electrical component names and return candidate boxes for human review. It requires a separately installed local Grounding DINO codebase, config and checkpoint; no model is downloaded automatically. It is not yet validated on electrical cabinet images. See [docs/THIRD_AI_LAYER.md](docs/THIRD_AI_LAYER.md).
+The Components page now calls the cabinet-trained local YOLO detector first. If the trained checkpoint or YOLO runtime is unavailable, it tries the optional Grounding DINO open-vocabulary proposer. All returned boxes are saved separately from the original image and require human review. YOLO checkpoint class IDs are checked against the project's canonical class order before inference. No detector weights or Grounding DINO files are downloaded automatically. Generic Grounding DINO phrases are not validated electrical-panel detections. See [docs/THIRD_AI_LAYER.md](docs/THIRD_AI_LAYER.md).
 
-## Electrical component detection
+## Electrical component detection and training
 
-The project now defines an initial cabinet-component taxonomy and a local YOLO inference adapter for component bounding boxes. The adapter requires a separately trained local weights file at `models/panel_components.pt` (or `PANEL_GUARD_YOLO_MODEL`). No trained weights or annotated cabinet-photo dataset are included yet, so detection accuracy is not claimed. See [docs/COMPONENT_DETECTION.md](docs/COMPONENT_DETECTION.md).
+The project defines a canonical **51-class** taxonomy covering electrical devices and visible wire-condition categories such as cut wire, damaged insulation, exposed conductor and possible heat marks. The desktop uses YOLO first and Grounding DINO as an optional fallback. A cabinet-specific YOLO checkpoint is not included: no labelled panel dataset or trained weights exist yet, so the app does not claim reliable component or wire-condition detection.
+
+A repeatable local training command is included for when a properly labelled dataset is ready. Copy and edit [the dataset YAML template](examples/panel_components_dataset.yaml), prepare matching YOLO-format image/label folders, and run:
+
+```powershell
+python scripts/train_component_detector.py --data examples/panel_components_dataset.yaml --model path\to\local_pretrained_yolo.pt
+```
+
+The script checks the complete class order before training, validates the held-out validation split, records numeric metrics and copies the verified `best.pt` to `models/panel_components.pt`. It does not download a pretrained model or dataset. Review the model and dataset licences before training or redistribution. Wire-condition classes need diverse, expert-labelled examples; visual boxes cannot prove physical disconnection, continuity or electrical safety. See [docs/COMPONENT_DETECTION.md](docs/COMPONENT_DETECTION.md).
 
 ## Reference comparison and document traceability
 
