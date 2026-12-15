@@ -1,3 +1,4 @@
+import hashlib
 import json
 import tempfile
 import unittest
@@ -46,6 +47,10 @@ class ReferenceCompareTests(unittest.TestCase):
             report = compare_ocr_to_reference(ocr, reference)
             self.assertEqual(report["summary"]["matched_count"], 1)
             self.assertEqual(report["summary"]["review_count"], 1)
+            self.assertEqual(
+                report["reference_sha256"],
+                hashlib.sha256(reference.read_bytes()).hexdigest(),
+            )
             self.assertEqual(report["results"][1]["status"], "NOT_FOUND_IN_OCR_REVIEW")
             self.assertIn("does not prove", report["results"][1]["note"])
 
