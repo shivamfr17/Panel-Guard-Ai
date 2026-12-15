@@ -66,6 +66,13 @@ if (-not (Test-Path "dist\PanelGuardAI\PanelGuardAI.exe")) {
     throw "Expected application executable was not produced."
 }
 
+Write-Step "Running packaged application startup self-check"
+$packagedExe = (Resolve-Path "dist\PanelGuardAI\PanelGuardAI.exe").Path
+& $packagedExe --self-check
+if ($LASTEXITCODE -ne 0) {
+    throw "Packaged application self-check failed. Review the diagnostic JSON above."
+}
+
 Write-Step "Staging optional Tesseract OCR runtime"
 $tesseractSource = $env:PANEL_GUARD_TESSERACT_DIR
 if ($tesseractSource) {
@@ -86,6 +93,28 @@ Write-Step "Creating the single-file Windows installer"
 New-Item -ItemType Directory -Force -Path "release" | Out-Null
 & $iscc "/DAppVersion=0.1.1" "packaging\PanelGuardAI.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+
+Write-Step "Testing silent install, installed startup and uninstall"
+$installerPath = (Resolve-Path "release\PanelGuardAI-Setup-0.1.1.exe").Path
+$testInstallRoot = Join-Path $env:TEMP ("PanelGuardAI-Install-Test-" + [guid]::NewGuid().ToString("N"))
+& $installerPath /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$testInstallRoot"
+if ($LASTEXITCODE -ne 0) { throw "Silent installer test failed with exit code $LASTEXITCODE." }
+$installedExe = Join-Path $testInstallRoot "PanelGuardAI.exe"
+if (-not (Test-Path -LiteralPath $installedExe -PathType Leaf)) {
+    throw "Installer completed but the application executable is missing."
+}
+& $installedExe --self-check
+if ($LASTEXITCODE -ne 0) { throw "Installed application startup self-check failed." }
+$uninstaller = Join-Path $testInstallRoot "unins000.exe"
+if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) {
+    throw "Inno Setup uninstaller was not created."
+}
+& $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
+if ($LASTEXITCODE -ne 0) { throw "Silent uninstall test failed with exit code $LASTEXITCODE." }
+if (Test-Path -LiteralPath $testInstallRoot) {
+    Remove-Item -LiteralPath $testInstallRoot -Recurse -Force -ErrorAction SilentlyContinue
+}
+Write-Host "Packaged startup, silent install, installed startup and uninstall checks passed." -ForegroundColor Green
 
 $installer = Get-Item "release\PanelGuardAI-Setup-0.1.1.exe"
 $hash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
