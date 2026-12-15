@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QScrollArea,
     QSplitter,
     QStackedWidget,
     QTabWidget,
@@ -114,6 +115,7 @@ QPushButton#secondary { background: #30373B; color: #E2E6E8; border: 1px solid #
 QPushButton#secondary:hover { background: #3A4348; border-color: #5A666D; }
 QPushButton#subtle { background: #252B2F; color: #A9D76A; border: 1px solid #46533A; }
 QPushButton#subtle:hover { background: #303A26; }
+QPushButton#tool_action { padding: 8px 10px; min-height: 34px; font-size: 10pt; }
 QPushButton#nav_button { padding: 12px 13px; min-height: 34px; }
 QLabel#preview_frame { background: #14181B; border: 1px solid #3B444A; border-radius: 5px; }
 QListWidget, QTableWidget, QLineEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 8px; color: #E1E6E9; font-size: 11.5pt; selection-background-color: #35452A; selection-color: #D5F5A9; }
@@ -757,6 +759,21 @@ class NewInspectionPage(QWidget):
         workspace.addWidget(preview_panel)
 
         tools_panel, tools_layout = make_panel("Inspection tools", "Run the checks you need.")
+        # The tool list is taller than the available workspace on common laptop screens.
+        # Keep every action at a readable height and scroll the tool column instead of
+        # allowing Qt's layout engine to compress buttons until their labels overlap.
+        tools_scroll = QScrollArea()
+        tools_scroll.setObjectName("inspection_tools_scroll")
+        tools_scroll.setWidgetResizable(True)
+        tools_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        tools_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        tools_content = QWidget()
+        tool_content_layout = QVBoxLayout(tools_content)
+        tool_content_layout.setContentsMargins(0, 0, 5, 0)
+        tool_content_layout.setSpacing(8)
+        tools_scroll.setWidget(tools_content)
+        tool_content_layout.addWidget(tools_scroll, 1)
+        tools_panel.setMinimumWidth(265)
         self.ocr_button = QPushButton("Read text (OCR)")
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
@@ -767,7 +784,15 @@ class NewInspectionPage(QWidget):
         )
         self.full_batch_button.clicked.connect(self.run_full_batch_inspection)
         self.full_batch_button.setEnabled(False)
-        tools_layout.addWidget(self.full_batch_button)
+        for tool_button in (
+            self.full_batch_button, self.reference_button, self.compare_button,
+            self.qc_button, self.component_button, self.vision_button, self.ocr_button,
+            self.export_pdf_button, self.export_json_button,
+        ):
+            tool_button.setObjectName("tool_action")
+            tool_button.setMinimumHeight(38)
+
+        tool_content_layout.addWidget(self.full_batch_button)
         self.reference_button = QPushButton("Choose CSV / Excel")
         self.reference_button.setObjectName("secondary")
         self.reference_button.clicked.connect(self.choose_reference)
@@ -777,13 +802,13 @@ class NewInspectionPage(QWidget):
         self.compare_button.setEnabled(False)
         qc_title = QLabel("DETERMINISTIC QC")
         qc_title.setObjectName("metric_label")
-        tools_layout.addWidget(qc_title)
+        tool_content_layout.addWidget(qc_title)
         self.qc_button = QPushButton("Run QC review")
         self.qc_button.setObjectName("secondary")
         self.qc_button.setToolTip("Apply transparent review rules to saved OCR and reference results.")
         self.qc_button.clicked.connect(self.run_qc_review)
         self.qc_button.setEnabled(False)
-        tools_layout.addWidget(self.qc_button)
+        tool_content_layout.addWidget(self.qc_button)
         self.component_button = QPushButton("Suggest components")
         self.component_button.setObjectName("subtle")
         self.component_button.clicked.connect(self.run_component_scan)
@@ -796,51 +821,51 @@ class NewInspectionPage(QWidget):
         self.vision_button.clicked.connect(self.run_vision_review)
         self.vision_button.setEnabled(False)
 
-        tools_layout.addWidget(self.ocr_button)
+        tool_content_layout.addWidget(self.ocr_button)
         line = QFrame()
         line.setFrameShape(QFrame.Shape.HLine)
         line.setStyleSheet("color: #394247;")
-        tools_layout.addWidget(line)
+        tool_content_layout.addWidget(line)
         reference_title = QLabel("REFERENCE CHECK")
         reference_title.setObjectName("metric_label")
-        tools_layout.addWidget(reference_title)
-        tools_layout.addWidget(self.reference_button)
-        tools_layout.addWidget(self.compare_button)
-        tools_layout.addWidget(qc_title)
-        tools_layout.addWidget(self.qc_button)
+        tool_content_layout.addWidget(reference_title)
+        tool_content_layout.addWidget(self.reference_button)
+        tool_content_layout.addWidget(self.compare_button)
+        tool_content_layout.addWidget(qc_title)
+        tool_content_layout.addWidget(self.qc_button)
         line2 = QFrame()
         line2.setFrameShape(QFrame.Shape.HLine)
         line2.setStyleSheet("color: #394247;")
-        tools_layout.addWidget(line2)
+        tool_content_layout.addWidget(line2)
         optional_title = QLabel("OPTIONAL AI")
         optional_title.setObjectName("metric_label")
-        tools_layout.addWidget(optional_title)
-        tools_layout.addWidget(self.component_button)
-        tools_layout.addWidget(self.vision_button)
+        tool_content_layout.addWidget(optional_title)
+        tool_content_layout.addWidget(self.component_button)
+        tool_content_layout.addWidget(self.vision_button)
         optional_note = QLabel(
             "Grounding DINO needs local files. Qwen3-VL needs Ollama + qwen3-vl:2b. Both are suggestions only."
         )
         optional_note.setWordWrap(True)
         optional_note.setObjectName("muted")
-        tools_layout.addWidget(optional_note)
+        tool_content_layout.addWidget(optional_note)
         report_line = QFrame()
         report_line.setFrameShape(QFrame.Shape.HLine)
         report_line.setStyleSheet("color: #394247;")
-        tools_layout.addWidget(report_line)
+        tool_content_layout.addWidget(report_line)
         report_title = QLabel("EXPORT REPORT")
         report_title.setObjectName("metric_label")
-        tools_layout.addWidget(report_title)
+        tool_content_layout.addWidget(report_title)
         self.export_pdf_button = QPushButton("Export PDF report")
         self.export_pdf_button.setObjectName("secondary")
         self.export_pdf_button.setEnabled(False)
         self.export_pdf_button.clicked.connect(lambda: self.export_active_report("pdf"))
-        tools_layout.addWidget(self.export_pdf_button)
+        tool_content_layout.addWidget(self.export_pdf_button)
         self.export_json_button = QPushButton("Export JSON report")
         self.export_json_button.setObjectName("secondary")
         self.export_json_button.setEnabled(False)
         self.export_json_button.clicked.connect(lambda: self.export_active_report("json"))
-        tools_layout.addWidget(self.export_json_button)
-        tools_layout.addStretch(1)
+        tool_content_layout.addWidget(self.export_json_button)
+        tool_content_layout.addStretch(1)
         workspace.addWidget(tools_panel)
 
         workspace.setStretchFactor(0, 1)
