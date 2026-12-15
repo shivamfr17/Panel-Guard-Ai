@@ -1124,6 +1124,7 @@ class NewInspectionPage(QWidget):
                     title=title,
                 )
                 self.current_inspection_title = title
+                self.active_inspection_id = self.inspection_folder.name
                 self.title_input.setText(title)
                 if self._pending_reference_source is not None:
                     try:
