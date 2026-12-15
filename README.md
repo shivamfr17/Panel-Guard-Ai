@@ -4,7 +4,7 @@ Offline-first visual inspection software for electrical control panels.
 
 ## Project status
 
-**Desktop inspection workflow implemented; Windows installer successfully built in CI. Model accuracy and clean-machine installation validation remain in progress.**
+**Desktop inspection workflow implemented; focused single-feature navigation and automated Windows/Linux tests pass. A Windows installer CI build is available for testing; clean-machine installation and model accuracy validation remain in progress.**
 
 This repository is the new implementation. The legacy EAGLE-EYE repository is kept separate and unchanged.
 
@@ -37,7 +37,7 @@ docs/                   # Architecture, setup and project decisions
 
 ## Desktop interface
 
-The desktop app uses a compact dark control-center layout with a grouped left sidebar, boxed workspace panels, a photo list and preview, and a dedicated inspection-tools area. The main work areas are **Overview**, **New inspection**, **History**, **Settings** and **About**. See the [desktop user guide](docs/UI_GUIDE.md).
+The desktop app uses a focused, one-task-at-a-time workflow. Main navigation contains **Overview**, **New inspection**, **History**, **Settings** and **About**. Inside **New inspection**, seven clearly separated tabs guide the user through **Photos**, **OCR**, **Reference**, **Review**, **Components**, **Visual AI** and **Reports**. This keeps unrelated controls out of the way while preserving access to the full inspection workflow. See the [desktop user guide](docs/UI_GUIDE.md).
 
 ## Inspection reports
 
@@ -129,7 +129,7 @@ To bundle a compatible Tesseract distribution in a local build, set `PANEL_GUARD
 
 ### Download the CI build
 
-The latest verified Windows build completed successfully on 15 December 2026. Download the `PanelGuardAI-Windows-Installer` artifact from [the latest successful installer run](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/49474823886). The artifact is approximately 203 MiB and is retained by GitHub for 30 days. Open the run, scroll to **Artifacts**, and download the ZIP. This is a CI testing artifact, not yet a permanent public GitHub Release or website download. Follow the [Windows installer acceptance checklist](docs/WINDOWS_INSTALLER_TESTING.md) before treating it as ready for public release.
+A Windows 0.1.1 CI testing installer was built successfully on 15 December 2026. Download the `PanelGuardAI-Windows-Installer` artifact from [the successful installer workflow run](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/49474823886). The artifact is approximately 203 MiB and is retained by GitHub for 30 days. Open the run, scroll to **Artifacts**, and download the ZIP. This artifact predates the latest focused-page UI commits, so use it only for packaging checks; it is not the latest app build, a permanent public GitHub Release or a website download. Follow the [Windows installer acceptance checklist](docs/WINDOWS_INSTALLER_TESTING.md) before treating it as ready for public release.
 
 ### Packaging boundary and validation status
 
