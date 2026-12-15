@@ -120,25 +120,28 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
     expected = load_reference_labels(reference_file)
     reference_digest = hashlib.sha256(reference_file.read_bytes()).hexdigest()
     lines = _ocr_lines(payload)
-    observed = {}
-    for line in lines:
-        key = normalize_label(line)
-        if key:
-            observed.setdefault(key, []).append(line)
+    observed = [line for line in lines if normalize_label(line)]
 
     results = []
-    matched_keys = set()
+    matched_lines: set[str] = set()
     for item in expected:
-        key = item["normalized"]
-        matches = observed.get(key, [])
+        label_key = item["normalized"]
+        matches = []
+        for line in observed:
+            line_key = normalize_label(line)
+            # Allow nearby text on the same line, but require the full label token.
+            padded_line = " " + re.sub(r"[^A-Z0-9]+", " ", line.upper()).strip() + " "
+            padded_label = " " + re.sub(r"[^A-Z0-9]+", " ", item["label"].upper()).strip() + " "
+            if line_key == label_key or padded_label.strip() in padded_line:
+                matches.append(line)
         if matches:
-            matched_keys.add(key)
+            matched_lines.update(matches)
             status = "MATCHED"
-            note = "Exact normalized OCR line match. Verify against the photograph."
+            note = "Expected label was found as a complete token in OCR text. Verify against the photograph."
         else:
             status = "NOT_FOUND_IN_OCR_REVIEW"
             note = (
-                "Expected label was not found as an exact OCR line. This may be an OCR "
+                "Expected label was not found as a complete OCR token. This may be an OCR "
                 "miss or layout issue; it does not prove the wire/component is missing."
             )
         results.append({
@@ -148,13 +151,10 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             "note": note,
         })
 
-    unmatched = []
-    for key, found_lines in observed.items():
-        if key not in matched_keys:
-            unmatched.extend(found_lines)
+    unmatched = [line for line in observed if line not in matched_lines]
     return {
         "schema_version": 1,
-        "comparison_method": "exact normalized full-line match (case and whitespace ignored)",
+        "comparison_method": "complete normalized label token match within OCR lines (case and whitespace ignored)",
         "ocr_source": ocr_path.name,
         "reference_source": reference_file.name,
         "reference_sha256": reference_digest,
@@ -169,8 +169,8 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
         "limitations": [
             "A not-found OCR label is a review prompt, not proof that a wire or component is missing.",
             "Matching OCR text does not prove physical identity, terminal connectivity, continuity or electrical safety.",
-            "Only case and whitespace are normalized. O/0 and I/1 are never silently substituted.",
-            "This initial version compares complete OCR lines; labels split across lines may need manual review.",
+            "Labels are matched as complete tokens, so a label can appear beside other text on the same OCR line. O/0 and I/1 are never silently substituted.",
+            "Labels split across multiple OCR lines may need manual review.",
         ],
     }
 
