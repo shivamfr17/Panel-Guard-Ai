@@ -122,49 +122,67 @@ def render_ocr_result_html(result: dict) -> str:
 
 
 def render_comparison_result_html(report: dict, report_path: str | Path | None = None) -> str:
-    """Present reference matches as review outcomes, never as confirmed defects."""
+    """Show a short, plain-language result and explain each colour."""
     summary = report.get("summary") or {}
     expected = int(summary.get("expected_count", 0) or 0)
     matched = int(summary.get("matched_count", 0) or 0)
     review_count = int(summary.get("review_count", 0) or 0)
-    body = "<table><tr>"
-    body += _metric(f"{matched} / {expected}", "EXPECTED LABELS FOUND IN OCR")
-    body += _metric(review_count, "LABELS TO REVIEW")
-    body += _metric(summary.get("unmatched_ocr_line_count", 0), "OTHER OCR LINES")
+    extra_count = int(summary.get("unmatched_ocr_line_count", 0) or 0)
+
+    body = (
+        "<div class='note'><b>Quick result</b><br>"
+        + escape(str(matched)) + " of " + escape(str(expected))
+        + " expected labels were read and matched. "
+        + escape(str(review_count)) + " expected labels need checking."
+        + "</div><table><tr>"
+    )
+    body += _metric(f"{matched}/{expected}", "LABELS MATCHED")
+    body += _metric(review_count, "EXPECTED LABELS TO CHECK")
+    body += _metric(extra_count, "EXTRA OCR LINES")
     body += "</tr></table>"
+    body += (
+        "<h3>Colour guide for the photo</h3>"
+        "<p><span class='good'>Green</span> = OCR line matched the reference list. "
+        "<span class='bad'>Red</span> = OCR read a line that is not in the reference list. "
+        "<span class='review'>Orange</span> = OCR reading is uncertain and needs a person to check it.</p>"
+    )
 
     rows = report.get("results") or []
     if rows:
-        body += "<table><tr><th>Reference label</th><th>Result</th><th>OCR text found</th></tr>"
+        body += "<h3>Expected labels</h3><table><tr><th>Label in your file</th><th>Result</th><th>What to do</th></tr>"
         for row in rows:
             found = str(row.get("status", "")) == "MATCHED"
-            label = "Found in OCR" if found else "Not found — check photo"
+            label = "MATCHED — found in photo text" if found else "CHECK — not read clearly"
             css = "good" if found else "review"
-            ocr_text = " / ".join(str(value) for value in (row.get("ocr_lines") or [])) or "—"
+            action = (
+                "Confirm the printed label on the photograph."
+                if found else
+                "Look for this label yourself. OCR may have missed it; this does not prove it is absent."
+            )
             body += (
                 "<tr><td><b>" + escape(str(row.get("expected_label", "")))
                 + "</b></td><td class='" + css + "'>" + escape(label)
-                + "</td><td>" + escape(ocr_text) + "</td></tr>"
+                + "</td><td>" + escape(action) + "</td></tr>"
             )
         body += "</table>"
     else:
-        body += "<p>No comparison rows are available.</p>"
+        body += "<p>No expected-label comparison rows are available.</p>"
 
     extras = report.get("unmatched_ocr_lines") or []
     if extras:
-        body += "<h3>Other text read from the photograph</h3><ul>"
-        body += "".join("<li>" + escape(str(value)) + "</li>" for value in extras)
+        body += "<h3>Text read but not listed in your reference</h3><ul>"
+        body += "".join("<li><span class='bad'>" + escape(str(value)) + "</span></li>" for value in extras)
         body += "</ul>"
+        body += "<p class='muted'>These may be device labels, headings or OCR mistakes. Check the photograph before deciding.</p>"
 
     body += (
-        "<div class='warning'><b>How to read this:</b> “Not found” means the OCR text did not "
-        "match the reference list exactly. It may be an OCR or photo-quality issue; it does "
-        "not mean a wire or component is physically missing. Confirm each result on the image.</div>"
+        "<div class='warning'><b>Important:</b> A green box means only that the OCR text matched "
+        "a reference label. It does not prove that the physical wire is connected correctly. "
+        "A red or orange box is a prompt to inspect the original photo, not proof of a defect.</div>"
     )
     if report_path:
-        body += "<p class='small'>Detailed data saved locally as: " + escape(Path(report_path).name) + "</p>"
-    return _document("Reference check", "A side-by-side check of the labels in your reference file and the text read by OCR.", body)
-
+        body += "<p class='small'>Detailed result saved locally: " + escape(Path(report_path).name) + "</p>"
+    return _document("Photo comparison result", "A simple check of the text read from your photograph against your CSV or Excel list.", body)
 
 def render_component_result_html(proposals: list, overlay_path: str | Path | None = None) -> str:
     """Show detector outputs as unconfirmed visual suggestions."""
