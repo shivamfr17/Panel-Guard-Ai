@@ -84,10 +84,10 @@ if ($tesseractSource) {
 
 Write-Step "Creating the single-file Windows installer"
 New-Item -ItemType Directory -Force -Path "release" | Out-Null
-& $iscc "/DAppVersion=0.1.0" "packaging\PanelGuardAI.iss"
+& $iscc "/DAppVersion=0.1.1" "packaging\PanelGuardAI.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 
-$installer = Get-Item "release\PanelGuardAI-Setup-0.1.0.exe"
+$installer = Get-Item "release\PanelGuardAI-Setup-0.1.1.exe"
 Write-Host ""
 Write-Host "BUILD COMPLETE" -ForegroundColor Green
 Write-Host "Installer: $($installer.FullName)"
