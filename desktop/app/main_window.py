@@ -81,6 +81,7 @@ from desktop.services.vision_review import (
     run_vision_review,
     vision_review_file_path,
 )
+from desktop.services.backup_restore import create_backup, restore_backup
 
 
 APP_STYLE = """
@@ -1207,36 +1208,46 @@ class NewInspectionPage(QWidget):
             return
 
         if self.inspection_folder is None:
-            self.inspection_folder = create_inspection_folder()
+            new_folder = None
             try:
+                new_folder = create_inspection_folder()
                 title = self.title_input.text().strip()
                 if not title:
-                    title = f"Inspection {self.inspection_folder.name[-6:]}"
-                create_inspection(
-                    self.inspection_folder.name,
-                    str(self.inspection_folder),
-                    title=title,
-                )
-                self.current_inspection_title = title
-                self.active_inspection_id = self.inspection_folder.name
-                self.title_input.setText(title)
-                if self._pending_reference_source is not None:
+                    title = f"Inspection {new_folder.name[-6:]}"
+                create_inspection(new_folder.name, str(new_folder), title=title)
+            except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+                # Only remove the folder if it is still empty. Never delete user files.
+                if new_folder is not None:
                     try:
-                        self._attach_reference_to_workspace()
-                    except (OSError, RuntimeError, ValueError) as exc:
-                        self.reference_path = None
-                        self.reference_label.setText("Reference could not be saved")
-                        QMessageBox.warning(
-                            self, "Reference was not saved",
-                            f"The photographs were imported, but the reference could not be copied into this inspection. Choose it again.\\n\\n{exc}",
-                        )
-            except sqlite3.Error as exc:
-                QMessageBox.critical(
-                    self, "Could not create inspection",
-                    f"The local inspection database could not create this workspace.\n\n{exc}",
-                )
+                        new_folder.rmdir()
+                    except OSError:
+                        pass
                 self.inspection_folder = None
+                QMessageBox.critical(
+                    self,
+                    "Could not create inspection",
+                    "The local workspace could not be created. Check available storage "
+                    "and folder permissions, then try again.\\n\\n"
+                    f"{type(exc).__name__}: {exc}",
+                )
                 return
+
+            self.inspection_folder = new_folder
+            self.current_inspection_title = title
+            self.active_inspection_id = new_folder.name
+            self.title_input.setText(title)
+            if self._pending_reference_source is not None:
+                try:
+                    self._attach_reference_to_workspace()
+                except (OSError, RuntimeError, ValueError) as exc:
+                    self.reference_path = None
+                    self.reference_label.setText("Reference could not be saved")
+                    QMessageBox.warning(
+                        self, "Reference was not saved",
+                        "The photographs can still be imported, but the reference could "
+                        "not be copied into this inspection. Choose it again.\\n\\n"
+                        f"{exc}",
+                    )
 
         imported, errors = 0, []
         for source in paths:
