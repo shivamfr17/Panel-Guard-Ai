@@ -87,6 +87,16 @@ The `preview/index.html` page is a static browser interface preview only. OCR, l
 
 Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.md). Run the read-only preflight script with `.\\scripts\\check_ai_setup.ps1` from the repository root. It checks local prerequisites without installing or downloading anything.
 
+## OCR quality benchmark
+
+An offline benchmark tool is included to evaluate Tesseract against manually transcribed cabinet photographs. Prepare a private JSONL ground-truth manifest and run:
+
+```powershell
+python scripts/ocr_benchmark.py --manifest "D:\\PanelGuardPrivateOCR\\ground_truth.jsonl" --output "D:\\PanelGuardPrivateOCR\\results"
+```
+
+It reports character error rate (CER), word error rate (WER), expected-label recall and per-photo results in JSON and CSV. The repository does not include fabricated ground truth or customer photographs. See [the OCR benchmark guide](docs/OCR_BENCHMARK.md).
+
 ## Optional offline visual AI review
 
 Panel Guard AI can call a locally installed `qwen3-vl:2b` model through Ollama. In **New inspection → Visual AI**, choose **Review selected photo with Qwen3-VL** to create structured observations tied to visible evidence. When available, saved OCR and reference labels are supplied for exact-text cross-checking. Each observation can be marked **Confirmed**, **Dismissed** or **Open** with an optional reviewer name and note. Decisions are stored in SQLite with evidence fingerprints, restored when an inspection is reopened and included in PDF/JSON reports. A changed observation does not inherit an old decision. The feature uses the local Ollama loopback API only; it does not use cloud inference, download model weights or modify the original photograph. It requires Ollama 0.12.7 or newer with the exact model tag installed. Model accuracy and resource use still require evaluation on representative electrical-panel photographs. See [the AI model setup guide](docs/AI_MODEL_SETUP.md).
