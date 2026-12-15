@@ -132,7 +132,7 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             # Allow nearby text on the same line, but require the full label token.
             padded_line = " " + re.sub(r"[^A-Z0-9]+", " ", line.upper()).strip() + " "
             padded_label = " " + re.sub(r"[^A-Z0-9]+", " ", item["label"].upper()).strip() + " "
-            if line_key == label_key or padded_label.strip() in padded_line:
+            if line_key == label_key or padded_label in padded_line:
                 matches.append(line)
         if matches:
             matched_lines.update(matches)
