@@ -6,7 +6,7 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 
 - **Overview** — see inspection and photo counts, recent saved inspections and quick actions.
 - **New inspection** — add photos, preview the selected image, run OCR, compare a CSV/Excel reference, optionally suggest components and run local Qwen3-VL visual review.
-- **History** — search saved inspection workspaces by name, status or date. Select a row to rename it or export a PDF/JSON report.
+- **History** — search saved inspection workspaces by name, status or date. Select a row and choose **Open inspection** to resume it, **Rename selected** to change its name, or export a PDF/JSON report.
 - **Settings** — check CPU, memory, graphics adapter, CUDA/PyTorch, Tesseract and optional model readiness.
 - **About** — read what the application does and its safety limits.
 
@@ -22,7 +22,7 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 8. **Review photo with Qwen3-VL** is an optional second visual layer. It requires the exact local `qwen3-vl:2b` tag and a running Ollama service. For useful text cross-checks, run OCR and the reference comparison first. The result appears in **Visual AI review**; it includes visible-evidence descriptions and exact-match checks against saved OCR/reference labels.
 9. Review every output against the original photograph. A missing OCR match or model suggestion does not prove that a wire or component is physically missing.
 
-You can also rename the current workspace by editing the **Inspection name** field and moving focus away from it. Renaming changes only the workspace title; it does not move or delete its photographs or results.
+## Resume a saved inspection\n\n1. Open **History** and select the inspection you want to continue.\n2. Choose **Open inspection**. Panel Guard AI restores the workspace's saved photographs and any available OCR, reference comparison, component suggestions, Qwen3-VL review and QC review decisions. The approved saved reference is integrity-checked before it is made available again.\n3. Select a photograph to inspect its restored results, or add more photographs to the same workspace and continue processing.\n\nMissing or invalid photographs/results are reported as warnings; the other available photographs remain accessible. Reopening a workspace does not rerun OCR or AI models.\n\nYou can also rename the current workspace by editing the **Inspection name** field and moving focus away from it. Renaming changes only the workspace title; it does not move or delete its photographs or results.
 
 ## Export reports
 
