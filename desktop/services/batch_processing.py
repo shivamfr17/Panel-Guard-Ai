@@ -124,6 +124,9 @@ def run_batch_inspection(
 
         stem = image_path.stem
         comparison_path = destination / f"{stem}_ocr_reference_comparison.json"
+        overlay_path = destination / f"{stem}_comparison_overlay.png"
+        # A previous overlay belongs to older OCR/reference evidence and must not survive a rerun.
+        overlay_path.unlink(missing_ok=True)
         qc_path = qc_review_file_path(image_path, destination)
         # New OCR invalidates derived decisions/results for the previous evidence.
         qc_path.unlink(missing_ok=True)
