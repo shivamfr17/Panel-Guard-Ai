@@ -4,7 +4,7 @@ Offline-first visual inspection software for electrical control panels.
 
 ## Project status
 
-**Desktop inspection workflow implemented; model validation and packaging in progress.**
+**Desktop inspection workflow implemented; Windows installer successfully built in CI. Model accuracy and clean-machine installation validation remain in progress.**
 
 This repository is the new implementation. The legacy EAGLE-EYE repository is kept separate and unchanged.
 
@@ -129,10 +129,10 @@ To bundle a compatible Tesseract distribution in a local build, set `PANEL_GUARD
 
 ### Download the CI build
 
-Open the repository's **Actions → Build Windows installer** workflow, select a successful run, and download the `PanelGuardAI-Windows-Installer` artifact. This is a testing artifact, not yet a public GitHub Release or website download.
+The latest verified Windows build completed successfully on 15 December 2026. Download the `PanelGuardAI-Windows-Installer` artifact from [the successful build run](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/49459902007). The artifact is approximately 203 MiB and is retained by GitHub until 14 January 2027. Open the run, scroll to **Artifacts**, and download the ZIP. This is a CI testing artifact, not yet a permanent public GitHub Release or website download.
 
 ### Packaging boundary and validation status
 
 The installer bundles the desktop runtime, Python dependencies, Qt runtime and Tesseract OCR. Large optional AI model runtimes and weights (Ollama/Qwen3-VL, PyTorch/YOLO and Grounding DINO) are deliberately not bundled; they remain optional because of their size, hardware needs and separate license terms.
 
-The first CI build is a packaging milestone, not a claim of production certification. Before publishing a public release, install it on a clean Windows 10/11 machine with no Python, run the core inspection workflow, OCR, SQLite persistence and PDF/JSON export, then verify upgrade and uninstall behavior.
+The CI build and artifact upload both passed. The installer has not yet been manually installed and exercised on a clean Windows 10/11 machine, so this is a successful packaging build—not a claim of production certification. Before publishing a public release, install it on a clean Windows 10/11 machine with no Python, run the core inspection workflow, OCR, SQLite persistence and PDF/JSON export, then verify upgrade and uninstall behavior.
