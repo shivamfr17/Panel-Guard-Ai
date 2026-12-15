@@ -12,8 +12,11 @@ dist/
 .env.*
 !.env.example
 data/
+datasets/
 outputs/
 logs/
+runs/
+.venv-*/
 models/weights/
 *.pt
 *.onnx
