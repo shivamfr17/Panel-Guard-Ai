@@ -641,3 +641,78 @@ def test_visual_ai_observations_can_be_confirmed_dismissed_and_reopened(monkeypa
         assert "OPEN" in page.vision_review_html_by_image[str(photo)]
     finally:
         page.close()
+
+
+def test_settings_page_exposes_backup_and_restore_controls(qapp):
+    from desktop.app.main_window import HardwareDiagnosticsPage
+
+    page = HardwareDiagnosticsPage()
+    try:
+        assert page.backup_button.text() == "Create backup"
+        assert page.restore_button.text() == "Restore backup"
+        assert "checksummed backup" in page.backup_button.toolTip()
+        assert "empty app profile" in page.restore_button.toolTip()
+        assert page.backup_button.isEnabled()
+        assert page.restore_button.isEnabled()
+    finally:
+        page.close()
+
+
+def test_new_inspection_reports_storage_error_without_crashing(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    messages = []
+    monkeypatch.setattr(
+        main_window.QFileDialog, "getOpenFileNames",
+        lambda *args, **kwargs: (["panel.jpg"], ""),
+    )
+
+    def fail_create():
+        raise OSError("disk is full")
+
+    monkeypatch.setattr(main_window, "create_inspection_folder", fail_create)
+    monkeypatch.setattr(
+        main_window.QMessageBox, "critical",
+        lambda *args, **kwargs: messages.append(args[2]),
+    )
+    page = main_window.NewInspectionPage()
+    try:
+        page.add_photographs()
+        assert page.inspection_folder is None
+        assert messages and "disk is full" in messages[0]
+        assert "available storage" in messages[0]
+    finally:
+        page.close()
+
+
+def test_new_inspection_removes_only_empty_folder_when_database_creation_fails(
+    monkeypatch, qapp, tmp_path
+):
+    import sqlite3
+    from desktop.app import main_window
+
+    folder = tmp_path / "inspection-new"
+    folder.mkdir()
+    messages = []
+    monkeypatch.setattr(
+        main_window.QFileDialog, "getOpenFileNames",
+        lambda *args, **kwargs: (["panel.jpg"], ""),
+    )
+    monkeypatch.setattr(main_window, "create_inspection_folder", lambda: folder)
+
+    def fail_database(*args, **kwargs):
+        raise sqlite3.OperationalError("database is locked")
+
+    monkeypatch.setattr(main_window, "create_inspection", fail_database)
+    monkeypatch.setattr(
+        main_window.QMessageBox, "critical",
+        lambda *args, **kwargs: messages.append(args[2]),
+    )
+    page = main_window.NewInspectionPage()
+    try:
+        page.add_photographs()
+        assert page.inspection_folder is None
+        assert not folder.exists()
+        assert messages and "database is locked" in messages[0]
+    finally:
+        page.close()
