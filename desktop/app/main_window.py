@@ -552,6 +552,31 @@ class HardwareDiagnosticsPage(QWidget):
         action_row.addWidget(self.refresh_button)
         layout.addLayout(action_row)
 
+        self._backup_restore_worker = None
+        storage_panel, storage_layout = make_panel(
+            "Inspection data", "Create a portable backup or restore one into an empty app profile."
+        )
+        storage_actions = QHBoxLayout()
+        self.backup_button = QPushButton("Create backup")
+        self.backup_button.setObjectName("secondary")
+        self.backup_button.setToolTip("Create a checksummed backup of the local database, photographs and saved results.")
+        self.backup_button.clicked.connect(self._choose_backup_destination)
+        self.restore_button = QPushButton("Restore backup")
+        self.restore_button.setObjectName("secondary")
+        self.restore_button.setToolTip("Restore only when this app profile has no saved inspection data.")
+        self.restore_button.clicked.connect(self._choose_backup_source)
+        storage_actions.addWidget(self.backup_button)
+        storage_actions.addWidget(self.restore_button)
+        storage_actions.addStretch(1)
+        storage_layout.addLayout(storage_actions)
+        self.storage_status = QLabel(
+            "Backups include the local database and inspection files. Restore will not overwrite existing data."
+        )
+        self.storage_status.setWordWrap(True)
+        self.storage_status.setObjectName("muted")
+        storage_layout.addWidget(self.storage_status)
+        layout.addWidget(storage_panel)
+
         system_panel, system_layout = make_panel(
             "System and graphics", "Detected hardware and available processing backends."
         )
@@ -563,9 +588,14 @@ class HardwareDiagnosticsPage(QWidget):
         layout.addWidget(system_panel, 1)
 
     def refresh(self) -> None:
-        if self._worker is not None and self._worker.isRunning():
+        if (
+            (self._worker is not None and self._worker.isRunning())
+            or (self._backup_restore_worker is not None and self._backup_restore_worker.isRunning())
+        ):
             return
         self.refresh_button.setEnabled(False)
+        self.backup_button.setEnabled(False)
+        self.restore_button.setEnabled(False)
         self.refresh_button.setText("Checking…")
         self.details.setPlainText(
             "Checking CPU, memory, graphics adapter, Tesseract and optional AI runtimes…"
@@ -622,6 +652,94 @@ class HardwareDiagnosticsPage(QWidget):
         self._worker = None
         self.refresh_button.setEnabled(True)
         self.refresh_button.setText("Refresh system check")
+        self.backup_button.setEnabled(True)
+        self.restore_button.setEnabled(True)
+
+    def _choose_backup_destination(self) -> None:
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Create Panel Guard AI backup",
+            str(Path.home() / "PanelGuardAI_backup.zip"),
+            "Panel Guard AI backup (*.zip)",
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".zip"):
+            path += ".zip"
+        self._start_backup_restore_task(
+            lambda: create_backup(path), "backup",
+        )
+
+    def _choose_backup_source(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Restore Panel Guard AI backup", "",
+            "Panel Guard AI backup (*.zip)",
+        )
+        if not path:
+            return
+        answer = QMessageBox.question(
+            self,
+            "Restore inspection data",
+            "Restore is allowed only when this app profile is empty. "
+            "Existing inspections and files will never be overwritten. Continue?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        self._start_backup_restore_task(
+            lambda: restore_backup(path), "restore",
+        )
+
+    def _start_backup_restore_task(self, task, action: str) -> None:
+        if (
+            (self._worker is not None and self._worker.isRunning())
+            or (self._backup_restore_worker is not None and self._backup_restore_worker.isRunning())
+        ):
+            return
+        self.backup_button.setEnabled(False)
+        self.restore_button.setEnabled(False)
+        self.refresh_button.setEnabled(False)
+        self.storage_status.setText(
+            "Creating and verifying the backup…" if action == "backup"
+            else "Validating and restoring the backup…"
+        )
+        worker = TaskWorker(task, self)
+        self._backup_restore_worker = worker
+        worker.succeeded.connect(
+            lambda result, selected_action=action: self._backup_restore_succeeded(
+                result, selected_action
+            )
+        )
+        worker.failed.connect(self._backup_restore_failed)
+        worker.finished.connect(self._finish_backup_restore_task)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    @Slot(object)
+    def _backup_restore_succeeded(self, result, action: str) -> None:
+        if action == "backup":
+            message = f"Backup created successfully:\n{result}"
+        else:
+            message = (
+                "Backup restored successfully. Open Inspection history to view the restored workspaces.\n"
+                f"Restored files: {result.get('restored_file_count', 0)}"
+            )
+        self.storage_status.setText(message.replace("\\n", " · "))
+        QMessageBox.information(
+            self, "Backup complete" if action == "backup" else "Restore complete", message
+        )
+
+    @Slot(str)
+    def _backup_restore_failed(self, message: str) -> None:
+        self.storage_status.setText(f"Backup / restore failed: {message}")
+        QMessageBox.warning(self, "Backup / restore failed", message)
+
+    @Slot()
+    def _finish_backup_restore_task(self) -> None:
+        self._backup_restore_worker = None
+        self.backup_button.setEnabled(True)
+        self.restore_button.setEnabled(True)
+        self.refresh_button.setEnabled(True)
 
 
 class AboutPage(QWidget):
@@ -2312,6 +2430,7 @@ class MainWindow(QMainWindow):
         active_workers = [
             getattr(self.new_inspection_page, "_worker", None),
             getattr(self.hardware_page, "_worker", None),
+            getattr(self.hardware_page, "_backup_restore_worker", None),
         ]
         if any(worker is not None and worker.isRunning() for worker in active_workers):
             QMessageBox.information(
