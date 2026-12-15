@@ -724,7 +724,7 @@ class HardwareDiagnosticsPage(QWidget):
                 "Backup restored successfully. Open Inspection history to view the restored workspaces.\n"
                 f"Restored files: {result.get('restored_file_count', 0)}"
             )
-        self.storage_status.setText(message.replace("\\n", " · "))
+        self.storage_status.setText(message.replace("\n", " · "))
         QMessageBox.information(
             self, "Backup complete" if action == "backup" else "Restore complete", message
         )
