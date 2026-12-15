@@ -1,11 +1,16 @@
 from __future__ import annotations
 
 import sys
-from PySide6.QtWidgets import QApplication
-from desktop.app.main_window import MainWindow
 
 
 def main() -> int:
+    if "--self-check" in sys.argv[1:]:
+        from desktop.app.diagnostics import main as diagnostics_main
+        return diagnostics_main()
+
+    from PySide6.QtWidgets import QApplication
+    from desktop.app.main_window import MainWindow
+
     app = QApplication(sys.argv)
     app.setApplicationName("Panel Guard AI")
     app.setOrganizationName("Panel Guard AI")
