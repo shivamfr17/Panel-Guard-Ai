@@ -222,3 +222,19 @@ def test_restore_rejects_newer_database_schema(tmp_path, monkeypatch):
         backup_restore.restore_backup(backup_path)
 
     assert target_database.is_file()
+
+
+@pytest.mark.parametrize(
+    "member_name",
+    [
+        "inspections/inspection-1/photo:stream.jpg",
+        "inspections/CON",
+        "inspections/folder/NUL.txt",
+        "inspections/trailing-dot.",
+        "inspections/trailing-space ",
+        "inspections/control-\x01.txt",
+    ],
+)
+def test_backup_rejects_nonportable_windows_paths(member_name):
+    with pytest.raises(ValueError, match="not portable to Windows"):
+        backup_restore._relative_member_name(member_name)
