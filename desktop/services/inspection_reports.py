@@ -597,6 +597,122 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
     return "".join(html)
 
 
+def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
+    """Build a short, plain-language PDF report; detailed audit data stays in JSON."""
+    inspection = report.get("inspection") or {}
+    summary = report.get("summary") or {}
+    title = escape(str(inspection.get("title") or "Inspection"))
+    generated = escape(str(report.get("generated_at_utc") or ""))
+    expected = int(summary.get("expected_labels", 0) or 0)
+    matched = int(summary.get("labels_found_in_ocr", 0) or 0)
+    review = int(summary.get("labels_to_review", 0) or 0)
+    photos = report.get("photos") or []
+
+    html = [
+        "<html><head><meta charset='utf-8'><style>",
+        "body{font-family:Arial,sans-serif;color:#243447;font-size:10.5pt;line-height:1.45;}",
+        "h1{font-size:24pt;color:#172b45;margin-bottom:4px;}",
+        "h2{font-size:16pt;color:#203b55;margin-top:18px;}",
+        "h3{font-size:12pt;color:#30465c;margin-bottom:5px;}",
+        ".muted{color:#657487;font-size:9pt;}",
+        ".summary{background:#f1f5f8;border:1px solid #dce4eb;padding:12px;margin:12px 0;}",
+        ".good{color:#176b48;font-weight:bold;}.bad{color:#a33b35;font-weight:bold;}.review{color:#9a6410;font-weight:bold;}",
+        ".metric{display:inline-block;min-width:125px;padding:8px 12px;margin:3px;background:#fff;border:1px solid #dce4eb;}",
+        ".metric b{font-size:18pt;display:block;color:#172b45;}",
+        "table{border-collapse:collapse;width:100%;margin:8px 0;}",
+        "th{background:#e9eff4;text-align:left;}th,td{border-bottom:1px solid #dbe2e8;padding:7px;vertical-align:top;}",
+        "img{max-width:100%;max-height:330px;object-fit:contain;}",
+        ".photo{page-break-before:always;}.photo:first-of-type{page-break-before:auto;}",
+        ".warning{background:#fff7e8;border-left:4px solid #d69b35;padding:9px;margin:10px 0;}",
+        "</style></head><body>",
+        "<h1>Panel Guard AI</h1>",
+        "<h2>Simple inspection report: " + title + "</h2>",
+        "<p class='muted'>Generated " + generated + "</p>",
+        "<div class='summary'><b>RESULT AT A GLANCE</b><br>",
+        f"<span class='metric'><b>{len(photos)}</b>Photographs</span>",
+        f"<span class='metric'><b>{matched}/{expected}</b>Expected labels matched</span>",
+        f"<span class='metric'><b>{review}</b>Labels to check</span>",
+        "<p><b>Photo colours:</b> <span class='good'>Green = matched label</span> · "
+        "<span class='bad'>Red = OCR text not in reference</span> · "
+        "<span class='review'>Orange = uncertain OCR reading</span>.</p>",
+        "<p class='muted'>A missing label is a prompt to inspect the photo, not proof that a wire or component is absent.</p></div>",
+    ]
+
+    if not expected and not summary.get("reference_checks_completed"):
+        html.append("<p class='warning'>No reference comparison was run. Choose an approved CSV/Excel list to compare expected labels.</p>")
+
+    for index, photo in enumerate(photos, start=1):
+        filename = escape(str(photo.get("filename") or f"Photograph {index}"))
+        html.extend([
+            "<section class='photo'>",
+            f"<h2>{index}. {filename}</h2>",
+        ])
+        source_path = Path(str(photo.get("_source_path") or ""))
+        overlay_path = Path(str(photo.get("_comparison_overlay_path") or ""))
+        if source_path.is_file():
+            html.append("<h3>Original photograph</h3>")
+            html.append(f"<img src='{escape(source_path.as_uri())}'>")
+        if overlay_path.is_file():
+            html.append("<h3>Colour-coded result</h3>")
+            html.append(f"<img src='{escape(overlay_path.as_uri())}'>")
+        elif photo.get("reference_check"):
+            html.append("<p class='muted'>Colour-coded image unavailable for this photograph. Use the original image and the results below.</p>")
+
+        ocr = photo.get("ocr") or {}
+        html.append(f"<p><b>Text read:</b> {int(ocr.get('word_count', 0) or 0)} words.</p>")
+
+        reference = photo.get("reference_check")
+        if reference:
+            ref_summary = reference.get("summary") or {}
+            html.append("<h3>Expected label check</h3>")
+            html.append(
+                f"<p>{int(ref_summary.get('matched_count', 0) or 0)} matched · "
+                f"{int(ref_summary.get('review_count', 0) or 0)} need checking · "
+                f"{int(ref_summary.get('expected_count', 0) or 0)} expected.</p>"
+            )
+            html.append("<table><tr><th>Expected label</th><th>Result</th><th>What to do</th></tr>")
+            for item in reference.get("results") or []:
+                found = item.get("status") == "MATCHED"
+                status = "MATCHED" if found else "CHECK PHOTO"
+                css = "good" if found else "review"
+                action = "Confirm on original photo." if found else "Look for this label yourself; OCR may have missed it."
+                html.append(
+                    "<tr><td><b>" + escape(str(item.get("expected_label", ""))) +
+                    "</b></td><td class='" + css + "'>" + status +
+                    "</td><td>" + action + "</td></tr>"
+                )
+            html.append("</table>")
+            extras = reference.get("unmatched_ocr_lines") or []
+            if extras:
+                html.append("<p><b>Other text read:</b> " + escape(", ".join(str(v) for v in extras[:20])) + "</p>")
+        else:
+            html.append("<h3>Expected label check</h3><p class='muted'>Not run for this photograph.</p>")
+
+        qc = photo.get("qc_review") or {}
+        qc_summary = qc.get("summary") or {}
+        if qc:
+            html.append(
+                "<p><b>Additional review prompts:</b> "
+                + str(int(qc_summary.get("finding_count", 0) or 0))
+                + " total · " + str(int(qc_summary.get("open_count", 0) or 0))
+                + " still open.</p>"
+            )
+        html.append("</section>")
+
+    warnings = report.get("warnings") or []
+    if warnings:
+        html.append("<h2>Items to check</h2><ul>")
+        html.extend("<li>" + escape(str(warning)) + "</li>" for warning in warnings)
+        html.append("</ul>")
+    html.append(
+        "<div class='warning'><b>Important:</b> This software compares visible text and highlights "
+        "areas for human review. It does not verify physical connections, continuity, terminal torque "
+        "or electrical safety. A qualified person must check the original photographs and equipment.</div>"
+    )
+    html.append("</body></html>")
+    return "".join(html)
+
+
 def export_inspection_pdf(report: dict[str, Any], destination: str | Path) -> Path:
     """Render a printable A4 PDF using the Qt runtime already required by the app."""
     output_path = Path(destination)
@@ -611,7 +727,7 @@ def export_inspection_pdf(report: dict[str, Any], destination: str | Path) -> Pa
 
     document = QTextDocument()
     document.setDefaultFont(QFont("Arial", 9))
-    document.setHtml(render_inspection_report_html(report))
+    document.setHtml(render_simple_inspection_report_html(report))
     document.setPageSize(QSizeF(writer.width(), writer.height()))
     document.print_(writer)
     del document
