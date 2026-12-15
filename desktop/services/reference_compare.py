@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -115,7 +116,9 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
     if not isinstance(payload, dict):
         raise ValueError("OCR result JSON has an unexpected structure.")
 
-    expected = load_reference_labels(reference_path)
+    reference_file = Path(reference_path)
+    expected = load_reference_labels(reference_file)
+    reference_digest = hashlib.sha256(reference_file.read_bytes()).hexdigest()
     lines = _ocr_lines(payload)
     observed = {}
     for line in lines:
@@ -153,7 +156,8 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
         "schema_version": 1,
         "comparison_method": "exact normalized full-line match (case and whitespace ignored)",
         "ocr_source": ocr_path.name,
-        "reference_source": Path(reference_path).name,
+        "reference_source": reference_file.name,
+        "reference_sha256": reference_digest,
         "summary": {
             "expected_count": len(expected),
             "matched_count": sum(row["status"] == "MATCHED" for row in results),
