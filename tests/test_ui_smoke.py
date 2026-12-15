@@ -59,6 +59,25 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         qapp.processEvents()
 
 
+def test_main_window_opens_saved_inspection_and_navigates_to_workspace(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    window = _build_window(monkeypatch, main_window)
+    opened = []
+    monkeypatch.setattr(
+        window.new_inspection_page, "load_inspection",
+        lambda inspection_id: opened.append(inspection_id),
+    )
+    try:
+        window.open_inspection("inspection-42")
+        assert opened == ["inspection-42"]
+        assert window.pages.currentIndex() == 1
+        assert window.topbar_title.text() == "New inspection"
+    finally:
+        window.close()
+        qapp.processEvents()
+
+
 def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qapp):
     from desktop.app import main_window
 
