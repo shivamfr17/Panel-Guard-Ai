@@ -6,7 +6,9 @@ from pathlib import Path
 from typing import Any
 
 from desktop.services.ai_device import run_with_device_fallback, select_execution_device
-from desktop.services.component_catalog import DISPLAY_NAMES, REVIEW_SENSITIVE_CLASSES
+from desktop.services.component_catalog import (
+    COMPONENT_CLASSES, DISPLAY_NAMES, REVIEW_SENSITIVE_CLASSES,
+)
 
 DEFAULT_MODEL_PATH = Path("models") / "panel_components.pt"
 
@@ -30,6 +32,31 @@ def configured_model_path() -> Path:
     """Read a local model path. No model is downloaded automatically."""
     configured = os.environ.get("PANEL_GUARD_YOLO_MODEL")
     return Path(configured).expanduser() if configured else DEFAULT_MODEL_PATH
+
+
+def validate_model_class_map(names: Any) -> None:
+    """Reject weights whose class-ID order does not match the canonical taxonomy."""
+    if isinstance(names, dict):
+        try:
+            ordered = [names[index] for index in range(len(names))]
+        except (KeyError, TypeError):
+            raise RuntimeError("YOLO model class IDs are not a continuous zero-based sequence.")
+    elif isinstance(names, (list, tuple)):
+        ordered = list(names)
+    else:
+        raise RuntimeError("YOLO model does not expose a readable class-name map.")
+
+    normalised = [
+        str(value).strip().lower().replace("-", "_").replace(" ", "_")
+        for value in ordered
+    ]
+    if normalised != COMPONENT_CLASSES:
+        raise RuntimeError(
+            "The YOLO checkpoint class map does not match Panel Guard AI's "
+            f"canonical {len(COMPONENT_CLASSES)}-class taxonomy. "
+            "Use weights trained with desktop/services/component_catalog.py; "
+            "unverified class ordering is not allowed."
+        )
 
 
 def detect_components(
@@ -72,6 +99,7 @@ def detect_components(
         "auto", torch_module=torch, minimum_free_memory_mb=768
     )
     model = YOLO(str(weights))
+    validate_model_class_map(getattr(model, "names", None))
     predictions, _actual_execution = run_with_device_fallback(
         lambda device: model.predict(
             source=str(image), conf=confidence_threshold, imgsz=image_size,
