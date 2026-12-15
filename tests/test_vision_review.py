@@ -28,8 +28,9 @@ class _FakeResponse:
     def __exit__(self, *_args):
         return False
 
-    def read(self):
-        return json.dumps(self.payload).encode("utf-8")
+    def read(self, size=-1):
+        payload = json.dumps(self.payload).encode("utf-8")
+        return payload if size < 0 else payload[:size]
 
 
 def _model_response():
@@ -240,3 +241,32 @@ def test_changed_visual_evidence_does_not_inherit_old_decision():
     )
     assert result["observations"][0]["review_status"] == "OPEN"
     assert result["human_review_summary"]["open"] == 1
+
+
+def test_vision_review_rejects_oversized_local_model_response(tmp_path, monkeypatch):
+    from desktop.services import vision_review
+
+    photo = _make_photo(tmp_path)
+
+    class OversizedResponse(_FakeResponse):
+        def read(self, size=-1):
+            return b"x" * (size + 1)
+
+    monkeypatch.setattr(vision_review, "MAX_OLLAMA_RESPONSE_BYTES", 128)
+
+    def opener(_request, timeout):
+        return OversizedResponse({})
+
+    with pytest.raises(RuntimeError, match="4 MB response limit"):
+        run_vision_review(photo, tmp_path / "results", opener=opener)
+
+
+def test_vision_review_bounds_untrusted_context_values(tmp_path):
+    from desktop.services.vision_review import _build_context_prompt
+
+    prompt, _ocr, _reference = _build_context_prompt(
+        {"text": "X" * 10000, "words": [{"text": "Y" * 10000}]},
+        {"results": [{"expected_label": "Z" * 10000}]},
+    )
+    assert len(prompt.encode("utf-8")) < 64 * 1024
+    assert "X" * 241 not in prompt
