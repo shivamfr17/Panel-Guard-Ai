@@ -10,6 +10,7 @@ from PIL import Image
 from desktop.services.vision_review import (
     OLLAMA_CHAT_URL,
     VISION_MODEL,
+    apply_vision_review_decisions,
     load_vision_review,
     render_vision_review_html,
     run_vision_review,
@@ -179,3 +180,63 @@ def test_saved_vision_review_rejects_unknown_schema_version(tmp_path):
 
     with pytest.raises(ValueError, match="unsupported"):
         load_vision_review(path)
+
+
+
+def test_vision_observation_decisions_are_fingerprinted_and_attached():
+    from desktop.services.vision_review import vision_observation_identity
+
+    observation = {
+        "category": "label",
+        "observation": "A wire marker is visible.",
+        "visual_evidence": "White marker beside the terminal row.",
+        "visibility": "CLEAR",
+        "visible_text": "W101",
+        "follow_up": "Check marker against drawing.",
+        "ocr_relation": "EXACT_MATCH",
+        "reference_relation": "EXACT_MATCH",
+    }
+    observation_id, fingerprint = vision_observation_identity(observation, 0)
+    applied = apply_vision_review_decisions(
+        {"summary": "Visible marker.", "observations": [observation]},
+        [{
+            "observation_id": observation_id,
+            "observation_fingerprint": fingerprint,
+            "status": "CONFIRMED",
+            "reviewer": "Shivam",
+            "note": "Confirmed on the original image.",
+            "reviewed_at": "2026-12-15T12:00:00+00:00",
+        }],
+    )
+    row = applied["observations"][0]
+    assert row["review_status"] == "CONFIRMED"
+    assert row["reviewer"] == "Shivam"
+    assert applied["human_review_summary"] == {
+        "total": 1, "confirmed": 1, "dismissed": 0, "open": 0,
+        "completion_percent": 100,
+    }
+
+
+def test_changed_visual_evidence_does_not_inherit_old_decision():
+    from desktop.services.vision_review import vision_observation_identity
+
+    original = {
+        "category": "appearance",
+        "observation": "A dark mark is visible.",
+        "visual_evidence": "Dark mark near lower edge.",
+        "visibility": "UNCLEAR",
+        "visible_text": "",
+        "follow_up": "Inspect the area.",
+    }
+    observation_id, fingerprint = vision_observation_identity(original, 0)
+    updated = dict(original, visual_evidence="Dark mark near upper edge.")
+    result = apply_vision_review_decisions(
+        {"observations": [updated]},
+        [{
+            "observation_id": observation_id,
+            "observation_fingerprint": fingerprint,
+            "status": "CONFIRMED",
+        }],
+    )
+    assert result["observations"][0]["review_status"] == "OPEN"
+    assert result["human_review_summary"]["open"] == 1
