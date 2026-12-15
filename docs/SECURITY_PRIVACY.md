@@ -30,6 +30,14 @@ Application data is stored under the current user's profile. The Windows uninsta
 
 To permanently remove local application data, first export anything that must be retained, close Panel Guard AI and delete the entire `Panel Guard AI` folder from the applicable location above. This permanently removes local inspections, original photographs, reference copies, analysis outputs and the SQLite database. This action is separate from uninstalling the application.
 
+## Backup and restore
+
+Use **Settings → Inspection data → Create backup** to save a ZIP containing a consistent SQLite database snapshot and all files under the inspections folder, including photographs, reference copies and saved reports/results. Each archived file has a recorded byte size and SHA-256 checksum. Creating a backup never overwrites an existing file.
+
+Choose **Restore backup** on a new or empty app profile. Restore validates archive paths, file counts and sizes, checks every checksum, verifies the SQLite integrity and foreign-key constraints, and stages the files before installing them. It refuses to restore when the current profile already contains inspections or files; it does not merge or overwrite existing workspaces.
+
+Backup ZIP files are **not encrypted or digitally signed**. SHA-256 checksums help detect damage or changes relative to the manifest, but do not prove who created the backup. Protect backup files and storage media as carefully as the source cabinet photographs and drawings. Keep an additional copy on a separate protected drive.
+
 ## Security controls currently implemented
 
 - Image import validates the extension, byte size, decoded image integrity and maximum pixel count.
