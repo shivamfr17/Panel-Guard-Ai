@@ -46,6 +46,21 @@ def _relative_member_name(name: str) -> str:
     normalized = path.as_posix()
     if normalized != name:
         raise ValueError("Backup contains a non-canonical file path.")
+    # Reject Windows drive/alternate-stream characters and reserved device names
+    # even when this backup is being restored on a different operating system.
+    invalid_windows_chars = set('<>:"|?*')
+    reserved_windows_names = {
+        "CON", "PRN", "AUX", "NUL",
+        *(f"COM{index}" for index in range(1, 10)),
+        *(f"LPT{index}" for index in range(1, 10)),
+    }
+    for part in path.parts:
+        if (
+            any(ord(char) < 32 or char in invalid_windows_chars for char in part)
+            or part.endswith((" ", "."))
+            or part.split(".", 1)[0].upper() in reserved_windows_names
+        ):
+            raise ValueError("Backup contains a path that is not portable to Windows.")
     if normalized != "database/panel_guard.sqlite3" and not normalized.startswith("inspections/"):
         raise ValueError("Backup contains a file outside the application data folders.")
     return normalized
