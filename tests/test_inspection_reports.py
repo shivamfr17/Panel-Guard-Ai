@@ -148,6 +148,11 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "component_scans_completed": 1,
         "component_suggestions": 1,
         "vision_reviews_completed": 1,
+        "vision_observations": 1,
+        "vision_observations_confirmed": 0,
+        "vision_observations_dismissed": 0,
+        "vision_observations_open": 1,
+        "vision_review_completion_percent": 0,
         "qc_photos_reviewed": 1,
         "qc_review_findings": 2,
         "qc_reviewed_findings": 1,
@@ -388,3 +393,45 @@ def test_batch_manifest_is_included_in_portable_inspection_report(tmp_path, monk
     assert exported["batch_processing"]["summary"]["reference_name"] == "wire-list.csv"
     assert exported["batch_processing"]["summary"]["reference_sha256"] == "f" * 64
     assert str(tmp_path) not in output.read_text(encoding="utf-8")
+
+
+
+def test_report_includes_human_visual_review_decisions(tmp_path, monkeypatch):
+    from desktop.services.vision_review import vision_observation_identity
+
+    _folder, photo, results = _make_workspace(tmp_path, monkeypatch)
+    observation = {
+        "category": "appearance",
+        "observation": "A damaged-looking wire covering is visible.",
+        "visual_evidence": "The insulation surface appears irregular.",
+        "visibility": "PARTIAL",
+        "visible_text": "",
+        "follow_up": "Inspect the wire at close range.",
+        "ocr_relation": "NOT_APPLICABLE",
+        "reference_relation": "NOT_APPLICABLE",
+    }
+    observation_id, fingerprint = vision_observation_identity(observation, 0)
+    (results / "photo-a_vision_review.json").write_text(json.dumps({
+        "schema_version": 1,
+        "model": "qwen3-vl:2b",
+        "summary": "One possible wire appearance issue.",
+        "observations": [observation],
+    }), encoding="utf-8")
+    sqlite_store.save_vision_observation_review(
+        "inspection-demo", photo.name, observation_id, fingerprint,
+        status="CONFIRMED", reviewer="Technician", note="Checked against close-up photo.",
+    )
+
+    report = build_inspection_report("inspection-demo")
+    summary = report["summary"]
+    saved_observation = report["photos"][0]["vision_review"]["observations"][0]
+
+    assert summary["vision_observations"] == 1
+    assert summary["vision_observations_confirmed"] == 1
+    assert summary["vision_observations_open"] == 0
+    assert saved_observation["review_status"] == "CONFIRMED"
+    assert saved_observation["reviewer"] == "Technician"
+    assert saved_observation["review_note"] == "Checked against close-up photo."
+    html = render_simple_inspection_report_html(report)
+    assert "Local visual AI observations" in html
+    assert "CONFIRMED" in html
