@@ -147,9 +147,22 @@ def test_load_inspection_restores_photos_and_saved_analysis(tmp_path, monkeypatc
         main_window, "load_reference_document",
         lambda workspace: (reference_path, {"label_count": 1}),
     )
-    monkeypatch.setattr(main_window, "load_vision_review", lambda path: None)
-    monkeypatch.setattr(main_window, "load_qc_review", lambda path: None)
-    monkeypatch.setattr(main_window, "list_qc_finding_reviews", lambda *args: [])
+    vision_payload = {"schema_version": 1, "summary": "Saved visual note", "observations": []}
+    qc_payload = {
+        "summary": {"finding_count": 1, "reviewed_count": 0, "open_count": 1},
+        "findings": [{
+            "id": "QC-0001", "fingerprint": "a" * 64, "code": "LOW_OCR_CONFIDENCE",
+            "title": "Low OCR score", "evidence": "W101", "guidance": "Check photo.",
+            "review_status": "OPEN", "reviewer": "", "review_note": "",
+        }],
+    }
+    monkeypatch.setattr(main_window, "load_vision_review", lambda path: vision_payload)
+    monkeypatch.setattr(main_window, "load_qc_review", lambda path: qc_payload)
+    monkeypatch.setattr(main_window, "list_qc_finding_reviews", lambda *args: [{
+        "finding_id": "QC-0001", "finding_fingerprint": "a" * 64,
+        "status": "REVIEWED", "reviewer": "Test reviewer",
+        "note": "Checked against original", "reviewed_at": "2026-12-15T10:00:00+00:00",
+    }])
 
     page = main_window.NewInspectionPage()
     try:
@@ -166,6 +179,10 @@ def test_load_inspection_restores_photos_and_saved_analysis(tmp_path, monkeypatc
         assert image_key in page.comparison_output_by_image
         assert "Contactor" in page.component_output_by_image[image_key]
         assert page.reference_path == reference_path
+        assert "Saved visual note" in page.vision_review_html_by_image[image_key]
+        assert page.qc_review_payload_by_image[image_key]["summary"]["reviewed_count"] == 1
+        assert page.qc_review_table.rowCount() == 1
+        assert page.qc_review_table.item(0, 2).text() == "REVIEWED"
         assert page.ocr_button.isEnabled()
         assert page.full_batch_button.isEnabled()
         assert page.export_json_button.isEnabled()
