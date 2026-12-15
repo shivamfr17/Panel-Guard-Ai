@@ -137,9 +137,28 @@ def create_backup(destination: str | Path) -> Path:
             sources: list[tuple[str, Path]] = [
                 ("database/panel_guard.sqlite3", snapshot)
             ]
+            inspection_snapshot_root = Path(temp_name) / "inspections"
             for file_path in _iter_inspection_files(inspections):
                 relative = file_path.relative_to(inspections).as_posix()
-                sources.append((f"inspections/{relative}", file_path))
+                before = file_path.stat()
+                snapshot_path = inspection_snapshot_root / relative
+                snapshot_path.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(file_path, snapshot_path)
+                after = file_path.stat()
+                source_identity_before = (
+                    before.st_size, before.st_mtime_ns, before.st_ctime_ns, before.st_ino
+                )
+                source_identity_after = (
+                    after.st_size, after.st_mtime_ns, after.st_ctime_ns, after.st_ino
+                )
+                if source_identity_before != source_identity_after:
+                    raise RuntimeError(
+                        f"Inspection file changed while the backup was being created: {relative}. "
+                        "Run the backup again after processing has finished."
+                    )
+                if snapshot_path.stat().st_size != before.st_size:
+                    raise RuntimeError(f"Could not snapshot inspection file safely: {relative}")
+                sources.append((f"inspections/{relative}", snapshot_path))
             sources.sort(key=lambda pair: pair[0])
             if len(sources) + 1 > MAX_ARCHIVE_MEMBERS:
                 raise ValueError("Inspection data contains too many files for one backup.")
@@ -303,6 +322,59 @@ def _verify_and_stage(archive: zipfile.ZipFile, info_by_name: dict[str, zipfile.
             raise ValueError(f"Backup checksum or size verification failed for {name}.")
 
 
+def _rebase_database_paths(
+    database: Path,
+    staged_inspections: Path,
+    final_inspections: Path,
+) -> None:
+    """Rewrite absolute source-machine paths so a restored profile opens locally."""
+    connection = sqlite3.connect(str(database), timeout=10)
+    try:
+        rows = connection.execute(
+            "SELECT id FROM inspections"
+        ).fetchall()
+        inspection_ids: set[str] = set()
+        for (raw_id,) in rows:
+            inspection_id = str(raw_id or "")
+            if not inspection_id or "/" in inspection_id or "\\" in inspection_id:
+                raise ValueError("Backup database contains an invalid inspection ID.")
+            _relative_member_name(f"inspections/{inspection_id}/placeholder")
+            if inspection_id.casefold() in inspection_ids:
+                raise ValueError("Backup database contains duplicate inspection IDs.")
+            inspection_ids.add(inspection_id)
+            (staged_inspections / inspection_id).mkdir(parents=True, exist_ok=True)
+            connection.execute(
+                "UPDATE inspections SET folder_path = ? WHERE id = ?",
+                (str(final_inspections / inspection_id), inspection_id),
+            )
+
+        photo_rows = connection.execute(
+            "SELECT id, inspection_id, filename FROM inspection_photos"
+        ).fetchall()
+        for photo_id, raw_inspection_id, raw_filename in photo_rows:
+            inspection_id = str(raw_inspection_id or "")
+            filename = str(raw_filename or "")
+            if inspection_id not in inspection_ids or not filename:
+                raise ValueError("Backup database contains an invalid photograph record.")
+            member = f"inspections/{inspection_id}/originals/{filename}"
+            _relative_member_name(member)
+            staged_photo = staged_inspections / inspection_id / "originals" / filename
+            if not staged_photo.is_file():
+                raise ValueError(
+                    f"Backup is missing an original photograph recorded by the database: {filename}"
+                )
+            connection.execute(
+                "UPDATE inspection_photos SET original_path = ? WHERE id = ?",
+                (str(final_inspections / inspection_id / "originals" / filename), photo_id),
+            )
+        connection.commit()
+    except Exception:
+        connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+
 def _validate_database(path: Path) -> int:
     try:
         connection = sqlite3.connect(str(path), timeout=10)
@@ -396,6 +468,9 @@ def restore_backup(source: str | Path) -> dict[str, Any]:
                 _verify_and_stage(archive, info_by_name, checked["expected"], stage)
                 staged_db = stage / "database" / "panel_guard.sqlite3"
                 staged_inspections = stage / "inspections"
+                if not staged_inspections.exists():
+                    staged_inspections.mkdir()
+                _rebase_database_paths(staged_db, staged_inspections, inspections)
                 database_version = _validate_database(staged_db)
                 try:
                     manifest_database_version = int(manifest.get("database_schema_version", -1))
@@ -403,8 +478,6 @@ def restore_backup(source: str | Path) -> dict[str, Any]:
                     raise ValueError("Backup manifest contains an invalid database schema version.") from exc
                 if manifest_database_version != database_version:
                     raise ValueError("Backup manifest database schema version does not match the database.")
-                if not staged_inspections.exists():
-                    staged_inspections.mkdir()
 
                 # Preserve the empty first-run profile until both new paths are in place.
                 previous_db = stage / "previous-panel_guard.sqlite3"
