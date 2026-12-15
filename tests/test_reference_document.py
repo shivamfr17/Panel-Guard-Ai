@@ -83,3 +83,9 @@ def test_reference_manifest_rejects_path_traversal(tmp_path):
 
 def test_reference_loader_returns_none_for_legacy_inspection(tmp_path):
     assert load_reference_document(tmp_path / "legacy-inspection") is None
+
+def test_reference_import_rejects_corrupt_xlsx(tmp_path):
+    source = tmp_path / "corrupt.xlsx"
+    source.write_bytes(b"not a zip workbook")
+    with pytest.raises(ValueError, match="Could not read the XLSX"):
+        import_reference_document(source, tmp_path / "inspection")
