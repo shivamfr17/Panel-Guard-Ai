@@ -22,6 +22,10 @@ def test_known_phrases_map_to_canonical_classes():
     assert _match_class("unrecognized electrical part") == "unknown_component"
     assert _match_class("CT") == "current_transformer"
     assert _match_class("current transformer") == "current_transformer"
+    assert _match_class("cut or severed wire") == "cut_wire"
+    assert _match_class("damaged wire insulation") == "damaged_wire"
+    assert _match_class("exposed conductor") == "exposed_conductor"
+    assert _match_class("burnt wire insulation") == "burn_mark"
     assert _match_class("this is an unknown electrical part") == "unknown_component"
 
 
