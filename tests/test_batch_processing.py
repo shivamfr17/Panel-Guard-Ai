@@ -82,6 +82,7 @@ def test_full_batch_runs_ocr_reference_and_qc_and_writes_manifest(tmp_path):
     reference.write_text("expected_label\nW101\n", encoding="utf-8")
     compare_calls = []
     qc_calls = []
+    progress = []
 
     def fake_compare(ocr_json, reference_path):
         compare_calls.append((Path(ocr_json).name, Path(reference_path).name))
@@ -98,8 +99,19 @@ def test_full_batch_runs_ocr_reference_and_qc_and_writes_manifest(tmp_path):
         ocr_runner=_fake_ocr_factory(results_dir),
         comparison_runner=fake_compare,
         qc_runner=fake_qc,
+        progress_callback=lambda stage, index, total, filename: progress.append(
+            (stage, index, total, filename)
+        ),
     )
 
+    assert progress == [
+        ("OCR", 1, 2, "panel_a.jpg"),
+        ("Reference", 1, 2, "panel_a.jpg"),
+        ("QC", 1, 2, "panel_a.jpg"),
+        ("OCR", 2, 2, "panel_b.jpg"),
+        ("Reference", 2, 2, "panel_b.jpg"),
+        ("QC", 2, 2, "panel_b.jpg"),
+    ]
     assert batch["summary"]["total"] == 2
     assert batch["summary"]["ocr_success_count"] == 2
     assert batch["summary"]["comparison_success_count"] == 2
