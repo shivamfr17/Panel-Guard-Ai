@@ -1581,6 +1581,9 @@ class NewInspectionPage(QWidget):
                 self._display_qc_review(
                     current_key, self.qc_review_payload_by_image.get(current_key)
                 )
+                current_item = self.file_list.currentItem()
+                if current_item is not None:
+                    self.show_preview(current_item)
                 self.result_tabs.setCurrentWidget(self.results)
 
             self._update_photo_state()
@@ -1843,6 +1846,7 @@ class NewInspectionPage(QWidget):
             self.comparison_output_by_image[image_key] = html
             self.comparison_results.setHtml(html)
             if self._current_image_key() == image_key:
+                self.show_preview(item)
                 self._display_qc_review(image_key, None)
             self.result_tabs.setCurrentWidget(self.comparison_results)
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
