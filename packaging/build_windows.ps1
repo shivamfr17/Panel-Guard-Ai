@@ -99,6 +99,7 @@ $pyInstallerArgs = @(
     "--collect-all", "PySide6",
     "--collect-all", "PIL",
     "--collect-all", "openpyxl",
+    "--add-data", "desktop\resources\icons;desktop\resources\icons",
     "--hidden-import", "pytesseract",
     "--hidden-import", "et_xmlfile",
     "desktop\app\__main__.py"
