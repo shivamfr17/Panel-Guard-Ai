@@ -88,7 +88,12 @@ New-Item -ItemType Directory -Force -Path "release" | Out-Null
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 
 $installer = Get-Item "release\PanelGuardAI-Setup-0.1.1.exe"
+$hash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+$checksumPath = "$($installer.FullName).sha256"
+"$hash  $($installer.Name)" | Set-Content -LiteralPath $checksumPath -Encoding ascii
 Write-Host ""
 Write-Host "BUILD COMPLETE" -ForegroundColor Green
 Write-Host "Installer: $($installer.FullName)"
 Write-Host ("Size: {0:N1} MB" -f ($installer.Length / 1MB))
+Write-Host "SHA-256: $hash"
+Write-Host "Checksum file: $checksumPath"
