@@ -293,12 +293,98 @@ class DashboardPage(QWidget):
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(12)
 
-        heading = QLabel("Overview")
-        heading.setObjectName("page_title")
-        subtitle = QLabel("Inspection activity and local workspace status.")
-        subtitle.setObjectName("page_subtitle")
-        layout.addWidget(heading)
-        layout.addWidget(subtitle)
+        hero = QFrame()
+        hero.setObjectName("home_hero")
+        hero_layout = QVBoxLayout(hero)
+        hero_layout.setContentsMargins(28, 22, 28, 22)
+        hero_layout.setSpacing(8)
+
+        eyebrow = QLabel("PANEL GUARD AI  ·  LOCAL DESKTOP WORKSPACE")
+        eyebrow.setObjectName("hero_eyebrow")
+        hero_title = QLabel("Inspection tools")
+        hero_title.setObjectName("hero_title")
+        hero_subtitle = QLabel(
+            "Offline-first visual inspection for electrical control panels."
+        )
+        hero_subtitle.setObjectName("hero_subtitle")
+        hero_subtitle.setWordWrap(True)
+        hero_layout.addWidget(eyebrow)
+        hero_layout.addWidget(hero_title)
+        hero_layout.addWidget(hero_subtitle)
+
+        link_row = QHBoxLayout()
+        link_row.setSpacing(12)
+        link_row.addWidget(DashboardLinkCard(
+            "▱", "Documentation", "Installation, user guide and troubleshooting.",
+            "Open documentation",
+            lambda: QDesktopServices.openUrl(QUrl(
+                "https://github.com/shivamfr17/Panel-Guard-Ai/tree/main/docs"
+            )),
+        ))
+        link_row.addWidget(DashboardLinkCard(
+            "◉", "GitHub", "Explore source code, releases and project updates.",
+            "Open repository",
+            lambda: QDesktopServices.openUrl(QUrl(
+                "https://github.com/shivamfr17/Panel-Guard-Ai"
+            )),
+        ))
+        link_row.addWidget(DashboardLinkCard(
+            "◌", "Discord", "Community chat and project support.",
+            "", coming_soon=True,
+        ))
+        link_row.addWidget(DashboardLinkCard(
+            "♡", "Support on Ko-fi", "Help support continued development.",
+            "", coming_soon=True,
+        ))
+        hero_layout.addLayout(link_row)
+        layout.addWidget(hero)
+
+        home_sections = QHBoxLayout()
+        home_sections.setSpacing(14)
+
+        favorites_card = QFrame()
+        favorites_card.setObjectName("favorite_card")
+        favorites_layout = QVBoxLayout(favorites_card)
+        favorites_layout.setContentsMargins(18, 15, 18, 15)
+        favorites_layout.setSpacing(8)
+        favorites_title = QLabel("Favorites")
+        favorites_title.setObjectName("section_heading")
+        favorites_note = QLabel("Quick access to the most-used work areas.")
+        favorites_note.setObjectName("muted")
+        favorites_layout.addWidget(favorites_title)
+        favorites_layout.addWidget(favorites_note)
+        favorite_actions = QHBoxLayout()
+        favorite_new = QPushButton("＋  New inspection")
+        favorite_new.clicked.connect(on_new_inspection)
+        favorite_history = QPushButton("Inspection history")
+        favorite_history.setObjectName("secondary")
+        favorite_history.clicked.connect(on_history)
+        favorite_actions.addWidget(favorite_new)
+        favorite_actions.addWidget(favorite_history)
+        favorite_actions.addStretch(1)
+        favorites_layout.addLayout(favorite_actions)
+        home_sections.addWidget(favorites_card, 3)
+
+        profiles_card = QFrame()
+        profiles_card.setObjectName("profile_card")
+        profiles_layout = QVBoxLayout(profiles_card)
+        profiles_layout.setContentsMargins(18, 15, 18, 15)
+        profiles_layout.setSpacing(7)
+        profiles_title = QLabel("Profiles")
+        profiles_title.setObjectName("section_heading")
+        profile_status = QLabel("●  LOCAL WORKSPACE")
+        profile_status.setObjectName("profile_status")
+        profile_note = QLabel(
+            "Photographs and inspection records stay on this computer. "
+            "Core workflows remain available in CPU mode."
+        )
+        profile_note.setObjectName("muted")
+        profile_note.setWordWrap(True)
+        profiles_layout.addWidget(profiles_title)
+        profiles_layout.addWidget(profile_status)
+        profiles_layout.addWidget(profile_note, 1)
+        home_sections.addWidget(profiles_card, 2)
+        layout.addLayout(home_sections)
 
         metrics = QHBoxLayout()
         metrics.setSpacing(8)
