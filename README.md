@@ -129,7 +129,7 @@ To bundle a compatible Tesseract distribution in a local build, set `PANEL_GUARD
 
 ### Download the CI build
 
-The latest verified Windows build completed successfully on 15 December 2026. Download the `PanelGuardAI-Windows-Installer` artifact from [the successful build run](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/49459902007). The artifact is approximately 203 MiB and is retained by GitHub until 14 January 2027. Open the run, scroll to **Artifacts**, and download the ZIP. This is a CI testing artifact, not yet a permanent public GitHub Release or website download.
+The latest verified Windows build completed successfully on 15 December 2026. Download the `PanelGuardAI-Windows-Installer` artifact from [the latest successful installer run](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/49474823886). The artifact is approximately 203 MiB and is retained by GitHub for 30 days. Open the run, scroll to **Artifacts**, and download the ZIP. This is a CI testing artifact, not yet a permanent public GitHub Release or website download. Follow the [Windows installer acceptance checklist](docs/WINDOWS_INSTALLER_TESTING.md) before treating it as ready for public release.
 
 ### Packaging boundary and validation status
 
