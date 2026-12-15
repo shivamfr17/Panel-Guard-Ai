@@ -1,10 +1,19 @@
 from __future__ import annotations
 
+import hashlib
 import json
 from pathlib import Path
 from typing import Callable, Iterable
 
 from desktop.services.ocr_service import run_tesseract_ocr
+
+
+def _file_sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def run_batch_ocr(
@@ -80,6 +89,7 @@ def run_batch_inspection(
     reference = Path(reference_path) if reference_path else None
     if reference is not None and not reference.is_file():
         raise ValueError("The selected reference file no longer exists. Choose it again.")
+    reference_digest = _file_sha256(reference) if reference is not None else None
 
     results: list[dict] = []
     errors: list[dict[str, str]] = []
@@ -161,6 +171,7 @@ def run_batch_inspection(
         "qc_success_count": qc_count,
         "photo_with_stage_errors_count": sum(bool(row["stage_errors"]) for row in results),
         "reference_name": reference.name if reference else None,
+        "reference_sha256": reference_digest,
     }
     manifest = {
         "schema_version": 1,
