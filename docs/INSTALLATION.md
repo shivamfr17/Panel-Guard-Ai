@@ -8,7 +8,7 @@ Panel Guard AI is currently maintained as a Windows desktop application. The rec
 2. Open the newest run whose status is **Success**.
 3. In **Artifacts**, download `PanelGuardAI-Windows-Installer`.
 4. Extract the ZIP file.
-5. Run `PanelGuardAI-Setup-0.1.1.exe) as your normal Windows user. Administrator access should not be required.
+5. Run `PanelGuardAI-Setup-0.1.1.exe` as your normal Windows user. Administrator access should not be required.
 6. Follow the setup wizard and launch **Panel Guard AI** from the Start Menu.
 
 The installer contains the desktop Python runtime, required application packages, Qt runtime and the Tesseract OCR engine used by this build. It does not bundle large optional AI runtimes or model weights.
