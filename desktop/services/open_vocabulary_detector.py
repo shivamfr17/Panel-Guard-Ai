@@ -82,7 +82,7 @@ def _match_class(phrase: str) -> str:
         "control_transformer": ("control transformer",),
         "distribution_block": ("distribution block",),
         "busbar": ("busbar", "bus bar"),
-        "wire": ("electrical wire", "conductor", "wire"),
+        "wire": ("electrical wire", "electrical conductor"),
         "cut_wire": ("cut wire", "severed wire", "broken wire", "disconnected cut wire"),
         "damaged_wire": ("damaged wire", "wire with damaged insulation", "frayed wire", "cracked wire insulation"),
         "exposed_conductor": ("exposed conductor", "bare copper conductor", "exposed wire core"),
