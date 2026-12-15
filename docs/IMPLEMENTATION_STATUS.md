@@ -38,6 +38,8 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [x] One-click batch OCR for all photographs in an inspection, with per-image error isolation and a completion summary.
 - [x] End-to-end batch inspection orchestration: OCR, optional CSV/XLSX reference comparison and QC for every photo, with per-stage failure isolation and an atomic local batch manifest.
 - [x] Desktop action for processing the entire inspection and refreshing per-photo OCR, comparison and QC views from saved batch results.
+- [x] Live stage/photo progress feedback while the full batch runs in a background worker.
+- [x] Windows self-updater includes the new batch-processing service and its regression tests.
 - [x] Tesseract executable discovery through PATH, common OS install locations and TESSERACT_CMD; verify executable version and English language data.
 - [x] OCR regression tests for engine discovery, missing language data, output generation and original-image preservation.
 - [ ] Test OCR quality on representative electrical-panel photographs.
