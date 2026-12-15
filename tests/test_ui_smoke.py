@@ -34,7 +34,7 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert "171A1D" in window.styleSheet()
         assert "76B900" in window.styleSheet()
         assert "font-size: 10.5pt" in window.styleSheet()
-        assert "font-size: 20pt" in window.styleSheet()
+        assert "font-size: 22pt" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
         assert window.new_inspection_page.result_tabs.count() == 5
         assert [
@@ -42,6 +42,7 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         ] == ["Text read", "Reference check", "Component suggestions", "Visual AI review", "QC review"]
         assert window.new_inspection_page.file_list.count() == 0
         assert not window.new_inspection_page.ocr_button.isEnabled()
+        assert not window.new_inspection_page.batch_ocr_button.isEnabled()
         assert not window.new_inspection_page.compare_button.isEnabled()
         assert not window.new_inspection_page.qc_button.isEnabled()
         assert not window.new_inspection_page.vision_button.isEnabled()
