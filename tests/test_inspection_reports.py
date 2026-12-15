@@ -197,6 +197,9 @@ def test_report_includes_colour_coded_comparison_photo_when_available(tmp_path, 
     photo_report = report["photos"][0]
     assert photo_report["comparison_overlay_image"] == overlay.name
     html = render_inspection_report_html(report)
+    simple_html = render_simple_inspection_report_html(report)
+    assert "Original photograph" in simple_html
+    assert "Colour-coded result" in simple_html
     assert "Original photograph" in html
     assert "Colour-coded comparison photo" in html
     assert "Green: matched" in html
