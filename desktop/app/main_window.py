@@ -46,6 +46,7 @@ from desktop.services.open_vocabulary_detector import (
     save_proposal_overlay,
 )
 from desktop.services.ocr_service import run_tesseract_ocr
+from desktop.services.batch_processing import run_batch_ocr
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from desktop.services.result_presentation import (
     render_component_result_html,
@@ -694,8 +695,16 @@ class NewInspectionPage(QWidget):
         self.file_list.currentItemChanged.connect(self.show_preview)
         self.add_button = QPushButton("＋   Add photos")
         self.add_button.clicked.connect(self.add_photographs)
+        self.batch_ocr_button = QPushButton("Read all photos (OCR)")
+        self.batch_ocr_button.setObjectName("secondary")
+        self.batch_ocr_button.setToolTip(
+            "Run OCR on every imported photograph. Individual failures will not stop the batch."
+        )
+        self.batch_ocr_button.setEnabled(False)
+        self.batch_ocr_button.clicked.connect(self.run_batch_ocr)
         photo_layout.addWidget(self.file_list, 1)
         photo_layout.addWidget(self.add_button)
+        photo_layout.addWidget(self.batch_ocr_button)
         workspace.addWidget(photo_panel)
 
         preview_panel, preview_layout = make_panel("Preview", "Original photograph — annotations are saved separately.")
@@ -975,6 +984,7 @@ class NewInspectionPage(QWidget):
         self.count_label.setText(f"{count} photograph(s)")
         self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
         self.ocr_button.setEnabled(count > 0)
+        self.batch_ocr_button.setEnabled(count > 0)
         self.component_button.setEnabled(count > 0)
         self.vision_button.setEnabled(count > 0)
         current_key = self._current_image_key()
@@ -1016,7 +1026,7 @@ class NewInspectionPage(QWidget):
         if self._worker is not None and self._worker.isRunning():
             return
         for widget in (
-            self.add_button, self.ocr_button, self.reference_button,
+            self.add_button, self.ocr_button, self.batch_ocr_button, self.reference_button,
             self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
             self.export_pdf_button, self.export_json_button,
         ):
@@ -1284,6 +1294,68 @@ class NewInspectionPage(QWidget):
         self._start_background_task(
             task, self.vision_button, "Reviewing locally…",
             "Review photo with Qwen3-VL", on_success, on_failure,
+        )
+
+    def run_batch_ocr(self) -> None:
+        """Read every imported photograph in one background task."""
+        if self.inspection_folder is None or self.file_list.count() == 0:
+            return
+        image_paths = [
+            str(self.file_list.item(index).data(Qt.ItemDataRole.UserRole))
+            for index in range(self.file_list.count())
+        ]
+        output_dir = self.inspection_folder / "results"
+
+        def on_success(batch):
+            for item in batch.get("results", []):
+                image_key = str(item["image_path"])
+                result = item["result"]
+                self._invalidate_saved_review(image_key, clear_comparison=True)
+                self._invalidate_vision_review(image_key)
+                self.ocr_results_by_image[image_key] = result["json_path"]
+                self.ocr_text_by_image[image_key] = result["text"]
+                self.ocr_html_by_image[image_key] = render_ocr_result_html(result)
+
+            current_key = self._current_image_key()
+            if current_key in self.ocr_html_by_image:
+                self.results.setHtml(self.ocr_html_by_image[current_key])
+                self.comparison_results.setHtml(
+                    "<html><body><p>Reference comparison needs to be run again after new OCR.</p></body></html>"
+                )
+                self._display_qc_review(current_key, None)
+                self.result_tabs.setCurrentWidget(self.results)
+            self._update_photo_state()
+
+            succeeded = int(batch.get("success_count", 0))
+            failed = int(batch.get("failure_count", 0))
+            total = int(batch.get("total", len(image_paths)))
+            self.info_label.setText(
+                f"Batch OCR complete: {succeeded}/{total} photo(s) read; "
+                f"{failed} failed. Check each result against its original photograph."
+            )
+            errors = batch.get("errors") or []
+            if errors:
+                details = "\\n".join(
+                    f"{Path(item['image_path']).name}: {item['error']}"
+                    for item in errors[:8]
+                )
+                if len(errors) > 8:
+                    details += f"\\n…and {len(errors) - 8} more."
+                QMessageBox.warning(
+                    self, "Some photographs could not be read",
+                    "The batch continued and successful results were saved.\\n\\n" + details,
+                )
+
+        def on_failure(message):
+            QMessageBox.warning(self, "Batch OCR could not run", message)
+            self.info_label.setText(
+                "Batch OCR did not complete. Previously saved results were kept."
+            )
+
+        self._start_background_task(
+            lambda: run_batch_ocr(image_paths, output_dir),
+            self.batch_ocr_button, "Reading all…", "Read all photos (OCR)",
+            on_success, on_failure,
         )
 
     def run_ocr(self) -> None:
