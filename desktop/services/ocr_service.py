@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import sys
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -24,6 +25,12 @@ def _candidate_tesseract_paths() -> list[str]:
         candidates.append(path_candidate)
 
     if os.name == "nt":
+        # When packaged with PyInstaller, optional OCR binaries can live beside
+        # the frozen application inside the bundle's private runtime directory.
+        bundle_root = getattr(sys, "_MEIPASS", None)
+        if bundle_root:
+            candidates.append(str(Path(bundle_root) / "tesseract" / "tesseract.exe"))
+
         program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
         program_files_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
         local_app_data = os.environ.get("LOCALAPPDATA", "")
