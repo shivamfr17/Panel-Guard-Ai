@@ -65,6 +65,46 @@ def test_ctrl_mouse_wheel_is_not_treated_as_ui_zoom(qapp):
     assert guard.eventFilter(qapp, normal_wheel) is False
 
 
+def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    window = _build_window(monkeypatch, main_window)
+    try:
+        assert window.sidebar.width() == 58
+        assert window.topbar_title.text() == "Overview"
+        assert window.global_search.placeholderText() == "Search inspections, names or dates…"
+        assert all(button.toolTip() for button in window.nav_buttons.values())
+
+        cards = window.dashboard_page.findChildren(main_window.DashboardLinkCard)
+        assert len(cards) == 4
+        assert sum(card.objectName() == "link_card_disabled" for card in cards) == 2
+
+        window.toggle_sidebar()
+        assert window.sidebar.width() == 202
+        assert all(button.objectName() == "nav_text_button" for button in window.nav_buttons.values())
+        window.toggle_sidebar()
+        assert window.sidebar.width() == 58
+        assert all(button.objectName() == "nav_icon_button" for button in window.nav_buttons.values())
+    finally:
+        window.close()
+        qapp.processEvents()
+
+
+def test_topbar_search_opens_filtered_inspection_history(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    window = _build_window(monkeypatch, main_window)
+    try:
+        window.global_search.setText("Motor Control")
+        window.search_saved_inspections()
+        assert window.pages.currentIndex() == 2
+        assert window.history_page.search.text() == "Motor Control"
+        assert window.topbar_title.text() == "History"
+    finally:
+        window.close()
+        qapp.processEvents()
+
+
 def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, qapp):
     from desktop.app import main_window
 
@@ -94,10 +134,11 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.about_page is not None
         assert set(window.nav_buttons) == {0, 1, 2, 3, 4}
         assert window.nav_buttons[0].isChecked()
-        assert "171A1D" in window.styleSheet()
-        assert "76B900" in window.styleSheet()
+        assert "262626" in window.styleSheet()
+        assert "246FE5" in window.styleSheet()
         assert "font-size: 10.5pt" in window.styleSheet()
-        assert "font-size: 22pt" in window.styleSheet()
+        assert "font-size: 21pt" in window.styleSheet()
+        assert "Segoe UI" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
 
         page = window.new_inspection_page

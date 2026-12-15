@@ -4,8 +4,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QPixmap
+from PySide6.QtCore import QEvent, QObject, QUrl, Qt, QThread, Signal, Slot
+from PySide6.QtGui import QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -87,57 +87,79 @@ from desktop.services.backup_restore import create_backup, restore_backup
 
 
 APP_STYLE = """
-QMainWindow, QWidget#root { background: #171A1D; color: #E7EAED; }
-QWidget { font-family: "Aptos", "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 11.5pt; }
-QFrame#sidebar { background: #111416; border-right: 1px solid #30363A; }
-QFrame#brand_mark { background: #76B900; border: none; border-radius: 6px; }
-QLabel#brand_initials { color: #101410; font-size: 15pt; font-weight: 900; }
-QLabel#brand { color: #F5F7F8; font-size: 14pt; font-weight: 800; }
-QLabel#brand_sub { color: #858F96; font-size: 9.5pt; letter-spacing: 1px; }
-QLabel#nav_section { color: #778188; font-size: 9.5pt; font-weight: 800; padding: 15px 10px 6px; }
-QPushButton#nav_button { background: transparent; color: #B7C0C6; border: 1px solid transparent; border-radius: 6px; text-align: left; padding: 12px 13px; min-height: 34px; font-size: 11.5pt; font-weight: 600; }
-QPushButton#nav_button:hover { background: #242A2E; color: #FFFFFF; }
-QPushButton#nav_button:checked { background: #29331F; color: #A6D85A; border-left: 3px solid #76B900; font-weight: 750; }
-QLabel#side_note { color: #9BA5AB; background: #1B2023; border: 1px solid #30383D; border-radius: 6px; padding: 12px; font-size: 10pt; }
-QFrame#topbar { background: #1D2226; border-bottom: 1px solid #30383D; }
-QLabel#topbar_title { color: #F2F4F5; font-size: 14pt; font-weight: 700; }
-QLabel#topbar_hint { color: #89949B; font-size: 10pt; }
-QLabel#page_title { color: #F1F3F4; font-size: 22pt; font-weight: 750; }
-QLabel#page_subtitle { color: #929DA4; font-size: 11.5pt; }
-QLabel#muted { color: #929DA4; }
-QLabel#section_title { color: #E7EAEC; font-size: 12.5pt; font-weight: 750; }
-QLabel#metric_label { color: #97A1A7; font-size: 10pt; font-weight: 800; }
-QLabel#metric_value { color: #F4F6F7; font-size: 23pt; font-weight: 750; }
-QLabel#metric_note { color: #89949B; font-size: 10.5pt; }
-QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel { background: #202529; border: 1px solid #343C41; border-radius: 7px; }
-QFrame#panel_header { background: #252B2F; border: none; border-bottom: 1px solid #343C41; border-top-left-radius: 7px; border-top-right-radius: 7px; }
-QLabel#panel_heading { color: #E7EAEC; font-size: 12pt; font-weight: 750; }
-QLabel#panel_hint { color: #89949B; font-size: 10.5pt; }
-QPushButton { background: #76B900; color: #12160D; border: 1px solid #76B900; border-radius: 5px; padding: 11px 15px; min-height: 30px; font-size: 11.5pt; font-weight: 700; }
-QPushButton:hover { background: #8BCB21; border-color: #8BCB21; }
-QPushButton:disabled { background: #3C4449; border-color: #3C4449; color: #7D878D; }
-QPushButton#secondary { background: #30373B; color: #E2E6E8; border: 1px solid #485158; }
-QPushButton#secondary:hover { background: #3A4348; border-color: #5A666D; }
-QPushButton#secondary:checked { background: #34442A; color: #D3F2A8; border-color: #76B900; }
-QPushButton#subtle { background: #252B2F; color: #A9D76A; border: 1px solid #46533A; }
-QPushButton#subtle:hover { background: #303A26; }
-QPushButton#nav_button { padding: 12px 13px; min-height: 34px; }
-QLabel#preview_frame { background: #14181B; border: 1px solid #3B444A; border-radius: 5px; }
-QListWidget, QTableWidget, QLineEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 8px; color: #E1E6E9; font-size: 11.5pt; selection-background-color: #35452A; selection-color: #D5F5A9; }
-QListWidget::item { padding: 10px; border-radius: 4px; }
-QListWidget::item:selected { background: #34442A; color: #D3F2A8; }
-QHeaderView::section { background: #2A3135; color: #AEB8BE; border: none; border-bottom: 1px solid #414B51; padding: 10px; font-size: 9.5pt; font-weight: 800; }
-QTableWidget { gridline-color: #30383D; alternate-background-color: #202629; }
+QMainWindow, QWidget#root { background: #262626; color: #F1F1F1; }
+QWidget { font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 10.5pt; }
+QFrame#navigation_rail { background: #242424; border-right: 1px solid #353535; }
+QFrame#topbar { background: #252525; border-bottom: 1px solid #383838; }
+QFrame#brand_mark { background: #246FE5; border: none; border-radius: 7px; }
+QLabel#brand_initials { color: #FFFFFF; font-size: 14pt; font-weight: 800; }
+QLabel#brand { color: #F8F8F8; font-size: 11.5pt; font-weight: 650; }
+QLabel#brand_sub { color: #A9A9A9; font-size: 8.5pt; letter-spacing: 0.8px; }
+QLabel#topbar_title { color: #F5F5F5; font-size: 11.5pt; font-weight: 600; }
+QLabel#topbar_hint { color: #A2A2A2; font-size: 9pt; }
+QPushButton#topbar_icon { background: transparent; color: #D8D8D8; border: none; border-radius: 7px; padding: 5px; min-width: 34px; min-height: 34px; font-size: 14pt; }
+QPushButton#topbar_icon:hover { background: #3B3B3B; }
+QLineEdit#global_search { background: #363636; color: #F2F2F2; border: 1px solid #464646; border-radius: 8px; padding: 8px 13px; min-height: 28px; font-size: 10pt; }
+QLineEdit#global_search:focus { border: 1px solid #8C8C8C; background: #3B3B3B; }
+QPushButton#nav_icon_button { background: transparent; color: #C8C8C8; border: 1px solid transparent; border-radius: 8px; text-align: center; padding: 5px; min-width: 38px; max-width: 42px; min-height: 38px; max-height: 42px; font-size: 15pt; }
+QPushButton#nav_icon_button:hover { background: #393939; color: #FFFFFF; }
+QPushButton#nav_icon_button:checked { background: #414141; color: #B8A8FF; border-left: 3px solid #A899F5; }
+QPushButton#nav_text_button { background: transparent; color: #C8C8C8; border: 1px solid transparent; border-radius: 8px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 10pt; }
+QPushButton#nav_text_button:hover { background: #393939; color: #FFFFFF; }
+QPushButton#nav_text_button:checked { background: #414141; color: #B8A8FF; border-left: 3px solid #A899F5; }
+QLabel#nav_section { color: #929292; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
+QFrame#rail_separator { background: #3A3A3A; border: none; max-height: 1px; }
+QLabel#side_note { color: #B8B8B8; background: #303030; border: 1px solid #424242; border-radius: 8px; padding: 10px; font-size: 9pt; }
+QLabel#page_title { color: #F5F5F5; font-size: 21pt; font-weight: 650; }
+QLabel#page_subtitle { color: #B0B0B0; font-size: 10.5pt; }
+QLabel#muted { color: #AAAAAA; }
+QLabel#section_title { color: #F2F2F2; font-size: 12pt; font-weight: 650; }
+QLabel#metric_label { color: #B5B5B5; font-size: 9pt; font-weight: 650; }
+QLabel#metric_value { color: #FAFAFA; font-size: 21pt; font-weight: 650; }
+QLabel#metric_note { color: #AAAAAA; font-size: 9pt; }
+QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #383838; border: 1px solid #474747; border-radius: 9px; }
+QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #4B4B4B; }
+QLabel#panel_heading { color: #F2F2F2; font-size: 11.5pt; font-weight: 650; }
+QLabel#panel_hint { color: #B0B0B0; font-size: 9.5pt; }
+QPushButton { background: #4A4A4A; color: #F5F5F5; border: 1px solid #5B5B5B; border-radius: 7px; padding: 9px 14px; min-height: 30px; font-size: 10pt; font-weight: 600; }
+QPushButton:hover { background: #555555; border-color: #6B6B6B; }
+QPushButton:disabled { background: #343434; border-color: #424242; color: #777777; }
+QPushButton#secondary { background: #414141; color: #EDEDED; border: 1px solid #555555; }
+QPushButton#secondary:hover { background: #505050; border-color: #6C6C6C; }
+QPushButton#secondary:checked { background: #514B65; color: #E2DAFF; border-color: #9486D8; }
+QPushButton#subtle { background: #353B46; color: #BFD7FF; border: 1px solid #52617B; }
+QPushButton#subtle:hover { background: #414C5E; }
+QPushButton#home_card_action { background: transparent; color: #DDE8FF; border: none; padding: 3px 0; text-align: left; font-size: 9pt; }
+QPushButton#home_card_action:hover { color: #FFFFFF; }
+QFrame#home_hero { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2A78E5, stop:0.50 #1949A3, stop:1 #252D43); border: none; border-radius: 12px; }
+QLabel#hero_eyebrow { color: #D6E5FF; font-size: 10pt; }
+QLabel#hero_title { color: #FFFFFF; font-size: 28pt; font-weight: 650; }
+QLabel#hero_subtitle { color: #DCE7F8; font-size: 10.5pt; }
+QFrame#link_card { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #123B91, stop:1 #1B2946); border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; }
+QFrame#link_card:hover { border: 1px solid #90B7FF; background: #1D3C7C; }
+QFrame#link_card_disabled { background: #343B49; border: 1px solid #535B69; border-radius: 9px; }
+QLabel#link_icon { color: #FFFFFF; font-size: 22pt; font-weight: 650; }
+QLabel#link_title { color: #FFFFFF; font-size: 11pt; font-weight: 600; }
+QLabel#link_description { color: #CEDAF0; font-size: 9pt; }
+QFrame#favorite_card, QFrame#profile_card { background: #383838; border: 1px solid #474747; border-radius: 9px; }
+QLabel#section_heading { color: #F2F2F2; font-size: 15pt; font-weight: 550; }
+QLabel#profile_status { color: #9DC0FF; font-size: 9pt; font-weight: 650; }
+QLabel#preview_frame { background: #303030; border: 1px solid #555555; border-radius: 8px; }
+QListWidget, QTableWidget, QLineEdit { background: #303030; border: 1px solid #4A4A4A; border-radius: 7px; padding: 7px; color: #EEEEEE; font-size: 10pt; selection-background-color: #514B65; selection-color: #FFFFFF; }
+QListWidget::item { padding: 9px; border-radius: 5px; }
+QListWidget::item:selected { background: #4A465A; color: #FFFFFF; }
+QHeaderView::section { background: #414141; color: #DDDDDD; border: none; border-bottom: 1px solid #555555; padding: 9px; font-size: 9pt; font-weight: 650; }
+QTableWidget { gridline-color: #4A4A4A; alternate-background-color: #353535; }
 QTableWidget::item { padding: 7px 6px; }
-QTextEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 10px; color: #DCE2E5; font-size: 10.5pt; }
-QTabWidget::pane { background: #202529; border: 1px solid #343C41; border-radius: 5px; }
-QTabBar::tab { background: #262D31; color: #AAB4BA; padding: 10px 16px; margin-right: 3px; border: 1px solid #343C41; border-bottom: none; border-top-left-radius: 4px; border-top-right-radius: 4px; font-size: 10pt; }
-QTabBar::tab:selected { background: #202529; color: #A9D76A; font-weight: 800; }
-QLabel#status { color: #A7B0B5; padding: 8px 14px; background: #15191C; border-top: 1px solid #30383D; font-size: 9.5pt; }
-QLabel#status_dot { color: #76B900; font-weight: 900; }
-QLineEdit { min-height: 32px; }
-QSplitter::handle { background: #171A1D; width: 5px; }
-QSplitter::handle:hover { background: #76B900; }
+QTextEdit { background: #303030; border: 1px solid #4A4A4A; border-radius: 7px; padding: 9px; color: #E7E7E7; font-size: 9.5pt; }
+QTabWidget::pane { background: #383838; border: 1px solid #4A4A4A; border-radius: 7px; }
+QTabBar::tab { background: #353535; color: #C5C5C5; padding: 9px 14px; margin-right: 3px; border: 1px solid #484848; border-bottom: none; border-top-left-radius: 6px; border-top-right-radius: 6px; font-size: 9pt; }
+QTabBar::tab:selected { background: #464646; color: #E2DAFF; font-weight: 650; }
+QLabel#status { color: #B8B8B8; padding: 7px 12px; background: #232323; border-top: 1px solid #363636; font-size: 8.5pt; }
+QLabel#status_dot { color: #8CB5FF; font-weight: 800; }
+QLineEdit { min-height: 30px; }
+QSplitter::handle { background: #262626; width: 5px; }
+QSplitter::handle:hover { background: #638FD5; }
 """
 
 
@@ -224,6 +246,46 @@ class MetricCard(QFrame):
         self.note_label.setText(note)
 
 
+class DashboardLinkCard(QFrame):
+    def __init__(
+        self, icon: str, title: str, description: str,
+        action_label: str, callback=None, *, coming_soon: bool = False,
+    ) -> None:
+        super().__init__()
+        self.setObjectName("link_card_disabled" if coming_soon else "link_card")
+        self.setMinimumHeight(174)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(16, 13, 16, 13)
+        layout.setSpacing(5)
+
+        top = QHBoxLayout()
+        icon_label = QLabel(icon)
+        icon_label.setObjectName("link_icon")
+        top.addWidget(icon_label)
+        top.addStretch(1)
+        arrow = QLabel("↗" if callback else "•")
+        arrow.setStyleSheet("color: #E6EDFA; font-size: 12pt;")
+        top.addWidget(arrow)
+        layout.addLayout(top)
+
+        title_label = QLabel(title)
+        title_label.setObjectName("link_title")
+        title_label.setWordWrap(True)
+        layout.addWidget(title_label)
+
+        description_label = QLabel(description)
+        description_label.setObjectName("link_description")
+        description_label.setWordWrap(True)
+        layout.addWidget(description_label, 1)
+
+        action = QPushButton("Coming soon" if coming_soon else action_label)
+        action.setObjectName("home_card_action")
+        action.setEnabled(not coming_soon and callable(callback))
+        if callable(callback) and not coming_soon:
+            action.clicked.connect(callback)
+        layout.addWidget(action)
+
+
 class DashboardPage(QWidget):
     def __init__(self, on_new_inspection, on_history, on_open_inspection=None) -> None:
         super().__init__()
@@ -234,12 +296,98 @@ class DashboardPage(QWidget):
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(12)
 
-        heading = QLabel("Overview")
-        heading.setObjectName("page_title")
-        subtitle = QLabel("Inspection activity and local workspace status.")
-        subtitle.setObjectName("page_subtitle")
-        layout.addWidget(heading)
-        layout.addWidget(subtitle)
+        hero = QFrame()
+        hero.setObjectName("home_hero")
+        hero_layout = QVBoxLayout(hero)
+        hero_layout.setContentsMargins(28, 22, 28, 22)
+        hero_layout.setSpacing(8)
+
+        eyebrow = QLabel("PANEL GUARD AI  ·  LOCAL DESKTOP WORKSPACE")
+        eyebrow.setObjectName("hero_eyebrow")
+        hero_title = QLabel("Inspection tools")
+        hero_title.setObjectName("hero_title")
+        hero_subtitle = QLabel(
+            "Offline-first visual inspection for electrical control panels."
+        )
+        hero_subtitle.setObjectName("hero_subtitle")
+        hero_subtitle.setWordWrap(True)
+        hero_layout.addWidget(eyebrow)
+        hero_layout.addWidget(hero_title)
+        hero_layout.addWidget(hero_subtitle)
+
+        link_row = QHBoxLayout()
+        link_row.setSpacing(12)
+        link_row.addWidget(DashboardLinkCard(
+            "▱", "Documentation", "Installation, user guide and troubleshooting.",
+            "Open documentation",
+            lambda: QDesktopServices.openUrl(QUrl(
+                "https://github.com/shivamfr17/Panel-Guard-Ai/tree/main/docs"
+            )),
+        ))
+        link_row.addWidget(DashboardLinkCard(
+            "◉", "GitHub", "Explore source code, releases and project updates.",
+            "Open repository",
+            lambda: QDesktopServices.openUrl(QUrl(
+                "https://github.com/shivamfr17/Panel-Guard-Ai"
+            )),
+        ))
+        link_row.addWidget(DashboardLinkCard(
+            "◌", "Discord", "Community chat and project support.",
+            "", coming_soon=True,
+        ))
+        link_row.addWidget(DashboardLinkCard(
+            "♡", "Support on Ko-fi", "Help support continued development.",
+            "", coming_soon=True,
+        ))
+        hero_layout.addLayout(link_row)
+        layout.addWidget(hero)
+
+        home_sections = QHBoxLayout()
+        home_sections.setSpacing(14)
+
+        favorites_card = QFrame()
+        favorites_card.setObjectName("favorite_card")
+        favorites_layout = QVBoxLayout(favorites_card)
+        favorites_layout.setContentsMargins(18, 15, 18, 15)
+        favorites_layout.setSpacing(8)
+        favorites_title = QLabel("Favorites")
+        favorites_title.setObjectName("section_heading")
+        favorites_note = QLabel("Quick access to the most-used work areas.")
+        favorites_note.setObjectName("muted")
+        favorites_layout.addWidget(favorites_title)
+        favorites_layout.addWidget(favorites_note)
+        favorite_actions = QHBoxLayout()
+        favorite_new = QPushButton("＋  New inspection")
+        favorite_new.clicked.connect(on_new_inspection)
+        favorite_history = QPushButton("Inspection history")
+        favorite_history.setObjectName("secondary")
+        favorite_history.clicked.connect(on_history)
+        favorite_actions.addWidget(favorite_new)
+        favorite_actions.addWidget(favorite_history)
+        favorite_actions.addStretch(1)
+        favorites_layout.addLayout(favorite_actions)
+        home_sections.addWidget(favorites_card, 3)
+
+        profiles_card = QFrame()
+        profiles_card.setObjectName("profile_card")
+        profiles_layout = QVBoxLayout(profiles_card)
+        profiles_layout.setContentsMargins(18, 15, 18, 15)
+        profiles_layout.setSpacing(7)
+        profiles_title = QLabel("Profiles")
+        profiles_title.setObjectName("section_heading")
+        profile_status = QLabel("●  LOCAL WORKSPACE")
+        profile_status.setObjectName("profile_status")
+        profile_note = QLabel(
+            "Photographs and inspection records stay on this computer. "
+            "Core workflows remain available in CPU mode."
+        )
+        profile_note.setObjectName("muted")
+        profile_note.setWordWrap(True)
+        profiles_layout.addWidget(profiles_title)
+        profiles_layout.addWidget(profile_status)
+        profiles_layout.addWidget(profile_note, 1)
+        home_sections.addWidget(profiles_card, 2)
+        layout.addLayout(home_sections)
 
         metrics = QHBoxLayout()
         metrics.setSpacing(8)
@@ -560,25 +708,37 @@ class HardwareDiagnosticsPage(QWidget):
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(10)
 
-        title = QLabel("Settings")
+        title = QLabel("General Configuration")
         title.setObjectName("page_title")
-        subtitle = QLabel("Hardware, graphics acceleration and optional AI component status.")
+        subtitle = QLabel("Local inspection data, system compatibility and optional AI components.")
         subtitle.setObjectName("page_subtitle")
         layout.addWidget(title)
         layout.addWidget(subtitle)
 
-        action_row = QHBoxLayout()
-        action_row.addStretch(1)
-        self.refresh_button = QPushButton("Refresh system check")
-        self.refresh_button.setObjectName("secondary")
-        self.refresh_button.clicked.connect(self.refresh)
-        action_row.addWidget(self.refresh_button)
-        layout.addLayout(action_row)
-
         self._backup_restore_worker = None
-        storage_panel, storage_layout = make_panel(
-            "Inspection data", "Create a portable backup or restore one into an empty app profile."
+
+        storage_panel = QFrame()
+        storage_panel.setObjectName("settings_card")
+        storage_layout = QHBoxLayout(storage_panel)
+        storage_layout.setContentsMargins(18, 14, 18, 14)
+        storage_layout.setSpacing(16)
+        storage_copy = QVBoxLayout()
+        storage_title = QLabel("Inspection data")
+        storage_title.setObjectName("panel_heading")
+        storage_description = QLabel(
+            "Create a portable backup or restore one into an empty app profile."
         )
+        storage_description.setObjectName("panel_hint")
+        storage_description.setWordWrap(True)
+        self.storage_status = QLabel(
+            "Backups include the local database and inspection files. Restore will not overwrite existing data."
+        )
+        self.storage_status.setWordWrap(True)
+        self.storage_status.setObjectName("muted")
+        storage_copy.addWidget(storage_title)
+        storage_copy.addWidget(storage_description)
+        storage_copy.addWidget(self.storage_status)
+
         storage_actions = QHBoxLayout()
         self.backup_button = QPushButton("Create backup")
         self.backup_button.setObjectName("secondary")
@@ -590,18 +750,54 @@ class HardwareDiagnosticsPage(QWidget):
         self.restore_button.clicked.connect(self._choose_backup_source)
         storage_actions.addWidget(self.backup_button)
         storage_actions.addWidget(self.restore_button)
-        storage_actions.addStretch(1)
-        storage_layout.addLayout(storage_actions)
-        self.storage_status = QLabel(
-            "Backups include the local database and inspection files. Restore will not overwrite existing data."
-        )
-        self.storage_status.setWordWrap(True)
-        self.storage_status.setObjectName("muted")
-        storage_layout.addWidget(self.storage_status)
+        storage_layout.addLayout(storage_copy, 1)
+        storage_layout.addLayout(storage_actions, 0)
         layout.addWidget(storage_panel)
 
+        system_row = QFrame()
+        system_row.setObjectName("settings_card")
+        system_row_layout = QHBoxLayout(system_row)
+        system_row_layout.setContentsMargins(18, 14, 18, 14)
+        system_row_copy = QVBoxLayout()
+        system_row_title = QLabel("System and graphics")
+        system_row_title.setObjectName("panel_heading")
+        system_row_description = QLabel(
+            "Refresh the hardware scan and check which local processing backends are ready."
+        )
+        system_row_description.setObjectName("panel_hint")
+        system_row_description.setWordWrap(True)
+        system_row_copy.addWidget(system_row_title)
+        system_row_copy.addWidget(system_row_description)
+        self.refresh_button = QPushButton("Refresh system check")
+        self.refresh_button.setObjectName("secondary")
+        self.refresh_button.clicked.connect(self.refresh)
+        system_row_layout.addLayout(system_row_copy, 1)
+        system_row_layout.addWidget(self.refresh_button, 0)
+        layout.addWidget(system_row)
+
+        ai_row = QFrame()
+        ai_row.setObjectName("settings_card")
+        ai_row_layout = QHBoxLayout(ai_row)
+        ai_row_layout.setContentsMargins(18, 14, 18, 14)
+        ai_copy = QVBoxLayout()
+        ai_title = QLabel("Optional local AI components")
+        ai_title.setObjectName("panel_heading")
+        ai_description = QLabel(
+            "YOLO, Grounding DINO and Qwen3-VL use local runtimes and model files. "
+            "They are not downloaded automatically."
+        )
+        ai_description.setObjectName("panel_hint")
+        ai_description.setWordWrap(True)
+        ai_copy.addWidget(ai_title)
+        ai_copy.addWidget(ai_description)
+        ai_state = QLabel("OPTIONAL")
+        ai_state.setObjectName("profile_status")
+        ai_row_layout.addLayout(ai_copy, 1)
+        ai_row_layout.addWidget(ai_state, 0)
+        layout.addWidget(ai_row)
+
         system_panel, system_layout = make_panel(
-            "System and graphics", "Detected hardware and available processing backends."
+            "System diagnostics", "Current hardware and local runtime status."
         )
         self.details = QTextEdit()
         self.details.setMinimumWidth(0)
@@ -2348,34 +2544,35 @@ class MainWindow(QMainWindow):
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(200)
-        side_layout = QVBoxLayout(sidebar)
-        side_layout.setContentsMargins(12, 18, 12, 14)
-        side_layout.setSpacing(4)
+        self.sidebar = QFrame()
+        self.sidebar.setObjectName("navigation_rail")
+        self.sidebar.setFixedWidth(58)
+        self.sidebar_expanded = False
+        side_layout = QVBoxLayout(self.sidebar)
+        side_layout.setContentsMargins(8, 12, 8, 12)
+        side_layout.setSpacing(9)
+        side_layout.addSpacing(8)
 
-        brand_row = QHBoxLayout()
-        brand_mark = QFrame()
-        brand_mark.setObjectName("brand_mark")
-        brand_mark.setFixedSize(38, 38)
-        mark_layout = QVBoxLayout(brand_mark)
-        mark_layout.setContentsMargins(0, 0, 0, 0)
-        initials = QLabel("PG")
-        initials.setObjectName("brand_initials")
-        initials.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        mark_layout.addWidget(initials)
-        brand_text = QVBoxLayout()
-        brand = QLabel("PANEL GUARD")
-        brand.setObjectName("brand")
-        brand_sub = QLabel("INSPECTION TOOLS")
-        brand_sub.setObjectName("brand_sub")
-        brand_text.addWidget(brand)
-        brand_text.addWidget(brand_sub)
-        brand_row.addWidget(brand_mark)
-        brand_row.addLayout(brand_text, 1)
-        side_layout.addLayout(brand_row)
-        side_layout.addSpacing(20)
+        self.nav_buttons = {}
+        for index, icon, label in self.NAV_ITEMS:
+            if index == 3:
+                separator = QFrame()
+                separator.setObjectName("rail_separator")
+                separator.setFixedHeight(1)
+                side_layout.addSpacing(6)
+                side_layout.addWidget(separator)
+                side_layout.addSpacing(6)
+            self._add_nav_button(side_layout, index, icon, label)
+
+        side_layout.addStretch(1)
+        rail_note = QLabel("PG")
+        rail_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        rail_note.setToolTip("Panel Guard AI · Local workspace")
+        rail_note.setStyleSheet(
+            "color: #AFCBFA; background: #303030; border-radius: 8px; "
+            "font-size: 9pt; font-weight: 700; padding: 8px;"
+        )
+        side_layout.addWidget(rail_note)
 
         self.pages = QStackedWidget()
         self.dashboard_page = DashboardPage(
@@ -2394,8 +2591,7 @@ class MainWindow(QMainWindow):
             self.hardware_page,
             self.about_page,
         ):
-            # Keep every workspace reachable on smaller laptop displays. The
-            # scroll area only adds scrollbars when the page cannot fit.
+            # Workspace pages fit the viewport and scroll vertically when needed.
             page_scroll = QScrollArea()
             page_scroll.setObjectName("workspace_scroll_area")
             page_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -2403,8 +2599,6 @@ class MainWindow(QMainWindow):
             page_scroll.setAlignment(
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
             )
-            # Workspace pages must fit the available width. Long tables/text
-            # wrap inside their own controls instead of shifting the whole page.
             page_scroll.setHorizontalScrollBarPolicy(
                 Qt.ScrollBarPolicy.ScrollBarAlwaysOff
             )
@@ -2418,61 +2612,83 @@ class MainWindow(QMainWindow):
             page_scroll.setWidget(page)
             self.pages.addWidget(page_scroll)
 
-        self.nav_buttons = {}
-        workspace_label = QLabel("WORKSPACE")
-        workspace_label.setObjectName("nav_section")
-        side_layout.addWidget(workspace_label)
-        for index, icon, label in self.NAV_ITEMS[:3]:
-            self._add_nav_button(side_layout, index, icon, label)
-
-        side_layout.addStretch(1)
-        local_note = QLabel(
-            "LOCAL WORKSPACE\nPhotographs and inspection records stay on this computer."
-        )
-        local_note.setObjectName("side_note")
-        local_note.setWordWrap(True)
-        side_layout.addWidget(local_note)
-        app_label = QLabel("APPLICATION")
-        app_label.setObjectName("nav_section")
-        side_layout.addWidget(app_label)
-        for index, icon, label in self.NAV_ITEMS[3:]:
-            self._add_nav_button(side_layout, index, icon, label)
-
-        footer = QLabel("OFFLINE FIRST  •  HUMAN REVIEW")
-        footer.setStyleSheet("color: #667178; font-size: 9pt; padding: 14px 4px 3px;")
-        side_layout.addWidget(footer)
-
         content_column = QVBoxLayout()
         content_column.setContentsMargins(0, 0, 0, 0)
         content_column.setSpacing(0)
 
         topbar = QFrame()
         topbar.setObjectName("topbar")
-        topbar.setFixedHeight(54)
+        topbar.setFixedHeight(58)
         topbar_layout = QHBoxLayout(topbar)
-        topbar_layout.setContentsMargins(18, 0, 18, 0)
-        self.topbar_title = QLabel("Overview")
-        self.topbar_title.setObjectName("topbar_title")
-        topbar_hint = QLabel("LOCAL DESKTOP WORKSPACE")
-        topbar_hint.setObjectName("topbar_hint")
-        topbar_layout.addWidget(self.topbar_title)
+        topbar_layout.setContentsMargins(12, 0, 18, 0)
+        topbar_layout.setSpacing(8)
+
+        self.back_button = QPushButton("←")
+        self.back_button.setObjectName("topbar_icon")
+        self.back_button.setToolTip("Back to the previous workspace")
+        self.back_button.clicked.connect(self.go_back)
+        topbar_layout.addWidget(self.back_button)
+
+        self.menu_button = QPushButton("☰")
+        self.menu_button.setObjectName("topbar_icon")
+        self.menu_button.setToolTip("Expand or collapse navigation")
+        self.menu_button.clicked.connect(self.toggle_sidebar)
+        topbar_layout.addWidget(self.menu_button)
+
+        brand_mark = QFrame()
+        brand_mark.setObjectName("brand_mark")
+        brand_mark.setFixedSize(34, 34)
+        mark_layout = QVBoxLayout(brand_mark)
+        mark_layout.setContentsMargins(0, 0, 0, 0)
+        mark = QLabel("PG")
+        mark.setObjectName("brand_initials")
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark_layout.addWidget(mark)
+        topbar_layout.addWidget(brand_mark)
+
+        brand_text = QVBoxLayout()
+        brand_text.setSpacing(0)
+        brand = QLabel("Panel Guard AI")
+        brand.setObjectName("brand")
+        brand_caption = QLabel("INSPECTION TOOLS")
+        brand_caption.setObjectName("brand_sub")
+        brand_text.addWidget(brand)
+        brand_text.addWidget(brand_caption)
+        topbar_layout.addLayout(brand_text)
+
         topbar_layout.addStretch(1)
-        topbar_layout.addWidget(topbar_hint)
+        self.global_search = QLineEdit()
+        self.global_search.setObjectName("global_search")
+        self.global_search.setPlaceholderText("Search inspections, names or dates…")
+        self.global_search.setClearButtonEnabled(True)
+        self.global_search.setMaximumWidth(380)
+        self.global_search.returnPressed.connect(self.search_saved_inspections)
+        topbar_layout.addWidget(self.global_search, 1)
+
+        self.topbar_title = QLabel("Overview")
+        self.topbar_title.setObjectName("topbar_hint")
+        self.topbar_title.setMinimumWidth(100)
+        self.topbar_title.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        topbar_layout.addWidget(self.topbar_title)
+
         content_column.addWidget(topbar)
         content_column.addWidget(self.pages, 1)
 
         content_host = QWidget()
         content_host.setLayout(content_column)
-        root_layout.addWidget(sidebar)
+        root_layout.addWidget(self.sidebar)
         root_layout.addWidget(content_host, 1)
         self.setCentralWidget(root)
 
-        status = QLabel("●   Local mode ready        CPU fallback available        Optional NVIDIA GPU acceleration")
+        self._navigation_history = []
+        status = QLabel(
+            "●   LOCAL MODE READY        CPU FALLBACK AVAILABLE        OPTIONAL GPU ACCELERATION"
+        )
         status.setObjectName("status")
         status.setWordWrap(True)
         status.setMinimumWidth(0)
         self.statusBar().addWidget(status, 1)
-        self.navigate_to(0)
+        self.navigate_to(0, record_history=False)
 
     def open_inspection(self, inspection_id: str) -> None:
         try:
@@ -2483,19 +2699,65 @@ class MainWindow(QMainWindow):
         self.navigate_to(1)
 
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
-        button = QPushButton(f"{icon}    {label}")
-        button.setObjectName("nav_button")
+        button = QPushButton(icon)
+        button.setObjectName("nav_icon_button")
+        button.setFixedSize(40, 40)
+        button.setToolTip(label)
+        button.setAccessibleName(label)
         button.setCheckable(True)
         button.setAutoExclusive(False)
         button.clicked.connect(
             lambda _checked=False, page=index: self.navigate_to(page)
         )
-        layout.addWidget(button)
+        layout.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
         self.nav_buttons[index] = button
 
-    def navigate_to(self, index: int) -> None:
+    def toggle_sidebar(self) -> None:
+        self.sidebar_expanded = not self.sidebar_expanded
+        self.sidebar.setFixedWidth(202 if self.sidebar_expanded else 58)
+        for index, button in self.nav_buttons.items():
+            _page_index, icon, label = self.NAV_ITEMS[index]
+            if self.sidebar_expanded:
+                button.setObjectName("nav_text_button")
+                button.setText(f"{icon}   {label}")
+                button.setToolTip("")
+                button.setFixedSize(182, 42)
+                button.setStyleSheet(
+                    "text-align: left; padding: 8px 12px; font-size: 10pt;"
+                )
+            else:
+                button.setObjectName("nav_icon_button")
+                button.setText(icon)
+                button.setToolTip(label)
+                button.setFixedSize(40, 40)
+                button.setStyleSheet("")
+            button.style().unpolish(button)
+            button.style().polish(button)
+        self.sidebar.updateGeometry()
+
+    def go_back(self) -> None:
+        if not self._navigation_history:
+            return
+        target = self._navigation_history.pop()
+        self.navigate_to(target, record_history=False)
+
+    def search_saved_inspections(self) -> None:
+        query = self.global_search.text().strip()
+        if not query:
+            self.navigate_to(2)
+            self.history_page.search.setFocus()
+            return
+        self.history_page.search.setText(query)
+        self.navigate_to(2)
+        self.history_page.search.setFocus()
+
+    def navigate_to(self, index: int, *, record_history: bool = True) -> None:
         if not 0 <= index < self.pages.count():
             return
+        current = self.pages.currentIndex()
+        if record_history and current != index and current >= 0:
+            self._navigation_history.append(current)
+            self._navigation_history = self._navigation_history[-20:]
         self.pages.setCurrentIndex(index)
         titles = ["Overview", "New inspection", "History", "Settings", "About"]
         self.topbar_title.setText(titles[index])
