@@ -134,14 +134,17 @@ class TaskWorker(QThread):
 
     succeeded = Signal(object)
     failed = Signal(str)
+    progress = Signal(str, int, int, str)
 
-    def __init__(self, task, parent=None) -> None:
+    def __init__(self, task, parent=None, *, pass_progress: bool = False) -> None:
         super().__init__(parent)
         self.task = task
+        self.pass_progress = pass_progress
 
     def run(self) -> None:
         try:
-            self.succeeded.emit(self.task())
+            result = self.task(self.progress.emit) if self.pass_progress else self.task()
+            self.succeeded.emit(result)
         except Exception as exc:
             self.failed.emit(f"{type(exc).__name__}: {exc}")
 
@@ -1030,7 +1033,8 @@ class NewInspectionPage(QWidget):
         self.info_label.setText(f"Report exported successfully: {output.name}")
 
     def _start_background_task(
-        self, task, busy_button, busy_text, normal_text, on_success, on_failure
+        self, task, busy_button, busy_text, normal_text, on_success, on_failure,
+        *, pass_progress: bool = False,
     ) -> None:
         if self._worker is not None and self._worker.isRunning():
             return
@@ -1042,7 +1046,8 @@ class NewInspectionPage(QWidget):
             widget.setEnabled(False)
         busy_button.setText(busy_text)
         self.info_label.setText("Working locally. The window remains responsive.")
-        worker = TaskWorker(task, self)
+        worker = TaskWorker(task, self, pass_progress=pass_progress)
+        worker.progress.connect(self._handle_task_progress)
         self._worker = worker
         self._worker_success_callback = on_success
         self._worker_failure_callback = on_failure
@@ -1053,6 +1058,12 @@ class NewInspectionPage(QWidget):
         worker.finished.connect(self._handle_task_finished)
         worker.finished.connect(worker.deleteLater)
         worker.start()
+
+    @Slot(str, int, int, str)
+    def _handle_task_progress(self, stage: str, index: int, total: int, filename: str) -> None:
+        self.info_label.setText(
+            f"Photo {index}/{total} · {stage} · {filename} — processing locally."
+        )
 
     @Slot(object)
     def _handle_task_success(self, result) -> None:
@@ -1388,11 +1399,13 @@ class NewInspectionPage(QWidget):
             )
 
         self._start_background_task(
-            lambda: run_batch_inspection(
-                image_paths, output_dir, reference_path=reference_path
+            lambda progress: run_batch_inspection(
+                image_paths, output_dir, reference_path=reference_path,
+                progress_callback=progress,
             ),
             self.full_batch_button, "Processing inspection…",
             "Process entire inspection", on_success, on_failure,
+            pass_progress=True,
         )
 
     def run_batch_ocr(self) -> None:
