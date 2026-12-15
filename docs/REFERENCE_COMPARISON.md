@@ -18,19 +18,19 @@ A sample is available at [sample_wire_reference.csv](../examples/sample_wire_ref
 
 ## Matching rules
 
-- The first implementation compares complete OCR lines to expected labels.
-- It ignores letter case and whitespace only.
-- It does **not** silently replace O with 0, I with 1, or make fuzzy guesses.
+- An expected label can match as a complete token within an OCR line, even when other text appears beside it.
+- Matching requires token boundaries; `W101` does not match `W101A` or `W1012`.
+- It ignores letter case and whitespace and does **not** silently replace O with 0, I with 1, or make fuzzy guesses.
 - Duplicate expected labels are collapsed after normalization.
 
 ## Status meanings
 
-- `MATCHED`: exact normalized OCR line match found; a person must still verify the reading in the image.
+- `MATCHED`: the expected label was found as a complete token in OCR text; a person must still verify the reading in the image.
 - `NOT_FOUND_IN_OCR_REVIEW`: no exact OCR line match; this is not proof that a wire or component is missing.
 - OCR lines not matching any expected label are listed separately for review.
 - Each comparison JSON records the SHA-256 digest of the exact reference file used, so individual photo results can be traced to their input.
 
-This is deliberately conservative. A label split across multiple OCR lines can be missed. A matching label does not prove physical identity, wiring connectivity, continuity, or electrical safety. Do not use these results as an electrical safety certification.
+This is deliberately conservative. A label split across multiple OCR lines can be missed. Additional unrelated OCR text on a line is not itself treated as a mismatch when an expected label is present on that line. A matching label does not prove physical identity, wiring connectivity, continuity, or electrical safety. Do not use these results as an electrical safety certification.
 
 ## Python usage
 
