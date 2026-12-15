@@ -97,7 +97,10 @@ def create_backup(destination: str | Path) -> Path:
         raise FileExistsError(f"A file already exists at {output}. Choose a new backup name.")
 
     db_path = database_path().resolve()
-    inspections = inspection_root().resolve()
+    inspections_location = inspection_root()
+    if inspections_location.is_symlink():
+        raise ValueError("The inspections folder is a symbolic link; backup was stopped.")
+    inspections = inspections_location.resolve()
     try:
         output.relative_to(inspections)
     except ValueError:
@@ -123,6 +126,8 @@ def create_backup(destination: str | Path) -> Path:
                 relative = file_path.relative_to(inspections).as_posix()
                 sources.append((f"inspections/{relative}", file_path))
             sources.sort(key=lambda pair: pair[0])
+            if len(sources) + 1 > MAX_ARCHIVE_MEMBERS:
+                raise ValueError("Inspection data contains too many files for one backup.")
 
             manifest_files: list[dict[str, Any]] = []
             total_size = 0
@@ -159,10 +164,12 @@ def create_backup(destination: str | Path) -> Path:
                 temporary_archive, "w", compression=zipfile.ZIP_DEFLATED,
                 compresslevel=6, allowZip64=True,
             ) as archive:
-                archive.writestr(
-                    MANIFEST_NAME,
-                    json.dumps(manifest, indent=2, ensure_ascii=False, allow_nan=False),
-                )
+                manifest_bytes = json.dumps(
+                    manifest, indent=2, ensure_ascii=False, allow_nan=False
+                ).encode("utf-8")
+                if len(manifest_bytes) > MAX_MANIFEST_BYTES:
+                    raise ValueError("Backup manifest is too large.")
+                archive.writestr(MANIFEST_NAME, manifest_bytes)
                 for member_name, source_path in sources:
                     archive.write(source_path, arcname=member_name)
 
@@ -310,9 +317,10 @@ def restore_backup(source: str | Path) -> dict[str, Any]:
         raise ValueError("Choose an existing Panel Guard AI backup file.")
 
     db_path = database_path().resolve()
-    inspections = inspection_root().resolve()
-    if inspections.is_symlink():
+    inspections_location = inspection_root()
+    if inspections_location.is_symlink():
         raise ValueError("The current inspections folder is a symbolic link; restore was stopped.")
+    inspections = inspections_location.resolve()
     if not _is_empty_existing_database(db_path):
         raise ValueError(
             "This computer already has saved inspections. Export a backup first; "
@@ -374,6 +382,12 @@ def restore_backup(source: str | Path) -> dict[str, Any]:
                 staged_db = stage / "database" / "panel_guard.sqlite3"
                 staged_inspections = stage / "inspections"
                 database_version = _validate_database(staged_db)
+                try:
+                    manifest_database_version = int(manifest.get("database_schema_version", -1))
+                except (TypeError, ValueError) as exc:
+                    raise ValueError("Backup manifest contains an invalid database schema version.") from exc
+                if manifest_database_version != database_version:
+                    raise ValueError("Backup manifest database schema version does not match the database.")
                 if not staged_inspections.exists():
                     staged_inspections.mkdir()
 
