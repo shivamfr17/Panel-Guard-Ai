@@ -162,7 +162,7 @@ def test_restore_rejects_checksum_mismatch_before_writing_files(tmp_path, monkey
     with zipfile.ZipFile(backup_path, "r") as source:
         entries = [(item.filename, source.read(item)) for item in source.infolist()]
     entries = [
-        (name, data + b"!" if name.endswith("panel.jpg") else data)
+        (name, (b"!" + data[1:]) if name.endswith("panel.jpg") and data else data)
         for name, data in entries
     ]
     with zipfile.ZipFile(tampered, "w", compression=zipfile.ZIP_DEFLATED) as target:
