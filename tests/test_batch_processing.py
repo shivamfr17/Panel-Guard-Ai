@@ -59,3 +59,129 @@ def test_batch_ocr_returns_failure_for_unexpected_per_photo_error(tmp_path):
     assert result["success_count"] == 0
     assert result["failure_count"] == 1
     assert "OCR engine unavailable" in result["errors"][0]["error"]
+
+
+def _fake_ocr_factory(output_dir, failing=()):
+    def fake_ocr(image_path, _destination):
+        path = Path(image_path)
+        if path.name in failing:
+            raise ValueError("bad image")
+        payload = output_dir / f"{path.stem}_ocr.json"
+        payload.write_text('{"text":"W101","words":[]}', encoding="utf-8")
+        return {"json_path": str(payload), "text": "W101", "word_count": 1}
+    return fake_ocr
+
+
+def test_full_batch_runs_ocr_reference_and_qc_and_writes_manifest(tmp_path):
+    from desktop.services.batch_processing import run_batch_inspection
+
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+    images = [tmp_path / "panel_a.jpg", tmp_path / "panel_b.jpg"]
+    reference = tmp_path / "wires.csv"
+    reference.write_text("expected_label\nW101\n", encoding="utf-8")
+    compare_calls = []
+    qc_calls = []
+
+    def fake_compare(ocr_json, reference_path):
+        compare_calls.append((Path(ocr_json).name, Path(reference_path).name))
+        return {"ocr_source": Path(ocr_json).name, "summary": {"matched_count": 1}}
+
+    def fake_qc(ocr_json, comparison_path):
+        qc_calls.append((Path(ocr_json).name, Path(comparison_path).name if comparison_path else None))
+        return {"summary": {"finding_count": 0}, "findings": []}
+
+    batch = run_batch_inspection(
+        images,
+        results_dir,
+        reference_path=reference,
+        ocr_runner=_fake_ocr_factory(results_dir),
+        comparison_runner=fake_compare,
+        qc_runner=fake_qc,
+    )
+
+    assert batch["summary"]["total"] == 2
+    assert batch["summary"]["ocr_success_count"] == 2
+    assert batch["summary"]["comparison_success_count"] == 2
+    assert batch["summary"]["qc_success_count"] == 2
+    assert len(compare_calls) == len(qc_calls) == 2
+    assert Path(batch["manifest_path"]).is_file()
+    assert len(batch["manifest"]["photos"]) == 2
+    assert (results_dir / "panel_a_ocr_reference_comparison.json").is_file()
+    assert (results_dir / "panel_a_qc_review.json").is_file()
+
+
+def test_full_batch_isolates_ocr_and_reference_failures_and_still_runs_qc(tmp_path):
+    from desktop.services.batch_processing import run_batch_inspection
+
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+    images = [tmp_path / "good.jpg", tmp_path / "bad.jpg", tmp_path / "reference_error.jpg"]
+    reference = tmp_path / "reference.csv"
+    reference.write_text("expected_label\nW101\n", encoding="utf-8")
+    qc_calls = []
+
+    def fake_compare(ocr_json, _reference):
+        if Path(ocr_json).stem == "reference_error_ocr":
+            raise ValueError("comparison failed")
+        return {"ocr_source": Path(ocr_json).name}
+
+    def fake_qc(ocr_json, comparison_path):
+        qc_calls.append((Path(ocr_json).name, comparison_path is not None))
+        return {"summary": {"finding_count": 0}, "findings": []}
+
+    batch = run_batch_inspection(
+        images,
+        results_dir,
+        reference_path=reference,
+        ocr_runner=_fake_ocr_factory(results_dir, failing={"bad.jpg"}),
+        comparison_runner=fake_compare,
+        qc_runner=fake_qc,
+    )
+
+    assert batch["summary"]["ocr_success_count"] == 2
+    assert batch["summary"]["comparison_success_count"] == 1
+    assert batch["summary"]["qc_success_count"] == 2
+    assert [row[0] for row in qc_calls] == ["good_ocr.json", "reference_error_ocr.json"]
+    assert {error["stage"] for error in batch["errors"]} == {"OCR", "REFERENCE"}
+    assert batch["summary"]["photo_with_stage_errors_count"] == 2
+
+
+def test_full_batch_without_reference_still_runs_qc_and_removes_stale_comparison(tmp_path):
+    from desktop.services.batch_processing import run_batch_inspection
+
+    results_dir = tmp_path / "results"
+    results_dir.mkdir()
+    image = tmp_path / "panel.jpg"
+    stale = results_dir / "panel_ocr_reference_comparison.json"
+    stale.write_text('{"stale": true}', encoding="utf-8")
+    qc_arguments = []
+
+    def fake_qc(ocr_json, comparison_path):
+        qc_arguments.append(comparison_path)
+        return {"summary": {"finding_count": 0}, "findings": []}
+
+    batch = run_batch_inspection(
+        [image],
+        results_dir,
+        ocr_runner=_fake_ocr_factory(results_dir),
+        qc_runner=fake_qc,
+    )
+
+    assert batch["summary"]["ocr_success_count"] == 1
+    assert batch["summary"]["comparison_skipped_count"] == 1
+    assert batch["summary"]["qc_success_count"] == 1
+    assert qc_arguments == [None]
+    assert not stale.exists()
+
+
+def test_full_batch_rejects_missing_reference_before_processing(tmp_path):
+    from desktop.services.batch_processing import run_batch_inspection
+
+    with pytest.raises(ValueError, match="reference file"):
+        run_batch_inspection(
+            [tmp_path / "panel.jpg"],
+            tmp_path / "results",
+            reference_path=tmp_path / "missing.csv",
+            ocr_runner=lambda *_: pytest.fail("OCR must not start"),
+        )
