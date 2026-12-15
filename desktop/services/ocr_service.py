@@ -27,9 +27,13 @@ def _candidate_tesseract_paths() -> list[str]:
     if os.name == "nt":
         # When packaged with PyInstaller, optional OCR binaries can live beside
         # the frozen application inside the bundle's private runtime directory.
-        bundle_root = getattr(sys, "_MEIPASS", None)
-        if bundle_root:
-            candidates.append(str(Path(bundle_root) / "tesseract" / "tesseract.exe"))
+        # PyInstaller onedir places the executable beside its bundle folder;
+        # _MEIPASS may point to an internal subdirectory depending on PyInstaller version.
+        executable_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else None
+        bundle_root = Path(getattr(sys, "_MEIPASS")) if getattr(sys, "_MEIPASS", None) else None
+        for root in (executable_root, bundle_root):
+            if root:
+                candidates.append(str(root / "tesseract" / "tesseract.exe"))
 
         program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
         program_files_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
@@ -75,6 +79,12 @@ def configure_tesseract() -> dict[str, str]:
             continue
 
         pytesseract.pytesseract.tesseract_cmd = str(executable)
+        # A relocated Tesseract bundle must use its own adjacent language data,
+        # rather than the absolute installation prefix from the build machine.
+        if os.name == "nt" and executable.parent.name.lower() == "tesseract":
+            bundled_tessdata = executable.parent / "tessdata"
+            if (bundled_tessdata / "eng.traineddata").is_file():
+                os.environ["TESSDATA_PREFIX"] = str(bundled_tessdata)
         try:
             version = str(pytesseract.get_tesseract_version()).strip()
             languages = [str(item).lower() for item in pytesseract.get_languages(config="")]
