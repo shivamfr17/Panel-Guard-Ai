@@ -785,6 +785,27 @@ class NewInspectionPage(QWidget):
         self.preview.setMinimumSize(300, 260)
         self.preview.setWordWrap(True)
         preview_layout.addWidget(self.selected_label)
+        preview_modes = QHBoxLayout()
+        self.original_preview_button = QPushButton("Original")
+        self.original_preview_button.setObjectName("secondary")
+        self.original_preview_button.setCheckable(True)
+        self.original_preview_button.clicked.connect(lambda: self._set_preview_mode("original"))
+        self.marked_preview_button = QPushButton("Marked result")
+        self.marked_preview_button.setObjectName("secondary")
+        self.marked_preview_button.setCheckable(True)
+        self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
+        preview_modes.addWidget(self.original_preview_button)
+        preview_modes.addWidget(self.marked_preview_button)
+        preview_modes.addStretch(1)
+        preview_layout.addLayout(preview_modes)
+        self.preview_legend = QLabel(
+            "<span style='color:#23A662;font-weight:700'>■ MATCHED</span> &nbsp; "
+            "<span style='color:#DC4848;font-weight:700'>■ NOT IN LIST</span> &nbsp; "
+            "<span style='color:#EB992A;font-weight:700'>■ CHECK</span>"
+        )
+        self.preview_legend.setTextFormat(Qt.TextFormat.RichText)
+        self.preview_legend.setWordWrap(True)
+        preview_layout.addWidget(self.preview_legend)
         preview_layout.addWidget(self.preview, 1)
         photo_workspace.addWidget(preview_panel)
         photo_workspace.setStretchFactor(0, 1)
@@ -1641,7 +1662,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.result_tabs.setCurrentWidget(self.results)
+                self.feature_tabs.setCurrentIndex(1)
             self._update_photo_state()
 
             succeeded = int(batch.get("success_count", 0))
@@ -1699,7 +1720,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.result_tabs.setCurrentWidget(self.results)
+                self.feature_tabs.setCurrentIndex(1)
                 self._update_photo_state()
             self.info_label.setText(
                 f"Text reading complete: {result['word_count']} words. Check important labels on the photo."
@@ -1843,7 +1864,7 @@ class NewInspectionPage(QWidget):
                 self.preview_mode = "marked"
                 self.show_preview(item)
                 self._display_qc_review(image_key, None)
-            self.result_tabs.setCurrentWidget(self.comparison_results)
+            self.feature_tabs.setCurrentIndex(2)
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Comparison could not run", str(exc))
