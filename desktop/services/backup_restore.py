@@ -220,7 +220,10 @@ def create_backup(destination: str | Path) -> Path:
 
 def _is_empty_existing_database(path: Path) -> bool:
     if not path.exists():
-        return True
+        return not (
+            Path(str(path) + "-wal").exists()
+            or Path(str(path) + "-shm").exists()
+        )
     try:
         connection = sqlite3.connect(str(path), timeout=10)
         try:
