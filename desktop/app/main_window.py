@@ -1919,17 +1919,19 @@ class NewInspectionPage(QWidget):
             if self.inspection_folder is not None else None
         )
         has_overlay = bool(overlay_image and overlay_image.is_file())
+        if self.preview_mode == "marked" and not has_overlay:
+            self.preview_mode = "original"
         self.original_preview_button.setEnabled(True)
         self.marked_preview_button.setEnabled(has_overlay)
         self.original_preview_button.setChecked(self.preview_mode == "original")
-        self.marked_preview_button.setChecked(self.preview_mode == "marked" and has_overlay)
+        self.marked_preview_button.setChecked(self.preview_mode == "marked")
         self.selected_label.setText(
             f"{source_image.name} · " + (
-                "COLOUR-CODED COMPARISON" if self.preview_mode == "marked" and has_overlay
+                "COLOUR-CODED COMPARISON" if self.preview_mode == "marked"
                 else "ORIGINAL PHOTOGRAPH"
             )
         )
-        display_image = overlay_image if self.preview_mode == "marked" and has_overlay else source_image
+        display_image = overlay_image if self.preview_mode == "marked" else source_image
         pixmap = QPixmap(str(display_image))
         if pixmap.isNull():
             self.preview.setPixmap(QPixmap())
