@@ -1,61 +1,49 @@
 # Using the Panel Guard AI desktop app
 
-Panel Guard AI uses a compact desktop control-center layout. The left sidebar switches between the main work areas; the large center area contains the selected page and its boxed tools.
+Panel Guard AI uses a focused workspace: each inspection task has its own page. The inspection workspace is divided into **Photos, OCR, Reference, Review, Components, Visual AI and Reports**. You do not need to see every action at once.
 
 ## Main navigation
 
-- **Overview** — see inspection and photo counts, recent saved inspections and quick actions. Double-click a recent inspection row to resume it.
-- **New inspection** — add photos, preview the selected image, run OCR, compare a CSV/Excel reference, optionally suggest components and run local Qwen3-VL visual review.
-- **History** — search saved inspection workspaces by name, status or date. Select a row and choose **Open inspection** to resume it, **Rename selected** to change its name, or export a PDF/JSON report.
-- **Settings** — check CPU, memory, graphics adapter, CUDA/PyTorch, Tesseract and optional model readiness.
-- **About** — read what the application does and its safety limits.
+- **Overview** — see saved inspection and photo counts, open a recent inspection or start a new one.
+- **New inspection** — work through one task at a time using the numbered pages described below.
+- **History** — search, open or rename saved inspections and export their reports.
+- **Settings** — check the computer's hardware and local OCR/AI runtime readiness.
+- **About** — read the application's purpose and safety limitations.
 
-## Complete an inspection
+## The inspection pages
 
-1. Open **New inspection** and enter a clear name in **Inspection name** (for example, “Main MCC Panel - Plant 1”). The name is saved with the workspace when you first add a photograph. If you leave it blank, the app creates a default inspection name.
-2. In the **Photographs** panel, select **Add photos** and choose JPG, PNG, BMP or WEBP files.
-3. Select a photo in the list. It appears in the large **Preview** panel.
-4. Choose **CSV / Excel** if you have an approved wire/component list. The app validates the file and copies it into the inspection workspace (including when selected before the first photo). The saved reference is limited to 20 MB and is recorded with a SHA-256 integrity digest and label count; the original source file is not modified.
-5. Choose **Process entire inspection** to run OCR, reference comparison (when a reference is selected), and deterministic QC across every imported photograph. It runs in the background, continues after individual photo or stage failures, and saves a batch summary in the inspection results folder. A live status line shows the current photo and processing stage. Review the completion summary and any listed stage errors. If you only need text extraction, use **Read all photos (OCR)**; for a single photo, use **Read text (OCR)**.
-6. To run one reference check manually, select a photo and choose **Compare labels**. To run QC on one photo, choose **Run QC review**. It checks low OCR engine scores, repeated OCR lines and (when a reference comparison exists) expected labels not found and unmatched OCR lines. Review prompts are saved with the photo and appear in the **QC review** tab. Select a finding in the table, optionally enter a reviewer name and note, then choose **Mark as reviewed**. Use **Reopen finding** to return a reviewed prompt to the open queue. Decisions are saved locally and remain available after restarting the app.
-7. **Suggest components** is an optional AI action. It requires the separate Grounding DINO package, config and checkpoint. It is not required for OCR or reference comparison.
-8. **Review photo with Qwen3-VL** is an optional second visual layer. It requires the exact local `qwen3-vl:2b` tag and a running Ollama service. For useful text cross-checks, run OCR and the reference comparison first. The result appears in **Visual AI review**; it includes visible-evidence descriptions and exact-match checks against saved OCR/reference labels.
-9. After **Compare labels** or **Process entire inspection**, the Photo review panel provides **Original photo** and **Colour-coded result** buttons. Switch between the untouched photograph and the annotated copy. Green boxes mark OCR lines containing a matched reference label; red boxes mark OCR lines not in the reference; orange boxes mark low-confidence readings that need checking. The original photograph is never changed. Review every output against the original: a missing OCR match does not prove that a wire or component is physically missing.
+1. **Photos** — create/name the inspection, add photographs and select the image you want to work on. The preview offers Original and Marked result views when an annotation exists.
+2. **OCR** — read text from the selected photo, read all photos, or run the complete inspection workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
+3. **Reference** — choose a CSV/Excel label list and compare the selected photo after OCR. Green means matched, red means OCR text not in the reference, and orange means uncertain OCR.
+4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
+5. **Components** — optionally request component-region suggestions. This needs separately installed Grounding DINO files; suggestions require human confirmation.
+6. **Visual AI** — optionally ask the local Qwen3-VL model to describe visible evidence. This requires Ollama and the exact local `qwen3-vl:2b` model.
+7. **Reports** — export the current inspection as a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
+
+## Recommended simple workflow
+
+1. Open **Photos**, enter an inspection name and add the panel photographs.
+2. Open **OCR** and choose **Process entire inspection**. This runs OCR, optional reference comparison when a reference is configured, and QC across all imported photos.
+3. If you have an approved CSV/XLSX list, open **Reference**, choose the file and run comparison after OCR. You can also return to OCR and process the inspection again with the reference selected.
+4. Open **Review** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
+5. Use **Components** or **Visual AI** only if the optional local model dependencies have been installed and are ready.
+6. Open **Reports** and export the PDF or JSON record.
 
 ## Resume a saved inspection
 
-1. Open **History** and select the inspection you want to continue, or double-click it in **Overview → Recent inspections**.
-2. Choose **Open inspection**. Panel Guard AI restores the workspace's saved photographs and any available OCR, reference comparison, component suggestions, Qwen3-VL review and QC review decisions. The approved saved reference is integrity-checked before it is made available again.
-3. Select a photograph to inspect its restored results, or add more photographs to the same workspace and continue processing.
+1. Open **History** and select the inspection, or double-click it in **Overview → Recent inspections**.
+2. Choose **Open inspection**. Panel Guard AI restores photographs and available saved OCR, reference comparison, component suggestions, Qwen3-VL review and QC decisions without rerunning models.
+3. Continue from the numbered inspection page you need.
 
-Missing or invalid photographs/results are reported as warnings; the other available photographs remain accessible. Reopening a workspace does not rerun OCR or AI models.
+Missing or invalid photographs/results are reported as warnings; other available photographs remain accessible. You can rename a workspace from History or by editing its name in the inspection workspace.
 
-You can also rename the current workspace by editing the **Inspection name** field and moving focus away from it. Renaming changes only the workspace title; it does not move or delete its photographs or results.
+## Results and safety
 
-## Export reports
+- OCR extracts visible text and word positions. OCR confidence is an engine score, not a probability.
+- Reference comparison is conservative exact-token matching. A missing OCR match is a review prompt, not proof that a wire or component is physically missing.
+- Component suggestions are candidate regions, not confirmed detections.
+- Visual AI observations are not electrical-safety conclusions.
+- QC prompts can be marked reviewed or reopened with optional reviewer notes. A reviewed prompt is not automatically a confirmed defect.
+- The PDF is the plain-language, photo-first report. JSON is the detailed technical/audit export.
 
-Use **Export PDF report** or **Export JSON report** in the New inspection tools panel to export the current workspace. You can also select any saved workspace in **History** and use **Export PDF** or **Export JSON**. PDF is the simple, photo-first report: it starts with the overall result, shows the original and colour-coded photograph for each photo, lists expected labels in plain language, and gives clear next steps. JSON remains the detailed technical/audit export, including saved OCR text, reference provenance, Qwen3-VL observations, QC prompts and review decisions; it does not include private absolute file paths. QC findings are prompts, not confirmed defects, and empty findings do not prove a panel is correct or safe. Analyses that have not been run are marked as unavailable rather than invented.
-
-Component suggestions are saved locally after the scan so they remain available in later exports. Exporting a report does not rerun OCR or AI models.
-
-## Results
-
-- **Text read** shows lines extracted by OCR and the OCR engine's reading score. The score is not the probability that text is correct.
-- **Reference check** starts with a plain-language summary, then lists expected labels and next steps. The preview shows green (matched OCR text), red (extra OCR text not in the reference) and orange (uncertain OCR) boxes. An expected label that OCR did not find is shown as a review prompt; because no box location exists, it is not drawn as a red box.
-- **Component suggestions** shows candidate regions from the optional Grounding DINO model. Suggestions are not confirmed component detections.
-- **Visual AI review** shows observations from local Qwen3-VL, including visible evidence and text-label cross-checks. “Not found” is a prompt to inspect the photo, not proof of a discrepancy. It does not make electrical-safety conclusions.
-- **QC review** shows rule-generated review prompts from saved OCR and optional reference results. The default low-score threshold is 60; this is an OCR engine score, not a probability. Repeated labels may be intentional, and all prompts require human verification. Each prompt can be marked reviewed or reopened with a reviewer note. Review decisions are linked to the underlying evidence; if OCR/reference changes the finding evidence, the previous decision will not be applied to the changed finding.
-
-## Settings
-
-Open **Settings** and select **Refresh system check**. The report includes system details and local runtime status. CUDA is optional; CPU remains the fallback. A ready runtime does not mean a model is trained or accurate.
-
-If OCR is unavailable, install the separate Tesseract application and its English language data named eng. See [Tesseract troubleshooting](TESSERACT_TROUBLESHOOTING.md).
-
-## Local data
-
-Imported original photographs, inspection folders and the SQLite inspection database are stored in the current user's application-data folder. The app preserves original photographs and writes review annotations separately.
-
-## Safety boundary
-
-Panel Guard AI is a visual inspection aid, not electrical safety certification. A photograph or model result cannot establish electrical continuity, terminal torque, a conductor's live/dead state or safe wiring. A qualified person must verify every important finding.
+Panel Guard AI is a visual inspection aid, not electrical safety certification. A photograph or model result cannot establish electrical continuity, terminal torque, a conductor's live/dead state or safe wiring. A qualified person must verify important findings.
