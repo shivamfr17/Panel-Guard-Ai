@@ -83,7 +83,7 @@ QLabel#brand_initials { color: #101410; font-size: 15pt; font-weight: 900; }
 QLabel#brand { color: #F5F7F8; font-size: 14pt; font-weight: 800; }
 QLabel#brand_sub { color: #858F96; font-size: 9.5pt; letter-spacing: 1px; }
 QLabel#nav_section { color: #778188; font-size: 9.5pt; font-weight: 800; padding: 15px 10px 6px; }
-QPushButton#nav_button { background: transparent; color: #B7C0C6; border: 1px solid transparent; border-radius: 6px; text-align: left; padding: 12px 13px; min-height: 34px; font-size: 10.5pt; font-weight: 600; }
+QPushButton#nav_button { background: transparent; color: #B7C0C6; border: 1px solid transparent; border-radius: 6px; text-align: left; padding: 12px 13px; min-height: 34px; font-size: 11.5pt; font-weight: 600; }
 QPushButton#nav_button:hover { background: #242A2E; color: #FFFFFF; }
 QPushButton#nav_button:checked { background: #29331F; color: #A6D85A; border-left: 3px solid #76B900; font-weight: 750; }
 QLabel#side_note { color: #9BA5AB; background: #1B2023; border: 1px solid #30383D; border-radius: 6px; padding: 12px; font-size: 10pt; }
@@ -101,7 +101,7 @@ QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel { background: #20
 QFrame#panel_header { background: #252B2F; border: none; border-bottom: 1px solid #343C41; border-top-left-radius: 7px; border-top-right-radius: 7px; }
 QLabel#panel_heading { color: #E7EAEC; font-size: 12pt; font-weight: 750; }
 QLabel#panel_hint { color: #89949B; font-size: 10.5pt; }
-QPushButton { background: #76B900; color: #12160D; border: 1px solid #76B900; border-radius: 5px; padding: 11px 15px; min-height: 30px; font-size: 10.5pt; font-weight: 800; }
+QPushButton { background: #76B900; color: #12160D; border: 1px solid #76B900; border-radius: 5px; padding: 11px 15px; min-height: 30px; font-size: 11.5pt; font-weight: 700; }
 QPushButton:hover { background: #8BCB21; border-color: #8BCB21; }
 QPushButton:disabled { background: #3C4449; border-color: #3C4449; color: #7D878D; }
 QPushButton#secondary { background: #30373B; color: #E2E6E8; border: 1px solid #485158; }
