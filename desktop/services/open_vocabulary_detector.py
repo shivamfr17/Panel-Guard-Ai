@@ -198,8 +198,10 @@ def detect_open_vocabulary_components(
 
 def save_proposal_overlay(
     image_path: str | Path,
-    proposals: list[OpenVocabularyProposal],
+    proposals: list[Any],
     output_dir: str | Path,
+    *,
+    filename_suffix: str = "groundingdino_review",
 ) -> Path:
     """Save a review overlay separately; never modify the original photograph."""
     try:
@@ -222,7 +224,10 @@ def save_proposal_overlay(
         )
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
-    output_path = destination / f"{Path(image_path).stem}_groundingdino_review.png"
+    safe_suffix = re.sub(r"[^a-z0-9_]+", "_", str(filename_suffix).lower()).strip("_")
+    if not safe_suffix:
+        raise ValueError("Overlay filename suffix must contain letters, numbers or underscores.")
+    output_path = destination / f"{Path(image_path).stem}_{safe_suffix}.png"
     if not cv2.imwrite(str(output_path), source):
         raise OSError(f"Could not save annotated image: {output_path}")
     return output_path
