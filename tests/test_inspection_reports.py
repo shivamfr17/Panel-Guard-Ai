@@ -187,6 +187,34 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
     assert len(photo_report["qc_review"]["findings"]) == 2
 
 
+def test_report_includes_saved_reference_provenance_and_integrity_warning(tmp_path, monkeypatch):
+    from desktop.services.reference_document import import_reference_document
+
+    folder, _photo, _results = _make_workspace(tmp_path, monkeypatch)
+    source = tmp_path / "approved-wire-list.csv"
+    source.write_text("expected_label,description\\nW101,Supply\\nW102,Control\\n", encoding="utf-8")
+    saved_path, metadata = import_reference_document(source, folder)
+
+    report = build_inspection_report("inspection-demo")
+    assert report["reference_document"]["original_filename"] == "approved-wire-list.csv"
+    assert report["reference_document"]["label_count"] == 2
+    assert report["reference_document"]["sha256"] == metadata["sha256"]
+    html = render_inspection_report_html(report)
+    assert "Reference document:" in html
+    assert "approved-wire-list.csv" in html
+    assert metadata["sha256"] in html
+
+    portable = export_inspection_json(report, tmp_path / "out" / "reference-report.json")
+    payload = json.loads(portable.read_text(encoding="utf-8"))
+    assert payload["reference_document"]["sha256"] == metadata["sha256"]
+    assert str(tmp_path) not in portable.read_text(encoding="utf-8")
+
+    saved_path.write_text("expected_label\\nCHANGED\\n", encoding="utf-8")
+    tampered_report = build_inspection_report("inspection-demo")
+    assert tampered_report["reference_document"] is None
+    assert any("could not be verified" in warning for warning in tampered_report["warnings"])
+
+
 def test_json_export_is_portable_and_excludes_private_paths(tmp_path, monkeypatch):
     _folder, _photo, _results = _make_workspace(tmp_path, monkeypatch)
     report = build_inspection_report("inspection-demo")
