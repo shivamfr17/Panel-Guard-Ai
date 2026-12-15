@@ -17,7 +17,7 @@ Grounding DINO proposals are not automatically accepted as facts. Every proposal
 ## Current code
 
 - Adapter: desktop/services/open_vocabulary_detector.py
-- UI action: New inspection → Run Grounding DINO component scan
+- UI action: New inspection → Components → Detect components (YOLO first); Grounding DINO is used as an optional fallback when the trained YOLO checkpoint or runtime is unavailable
 - Local config default: models/GroundingDINO_SwinT_OGC.py
 - Local checkpoint default: models/groundingdino_swint_ogc.pth
 - Environment overrides: PANEL_GUARD_GDINO_CONFIG and PANEL_GUARD_GDINO_WEIGHTS
@@ -35,7 +35,8 @@ Do not add Grounding DINO to the mandatory base requirements. It is a separate, 
 - Open-vocabulary does not mean domain-perfect. A generic model may confuse visually similar electrical devices or miss small crowded components.
 - Text prompts can affect results. Scores are model similarity scores, not calibrated probabilities of correctness.
 - A proposed box does not establish component rating, wiring, terminal connectivity, state or safety.
-- Grounding DINO is initially a proposal/annotation-assistance model. Fine-tune or train on our own diverse cabinet images before claiming reliable component recognition.
+- Grounding DINO is initially a proposal/annotation-assistance model. It is a fallback, not a replacement for the cabinet-trained YOLO model. Fine-tune or train on our own diverse cabinet images before claiming reliable component recognition.
+- Wire-condition phrases (cut wire, damaged insulation, exposed conductor and possible burn marks) are included as candidate prompts. Generic open-vocabulary proposals are not proof of wire damage or disconnection.
 - All output remains review-required until validated against a labelled test set.
 
 ## Evaluation plan
