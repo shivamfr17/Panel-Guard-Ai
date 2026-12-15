@@ -7,6 +7,7 @@ Panel Guard AI is designed to run across a range of personal computers. These ar
 | Area | Core application policy |
 | --- | --- |
 | Operating system | Windows is the currently maintained desktop setup. Linux and macOS hardware detection is included, but full UI packaging and testing remain future work. |
+| Display | Minimum application window: 980 × 640 logical pixels. Workspace pages provide scrollbars when their content does not fit. |
 | RAM | No hard RAM gate. Lower-memory systems may need smaller images, fewer simultaneous tasks and optional models disabled. |
 | Processor | 64-bit CPU; CPU execution is the baseline fallback. |
 | Graphics | Integrated graphics, dedicated graphics or no detected accelerator. A GPU is not required to open or use core workflows. |
