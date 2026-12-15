@@ -663,6 +663,7 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
         f"<span class='metric'><b>{len(photos)}</b>Photographs</span>",
         f"<span class='metric'><b>{matched}/{expected}</b>Expected labels matched</span>",
         f"<span class='metric'><b>{review}</b>Labels to check</span>",
+        f"<span class='metric'><b>{int(summary.get('vision_observations_confirmed', 0) or 0)}/{int(summary.get('vision_observations', 0) or 0)}</b>Visual observations confirmed</span>",
         "<p><b>Photo colours:</b> <span class='good'>Green = matched label</span> · "
         "<span class='bad'>Red = OCR text not in reference</span> · "
         "<span class='review'>Orange = uncertain OCR reading</span>.</p>",
@@ -728,6 +729,36 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
                 + " total · " + str(int(qc_summary.get("open_count", 0) or 0))
                 + " still open.</p>"
             )
+
+        vision = photo.get("vision_review") or {}
+        vision_summary = vision.get("human_review_summary") or {}
+        if vision:
+            html.append("<h3>Local visual AI observations</h3>")
+            html.append(
+                "<p>" + escape(str(vision.get("summary") or "No summary returned.")) + "</p>"
+                + "<p><b>Human review:</b> "
+                + str(int(vision_summary.get("confirmed", 0) or 0)) + " confirmed · "
+                + str(int(vision_summary.get("dismissed", 0) or 0)) + " dismissed · "
+                + str(int(vision_summary.get("open", 0) or 0)) + " open.</p>"
+            )
+            observations = vision.get("observations") or []
+            if observations:
+                html.append("<table><tr><th>Observation</th><th>Visible evidence</th><th>Human decision / note</th></tr>")
+                for observation in observations:
+                    html.append(
+                        "<tr><td><b>" + escape(str(observation.get("category", "")).upper()) + "</b><br>"
+                        + escape(str(observation.get("observation", ""))) + "<br>"
+                        + "<i>" + escape(str(observation.get("visibility", ""))) + "</i></td><td>"
+                        + escape(str(observation.get("visual_evidence", ""))) + "</td><td><b>"
+                        + escape(str(observation.get("review_status", "OPEN"))) + "</b>"
+                        + (("<br><i>Reviewer: " + escape(str(observation.get("reviewer"))) + "</i>")
+                           if observation.get("reviewer") else "")
+                        + (("<br>Note: " + escape(str(observation.get("review_note"))))
+                           if observation.get("review_note") else "")
+                        + "</td></tr>"
+                    )
+                html.append("</table>")
+
         html.append("</section>")
 
     warnings = report.get("warnings") or []
