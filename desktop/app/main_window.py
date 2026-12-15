@@ -115,7 +115,6 @@ QPushButton#secondary { background: #30373B; color: #E2E6E8; border: 1px solid #
 QPushButton#secondary:hover { background: #3A4348; border-color: #5A666D; }
 QPushButton#subtle { background: #252B2F; color: #A9D76A; border: 1px solid #46533A; }
 QPushButton#subtle:hover { background: #303A26; }
-QPushButton#tool_action { padding: 8px 10px; min-height: 34px; font-size: 10pt; }
 QPushButton#nav_button { padding: 12px 13px; min-height: 34px; }
 QLabel#preview_frame { background: #14181B; border: 1px solid #3B444A; border-radius: 5px; }
 QListWidget, QTableWidget, QLineEdit { background: #181D20; border: 1px solid #3A444A; border-radius: 5px; padding: 8px; color: #E1E6E9; font-size: 11.5pt; selection-background-color: #35452A; selection-color: #D5F5A9; }
@@ -861,8 +860,7 @@ class NewInspectionPage(QWidget):
             self.qc_button, self.component_button, self.vision_button, self.ocr_button,
             self.export_pdf_button, self.export_json_button,
         ):
-            tool_button.setObjectName("tool_action")
-            tool_button.setMinimumHeight(38)
+            tool_button.setMinimumHeight(40)
 
         tool_content_layout.addWidget(self.export_json_button)
         tool_content_layout.addStretch(1)
@@ -871,7 +869,7 @@ class NewInspectionPage(QWidget):
         workspace.setStretchFactor(0, 1)
         workspace.setStretchFactor(1, 3)
         workspace.setStretchFactor(2, 1)
-        workspace.setSizes([210, 620, 245])
+        workspace.setSizes([205, 590, 270])
         root.addWidget(workspace, 3)
 
         result_panel = QFrame()
