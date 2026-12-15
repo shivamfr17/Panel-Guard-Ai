@@ -45,10 +45,7 @@ from desktop.services.sqlite_store import (
 )
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
-from desktop.services.open_vocabulary_detector import (
-    detect_open_vocabulary_components,
-    save_proposal_overlay,
-)
+from desktop.services.component_pipeline import scan_components
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
 from desktop.services.batch_processing import run_batch_ocr, run_batch_inspection
@@ -924,13 +921,13 @@ class NewInspectionPage(QWidget):
 
         # 5. Optional component proposal.
         component_page, component_layout = feature_page(
-            "Component suggestions", "Ask the optional local detector to propose component regions in the selected photo."
+            "Component detection", "Run the cabinet-trained YOLO detector first, with optional Grounding DINO fallback."
         )
-        self.component_button = QPushButton("Suggest components")
+        self.component_button = QPushButton("Detect components (YOLO first)")
         self.component_button.setObjectName("subtle")
         self.component_button.clicked.connect(self.run_component_scan)
         self.component_button.setEnabled(False)
-        add_feature_action(component_layout, self.component_button, "Requires separately installed Grounding DINO files. Suggestions need human confirmation.")
+        add_feature_action(component_layout, self.component_button, "Uses models/panel_components.pt when available. Grounding DINO is the optional fallback. Every box needs human confirmation.")
         self.component_results = QTextEdit()
         self.component_results.setReadOnly(True)
         self.component_results.setPlaceholderText("Component suggestions will appear here.")
@@ -1743,20 +1740,21 @@ class NewInspectionPage(QWidget):
         output_dir = self.inspection_folder / "results"
 
         def task():
-            proposals = detect_open_vocabulary_components(image_key)
-            overlay_path = save_proposal_overlay(image_key, proposals, output_dir)
-            return proposals, overlay_path
+            return scan_components(image_key, output_dir)
 
         def on_success(result):
-            proposals, overlay_path = result
+            proposals, overlay_path, detector_name = result
             try:
-                save_component_suggestions(image_key, proposals, output_dir, overlay_path)
+                save_component_suggestions(
+                    image_key, proposals, output_dir, overlay_path,
+                    detector_name=detector_name,
+                )
             except (OSError, TypeError, ValueError) as exc:
                 QMessageBox.warning(
                     self, "Could not save component suggestions",
                     f"The visual suggestions are available for this session, but could not be added to future reports.\n\n{exc}",
                 )
-            output_text = render_component_result_html(proposals, overlay_path)
+            output_text = render_component_result_html(proposals, overlay_path, detector_name)
             self.component_output_by_image[image_key] = output_text
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
@@ -1768,7 +1766,7 @@ class NewInspectionPage(QWidget):
                         Qt.TransformationMode.SmoothTransformation,
                     ))
             self.info_label.setText(
-                f"{len(proposals)} component suggestion(s). Confirm each on the original photo."
+                f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
 
         def on_failure(message):
@@ -1776,7 +1774,7 @@ class NewInspectionPage(QWidget):
             QMessageBox.warning(self, "Component suggestions unavailable", message)
 
         self._start_background_task(
-            task, self.component_button, "Scanning…", "Suggest components", on_success, on_failure,
+            task, self.component_button, "Scanning…", "Detect components (YOLO first)", on_success, on_failure,
         )
 
     def _attach_reference_to_workspace(self) -> None:
