@@ -54,6 +54,7 @@ from desktop.services.sqlite_store import (
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.services.component_pipeline import scan_components
+from desktop.services.inspection_verdict import build_verdict, verdict_text
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
 from desktop.services.batch_processing import run_batch_ocr, run_batch_inspection
@@ -2250,10 +2251,9 @@ class NewInspectionPage(QWidget):
             compare_total = int(summary.get("comparison_attempted_count", 0))
             qc_ok = int(summary.get("qc_success_count", 0))
             self.info_label.setText(
-                f"Full inspection finished · OCR {ocr_ok}/{total} · "
-                f"reference checks {compare_ok}/{compare_total} · "
-                f"QC {qc_ok}/{total}. Summary saved as batch_inspection_summary.json. "
-                "Verify every prompt against the original photographs."
+                verdict_text(build_verdict(batch))
+                + f" (OCR {ocr_ok}/{total} · reference checks {compare_ok}/{compare_total}"
+                f" · QC {qc_ok}/{total}; details saved in batch_inspection_summary.json.)"
             )
             errors = batch.get("errors") or []
             if errors:
