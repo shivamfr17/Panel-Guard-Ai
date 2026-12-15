@@ -184,13 +184,20 @@ def render_comparison_result_html(report: dict, report_path: str | Path | None =
         body += "<p class='small'>Detailed result saved locally: " + escape(Path(report_path).name) + "</p>"
     return _document("Photo comparison result", "A simple check of the text read from your photograph against your CSV or Excel list.", body)
 
-def render_component_result_html(proposals: list, overlay_path: str | Path | None = None) -> str:
+def render_component_result_html(
+    proposals: list,
+    overlay_path: str | Path | None = None,
+    detector_name: str | None = None,
+) -> str:
     """Show detector outputs as unconfirmed visual suggestions."""
     body = "<table><tr>"
     body += _metric(len(proposals), "SUGGESTIONS")
     body += _metric("Human review", "CONFIRMATION")
     body += _metric("Not a safety test", "SCOPE")
     body += "</tr></table>"
+
+    if detector_name:
+        body += "<p class='small'>Detection source: " + escape(str(detector_name)) + "</p>"
 
     if not proposals:
         body += (
@@ -203,11 +210,11 @@ def render_component_result_html(proposals: list, overlay_path: str | Path | Non
         for item in proposals:
             if isinstance(item, dict):
                 name = item.get("display_name", "Unknown component")
-                phrase = item.get("predicted_phrase", "")
+                phrase = item.get("predicted_phrase") or item.get("class_name") or detector_name or "—"
                 confidence = item.get("confidence")
             else:
                 name = getattr(item, "display_name", "Unknown component")
-                phrase = getattr(item, "predicted_phrase", "")
+                phrase = getattr(item, "predicted_phrase", "") or getattr(item, "class_name", "") or detector_name or "—"
                 confidence = getattr(item, "confidence", None)
             try:
                 score_text = f"{float(confidence) * 100:.0f} / 100"
