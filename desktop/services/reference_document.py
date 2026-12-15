@@ -48,7 +48,12 @@ def import_reference_document(source: str | Path, workspace_folder: str | Path) 
     if destination.exists() and _sha256(destination) != digest:
         destination = references_dir / f"{destination.stem}_{digest[:10]}{destination.suffix}"
     if not destination.exists():
-        shutil.copyfile(source_path, destination)
+        temporary_copy = destination.with_suffix(destination.suffix + ".tmp")
+        try:
+            shutil.copyfile(source_path, temporary_copy)
+            temporary_copy.replace(destination)
+        finally:
+            temporary_copy.unlink(missing_ok=True)
 
     metadata = {
         "schema_version": 1,
@@ -91,8 +96,14 @@ def load_reference_document(workspace_folder: str | Path) -> tuple[Path, dict] |
     expected_digest = str(metadata.get("sha256") or "").lower()
     if len(expected_digest) != 64 or actual_digest != expected_digest:
         raise ValueError("The saved reference document has changed. Re-import the approved file.")
+    try:
+        expected_label_count = int(metadata.get("label_count", -1))
+    except (TypeError, ValueError) as exc:
+        raise ValueError("Saved reference metadata contains an invalid label count.") from exc
+    if expected_label_count < 1:
+        raise ValueError("Saved reference metadata contains an invalid label count.")
     # Re-validate its structure as well as its bytes before it is used for matching.
     labels = load_reference_labels(reference_path)
-    if len(labels) != int(metadata.get("label_count", -1)):
+    if len(labels) != expected_label_count:
         raise ValueError("The saved reference label count no longer matches its manifest.")
     return reference_path, metadata
