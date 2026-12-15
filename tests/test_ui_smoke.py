@@ -24,6 +24,21 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
     try:
         assert window.pages.count() == 5
         assert window.windowTitle() == "Panel Guard AI"
+        assert window.minimumWidth() == 980
+        assert window.minimumHeight() == 640
+        assert window.pages.count() == 5
+        expected_pages = (
+            window.dashboard_page,
+            window.new_inspection_page,
+            window.history_page,
+            window.hardware_page,
+            window.about_page,
+        )
+        for index, expected_page in enumerate(expected_pages):
+            scroll_area = window.pages.widget(index)
+            assert isinstance(scroll_area, main_window.QScrollArea)
+            assert scroll_area.widgetResizable()
+            assert scroll_area.widget() is expected_page
         assert window.dashboard_page is not None
         assert window.new_inspection_page is not None
         assert window.history_page is not None
