@@ -258,6 +258,31 @@ def test_history_report_exports_enable_for_selected_inspection(monkeypatch, qapp
 
 
 
+def test_reference_document_is_attached_to_existing_inspection(monkeypatch, qapp, tmp_path):
+    from pathlib import Path
+    from desktop.app import main_window
+
+    saved = tmp_path / "inspection" / "references" / "wires.csv"
+    metadata = {"label_count": 12}
+    monkeypatch.setattr(
+        main_window,
+        "import_reference_document",
+        lambda source, folder: (saved, metadata),
+    )
+    page = main_window.NewInspectionPage()
+    try:
+        page.inspection_folder = tmp_path / "inspection"
+        page._pending_reference_source = Path("approved-wires.csv")
+        page._attach_reference_to_workspace()
+
+        assert page.reference_path == saved
+        assert page._pending_reference_source is None
+        assert "wires.csv" in page.reference_label.text()
+        assert "12 labels saved" in page.reference_label.text()
+    finally:
+        page.close()
+
+
 def test_qc_button_is_enabled_only_after_ocr_exists(monkeypatch, qapp):
     from pathlib import Path
     from PySide6.QtCore import Qt
