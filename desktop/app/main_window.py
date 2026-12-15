@@ -50,6 +50,7 @@ from desktop.services.open_vocabulary_detector import (
     save_proposal_overlay,
 )
 from desktop.services.ocr_service import run_tesseract_ocr
+from desktop.services.comparison_overlay import create_comparison_overlay
 from desktop.services.batch_processing import run_batch_ocr, run_batch_inspection
 from desktop.services.reference_compare import (
     compare_ocr_to_reference, save_comparison_report, load_reference_labels,
@@ -1553,6 +1554,13 @@ class NewInspectionPage(QWidget):
                     self.comparison_output_by_image[image_key] = render_comparison_result_html(
                         comparison["report"], comparison["path"]
                     )
+                    try:
+                        create_comparison_overlay(
+                            image_key, ocr_result["json_path"], comparison["report"],
+                            output_dir / f"{Path(image_key).stem}_comparison_overlay.png",
+                        )
+                    except (OSError, RuntimeError, ValueError):
+                        pass
                 else:
                     self.comparison_output_by_image.pop(image_key, None)
 
@@ -1827,6 +1835,8 @@ class NewInspectionPage(QWidget):
         try:
             report = compare_ocr_to_reference(ocr_json, self.reference_path)
             report_path = save_comparison_report(report, self.inspection_folder / "results")
+            overlay_path = self.inspection_folder / "results" / f"{Path(image_key).stem}_comparison_overlay.png"
+            create_comparison_overlay(image_key, ocr_json, report, overlay_path)
             self._invalidate_saved_review(image_key)
             self._invalidate_vision_review(image_key)
             html = render_comparison_result_html(report, report_path)
@@ -1858,7 +1868,12 @@ class NewInspectionPage(QWidget):
 
         image_key = current.data(Qt.ItemDataRole.UserRole)
         self.selected_label.setText(Path(image_key).name)
-        pixmap = QPixmap(image_key)
+        display_image = Path(image_key)
+        if self.inspection_folder is not None:
+            candidate_overlay = self.inspection_folder / "results" / f"{display_image.stem}_comparison_overlay.png"
+            if candidate_overlay.is_file():
+                display_image = candidate_overlay
+        pixmap = QPixmap(str(display_image))
         if pixmap.isNull():
             self.preview.setPixmap(QPixmap())
             self.preview.setText("Preview unavailable")
