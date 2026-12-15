@@ -302,10 +302,25 @@ def test_simple_pdf_report_starts_with_plain_language_summary_and_photos():
 
     html = render_simple_inspection_report_html(report)
     assert "RESULT AT A GLANCE" in html
+    assert "<table class='metrics'><tr>" in html
+    assert "class='metric-value'>1</b><br>Photographs" in html
+    assert "<span class='metric'>" not in html
     assert "2/3" in html
     assert "CHECK PHOTO" in html
     assert "Look for this label yourself" in html
     assert "does not verify physical connections" in html
+
+
+def test_simple_report_images_have_explicit_bounded_dimensions(tmp_path):
+    from desktop.services.inspection_reports import _simple_report_image_tag
+
+    image_path = tmp_path / "wide-panel.png"
+    Image.new("RGB", (1600, 900), "white").save(image_path)
+
+    html = _simple_report_image_tag(image_path)
+
+    assert "width='676' height='380'" in html
+    assert "src='file:" in html
 
 
 def test_pdf_export_creates_a_real_pdf_with_report_content(tmp_path, qapp):
