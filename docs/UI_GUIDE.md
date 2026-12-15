@@ -2,6 +2,17 @@
 
 Panel Guard AI uses a focused workspace: each inspection task has its own page. The inspection workspace is divided into **Photos, OCR, Reference, Review, Components, Visual AI and Reports**. You do not need to see every action at once.
 
+## Visual layout and navigation shell
+
+The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The default layout uses Segoe UI typography, charcoal surfaces, softly rounded grey cards and a blue welcome banner.
+
+The **Overview** welcome area contains project cards:
+- **Documentation** opens the repository's documentation folder.
+- **GitHub** opens the project repository.
+- **Discord** and **Support on Ko-fi** are shown as coming soon until official community/support URLs are published.
+
+The Settings page uses stacked configuration cards for inspection-data backup/restore, system diagnostics and optional local AI components. The diagnostic details remain available below the cards.
+
 ## Main navigation
 
 - **Overview** — see saved inspection and photo counts, open a recent inspection or start a new one.
