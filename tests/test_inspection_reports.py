@@ -51,7 +51,7 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
         "engine_path": "C:/private/tesseract.exe",
         "source_image": photo.name,
         "word_count": 2,
-        "text": "W101\\nK1",
+        "text": "W101\nK1",
         "words": [{"text": "W101"}, {"text": "K1"}],
         "limitations": ["OCR requires human review."],
     }), encoding="utf-8")
@@ -160,7 +160,7 @@ def test_build_inspection_report_collects_saved_analysis_and_summary(tmp_path, m
     photo_report = report["photos"][0]
     assert photo_report["filename"] == "photo-a.jpg"
     assert photo_report["dimensions"] == {"width": 320, "height": 200}
-    assert photo_report["ocr"]["text"] == "W101\\nK1"
+    assert photo_report["ocr"]["text"] == "W101\nK1"
     assert "engine_path" not in photo_report["ocr"]
     assert photo_report["reference_check"]["summary"]["review_count"] == 1
     assert photo_report["component_suggestions"]["proposal_count"] == 1
@@ -192,7 +192,7 @@ def test_report_includes_saved_reference_provenance_and_integrity_warning(tmp_pa
 
     folder, _photo, _results = _make_workspace(tmp_path, monkeypatch)
     source = tmp_path / "approved-wire-list.csv"
-    source.write_text("expected_label,description\\nW101,Supply\\nW102,Control\\n", encoding="utf-8")
+    source.write_text("expected_label,description\nW101,Supply\nW102,Control\n", encoding="utf-8")
     saved_path, metadata = import_reference_document(source, folder)
 
     report = build_inspection_report("inspection-demo")
@@ -209,7 +209,7 @@ def test_report_includes_saved_reference_provenance_and_integrity_warning(tmp_pa
     assert payload["reference_document"]["sha256"] == metadata["sha256"]
     assert str(tmp_path) not in portable.read_text(encoding="utf-8")
 
-    saved_path.write_text("expected_label\\nCHANGED\\n", encoding="utf-8")
+    saved_path.write_text("expected_label\nCHANGED\n", encoding="utf-8")
     tampered_report = build_inspection_report("inspection-demo")
     assert tampered_report["reference_document"] is None
     assert any("could not be verified" in warning for warning in tampered_report["warnings"])
@@ -273,7 +273,7 @@ def test_pdf_export_creates_a_real_pdf_with_report_content(tmp_path, qapp):
                 "engine": "Tesseract",
                 "engine_version": "5.4",
                 "word_count": 2,
-                "text": "W101\\nK1",
+                "text": "W101\nK1",
             },
             "_source_path": "",
             "reference_check": None,
