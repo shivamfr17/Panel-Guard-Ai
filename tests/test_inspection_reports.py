@@ -11,6 +11,7 @@ from desktop.services.inspection_reports import (
     export_inspection_json,
     export_inspection_pdf,
     render_inspection_report_html,
+    render_simple_inspection_report_html,
     save_component_suggestions,
 )
 
@@ -263,6 +264,40 @@ def test_component_suggestions_are_persisted_for_future_reports(tmp_path):
     assert payload["proposals"][0]["display_name"] == "MCB"
     assert payload["overlay_image"] == overlay.name
     assert payload["review_required"] is True
+
+
+def test_simple_pdf_report_starts_with_plain_language_summary_and_photos():
+    report = {
+        "generated_at_utc": "2026-12-15T12:00:00+00:00",
+        "inspection": {"title": "Main MCC Panel"},
+        "summary": {
+            "photograph_count": 1,
+            "expected_labels": 3,
+            "labels_found_in_ocr": 2,
+            "labels_to_review": 1,
+            "reference_checks_completed": 1,
+        },
+        "photos": [{
+            "filename": "panel.jpg",
+            "ocr": {"word_count": 12},
+            "reference_check": {
+                "summary": {"expected_count": 3, "matched_count": 2, "review_count": 1},
+                "results": [
+                    {"expected_label": "W101", "status": "MATCHED"},
+                    {"expected_label": "W102", "status": "NOT_FOUND_IN_OCR_REVIEW"},
+                ],
+                "unmatched_ocr_lines": ["K1"],
+            },
+        }],
+        "warnings": [],
+    }
+
+    html = render_simple_inspection_report_html(report)
+    assert "RESULT AT A GLANCE" in html
+    assert "2/3" in html
+    assert "CHECK PHOTO" in html
+    assert "Look for this label yourself" in html
+    assert "does not verify physical connections" in html
 
 
 def test_pdf_export_creates_a_real_pdf_with_report_content(tmp_path, qapp):
