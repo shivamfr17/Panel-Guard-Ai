@@ -8,7 +8,7 @@ from typing import Any
 from desktop.services.image_store import inspection_root
 
 
-CURRENT_SCHEMA_VERSION = 2
+CURRENT_SCHEMA_VERSION = 3
 QC_REVIEW_STATUSES = {"OPEN", "REVIEWED"}
 
 
@@ -107,6 +107,41 @@ def initialize_database() -> None:
                     """
                 )
                 connection.execute("PRAGMA user_version = 2")
+                connection.commit()
+            except Exception:
+                connection.rollback()
+                raise
+
+        # Version 3 stores independent human decisions for individual VLM observations.
+        if current_version < 3:
+            connection.execute("BEGIN IMMEDIATE")
+            try:
+                connection.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS vision_observation_reviews (
+                        inspection_id TEXT NOT NULL,
+                        photo_filename TEXT NOT NULL,
+                        observation_id TEXT NOT NULL,
+                        observation_fingerprint TEXT NOT NULL,
+                        status TEXT NOT NULL CHECK (status IN ('OPEN', 'CONFIRMED', 'DISMISSED')),
+                        reviewer TEXT NOT NULL DEFAULT '',
+                        note TEXT NOT NULL DEFAULT '',
+                        reviewed_at TEXT,
+                        created_at TEXT NOT NULL,
+                        updated_at TEXT NOT NULL,
+                        PRIMARY KEY (inspection_id, photo_filename, observation_id),
+                        FOREIGN KEY (inspection_id) REFERENCES inspections(id)
+                            ON DELETE CASCADE
+                    )
+                    """
+                )
+                connection.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_vision_observation_reviews_inspection
+                    ON vision_observation_reviews(inspection_id, photo_filename, status)
+                    """
+                )
+                connection.execute("PRAGMA user_version = 3")
                 connection.commit()
             except Exception:
                 connection.rollback()
@@ -278,6 +313,106 @@ def list_qc_finding_reviews(
                 FROM qc_finding_reviews
                 WHERE inspection_id = ? AND photo_filename = ?
                 ORDER BY finding_id
+                """,
+                (inspection_id, clean_photo),
+            ).fetchall()
+    return [dict(row) for row in rows]
+
+
+VISION_REVIEW_STATUSES = {"OPEN", "CONFIRMED", "DISMISSED"}
+
+
+def save_vision_observation_review(
+    inspection_id: str,
+    photo_filename: str,
+    observation_id: str,
+    observation_fingerprint: str,
+    *,
+    status: str = "CONFIRMED",
+    reviewer: str = "",
+    note: str = "",
+) -> dict[str, Any]:
+    """Upsert an auditable human decision for one fingerprinted VLM observation."""
+    clean_photo = Path(str(photo_filename).replace("\\", "/")).name.strip()
+    clean_observation = str(observation_id).strip()
+    fingerprint = str(observation_fingerprint).strip().lower()
+    clean_status = str(status).strip().upper()
+    clean_reviewer = str(reviewer).strip()
+    clean_note = str(note).strip()
+
+    if not clean_photo or len(clean_photo) > 255:
+        raise ValueError("A valid photograph filename is required.")
+    if not clean_observation or len(clean_observation) > 100:
+        raise ValueError("A valid visual observation ID is required.")
+    if len(fingerprint) != 64 or any(char not in "0123456789abcdef" for char in fingerprint):
+        raise ValueError("Observation fingerprint must be a SHA-256 hex digest.")
+    if clean_status not in VISION_REVIEW_STATUSES:
+        raise ValueError("Visual review status must be OPEN, CONFIRMED or DISMISSED.")
+    if len(clean_reviewer) > 100:
+        raise ValueError("Reviewer name must be 100 characters or fewer.")
+    if len(clean_note) > 2000:
+        raise ValueError("Review note must be 2,000 characters or fewer.")
+
+    now = _utc_now()
+    reviewed_at = now if clean_status != "OPEN" else None
+    with _connect() as connection:
+        connection.execute(
+            """
+            INSERT INTO vision_observation_reviews (
+                inspection_id, photo_filename, observation_id, observation_fingerprint,
+                status, reviewer, note, reviewed_at, created_at, updated_at
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            ON CONFLICT (inspection_id, photo_filename, observation_id) DO UPDATE SET
+                observation_fingerprint = excluded.observation_fingerprint,
+                status = excluded.status,
+                reviewer = excluded.reviewer,
+                note = excluded.note,
+                reviewed_at = excluded.reviewed_at,
+                updated_at = excluded.updated_at
+            """,
+            (
+                inspection_id, clean_photo, clean_observation, fingerprint,
+                clean_status, clean_reviewer, clean_note, reviewed_at, now, now,
+            ),
+        )
+        row = connection.execute(
+            """
+            SELECT inspection_id, photo_filename, observation_id, observation_fingerprint,
+                   status, reviewer, note, reviewed_at, created_at, updated_at
+            FROM vision_observation_reviews
+            WHERE inspection_id = ? AND photo_filename = ? AND observation_id = ?
+            """,
+            (inspection_id, clean_photo, clean_observation),
+        ).fetchone()
+    return dict(row)
+
+
+def list_vision_observation_reviews(
+    inspection_id: str,
+    photo_filename: str | None = None,
+) -> list[dict[str, Any]]:
+    """Read saved VLM observation decisions, optionally limited to one photo."""
+    with _connect() as connection:
+        if photo_filename is None:
+            rows = connection.execute(
+                """
+                SELECT inspection_id, photo_filename, observation_id, observation_fingerprint,
+                       status, reviewer, note, reviewed_at, created_at, updated_at
+                FROM vision_observation_reviews
+                WHERE inspection_id = ?
+                ORDER BY photo_filename, observation_id
+                """,
+                (inspection_id,),
+            ).fetchall()
+        else:
+            clean_photo = Path(str(photo_filename).replace("\\", "/")).name
+            rows = connection.execute(
+                """
+                SELECT inspection_id, photo_filename, observation_id, observation_fingerprint,
+                       status, reviewer, note, reviewed_at, created_at, updated_at
+                FROM vision_observation_reviews
+                WHERE inspection_id = ? AND photo_filename = ?
+                ORDER BY observation_id
                 """,
                 (inspection_id, clean_photo),
             ).fetchall()
