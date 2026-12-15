@@ -64,6 +64,8 @@ def save_component_suggestions(
     proposals: list[Any],
     output_dir: str | Path,
     overlay_path: str | Path | None = None,
+    *,
+    detector_name: str = "Unknown",
 ) -> Path:
     """Persist unconfirmed component proposals so reports can include them after restart."""
     source = Path(image_path)
@@ -91,6 +93,7 @@ def save_component_suggestions(
         "source_image": source.name,
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "proposal_count": len(serialized),
+        "detector": str(detector_name).strip() or "Unknown",
         "proposals": serialized,
         "overlay_image": Path(overlay_path).name if overlay_path else None,
         "review_required": True,
