@@ -1,15 +1,8 @@
 name: Build Windows installer
 
 on:
+  # Installer builds are manual until the desktop workflow and model packaging are accepted.
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - "desktop/**"
-      - "requirements.txt"
-      - "requirements-build.txt"
-      - "packaging/**"
-      - ".github/workflows/windows-installer.yml"
 
 permissions:
   contents: read
