@@ -100,6 +100,23 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
         qapp.processEvents()
 
 
+def test_dashboard_recent_inspection_opens_on_double_click(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    opened = []
+    monkeypatch.setattr(main_window, "list_inspections", lambda limit=500: [{
+        "id": "inspection-recent", "title": "Recent MCC", "photo_count": 2,
+        "status": "IN_PROGRESS", "created_at": "2026-12-15T10:00:00+00:00",
+    }])
+    page = main_window.DashboardPage(lambda: None, lambda: None, opened.append)
+    try:
+        assert page.recent_table.item(0, 0).data(main_window.Qt.ItemDataRole.UserRole) == "inspection-recent"
+        page.recent_table.cellDoubleClicked.emit(0, 0)
+        assert opened == ["inspection-recent"]
+    finally:
+        page.close()
+
+
 def test_history_open_button_resumes_selected_inspection(monkeypatch, qapp):
     from desktop.app import main_window
 
