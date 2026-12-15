@@ -287,3 +287,9 @@ def test_restore_refuses_unknown_database_tables_with_existing_rows(tmp_path, mo
     finally:
         connection.close()
     assert row == ("keep this record",)
+
+
+def test_empty_profile_rejects_orphaned_sqlite_sidecars(tmp_path):
+    database = tmp_path / "panel_guard.sqlite3"
+    Path(str(database) + "-wal").write_bytes(b"stale wal")
+    assert not backup_restore._is_empty_existing_database(database)
