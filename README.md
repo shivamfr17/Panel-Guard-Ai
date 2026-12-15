@@ -43,6 +43,10 @@ The desktop app uses a focused, one-task-at-a-time workflow. Main navigation con
 
 Run OCR on the selected photo, process all photos with batch OCR, or use **Process entire inspection** to run OCR, optional CSV/XLSX reference comparison and deterministic QC in one background workflow. Individual photo and stage failures do not stop the remaining work; a local batch summary records completion and issues. Export a simple, photo-first PDF with a plain-language summary, original and colour-coded photographs, expected-label results and clear next steps. Export JSON for the detailed technical/audit record. Reports collect only analyses saved locally for the selected inspection; they do not silently rerun models. Deterministic QC review rules can flag low OCR engine scores, repeated OCR lines, expected reference labels not found and unmatched OCR lines. These are prompts for human review, not confirmed defects or electrical-safety findings. Individual prompts can be marked reviewed or reopened with reviewer notes; decisions are stored in the local, versioned SQLite database and appear in future reports. Evidence fingerprints prevent old decisions from being applied to changed findings.
 
+## Backup and restore
+
+Open **Settings → Inspection data** to create a portable ZIP backup or restore one. A backup includes a consistent SQLite snapshot, original photographs, reference files and saved inspection results, with a SHA-256 checksum for each file. Restore validates the archive and database before writing anything and is allowed only into an empty Panel Guard AI profile; it will not merge with or overwrite existing inspections. Backup archives are not encrypted, so store them somewhere protected like the original inspection data. See [security and privacy notes](docs/SECURITY_PRIVACY.md).
+
 ## Safety boundary
 
 Panel Guard AI is an inspection aid. It reports visible observations and discrepancies for human review. A photograph cannot establish electrical continuity, prove that a conductor is disconnected, or certify electrical safety. Uncertain findings must remain reviewable.
