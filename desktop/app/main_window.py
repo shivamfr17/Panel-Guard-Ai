@@ -705,9 +705,9 @@ class HardwareDiagnosticsPage(QWidget):
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(10)
 
-        title = QLabel("Settings")
+        title = QLabel("General Configuration")
         title.setObjectName("page_title")
-        subtitle = QLabel("Hardware, graphics acceleration and optional AI component status.")
+        subtitle = QLabel("Local inspection data, system compatibility and optional AI components.")
         subtitle.setObjectName("page_subtitle")
         layout.addWidget(title)
         layout.addWidget(subtitle)
@@ -721,9 +721,29 @@ class HardwareDiagnosticsPage(QWidget):
         layout.addLayout(action_row)
 
         self._backup_restore_worker = None
-        storage_panel, storage_layout = make_panel(
-            "Inspection data", "Create a portable backup or restore one into an empty app profile."
+
+        storage_panel = QFrame()
+        storage_panel.setObjectName("settings_card")
+        storage_layout = QHBoxLayout(storage_panel)
+        storage_layout.setContentsMargins(18, 14, 18, 14)
+        storage_layout.setSpacing(16)
+        storage_copy = QVBoxLayout()
+        storage_title = QLabel("Inspection data")
+        storage_title.setObjectName("panel_heading")
+        storage_description = QLabel(
+            "Create a portable backup or restore one into an empty app profile."
         )
+        storage_description.setObjectName("panel_hint")
+        storage_description.setWordWrap(True)
+        self.storage_status = QLabel(
+            "Backups include the local database and inspection files. Restore will not overwrite existing data."
+        )
+        self.storage_status.setWordWrap(True)
+        self.storage_status.setObjectName("muted")
+        storage_copy.addWidget(storage_title)
+        storage_copy.addWidget(storage_description)
+        storage_copy.addWidget(self.storage_status)
+
         storage_actions = QHBoxLayout()
         self.backup_button = QPushButton("Create backup")
         self.backup_button.setObjectName("secondary")
@@ -735,18 +755,54 @@ class HardwareDiagnosticsPage(QWidget):
         self.restore_button.clicked.connect(self._choose_backup_source)
         storage_actions.addWidget(self.backup_button)
         storage_actions.addWidget(self.restore_button)
-        storage_actions.addStretch(1)
-        storage_layout.addLayout(storage_actions)
-        self.storage_status = QLabel(
-            "Backups include the local database and inspection files. Restore will not overwrite existing data."
-        )
-        self.storage_status.setWordWrap(True)
-        self.storage_status.setObjectName("muted")
-        storage_layout.addWidget(self.storage_status)
+        storage_layout.addLayout(storage_copy, 1)
+        storage_layout.addLayout(storage_actions, 0)
         layout.addWidget(storage_panel)
 
+        system_row = QFrame()
+        system_row.setObjectName("settings_card")
+        system_row_layout = QHBoxLayout(system_row)
+        system_row_layout.setContentsMargins(18, 14, 18, 14)
+        system_row_copy = QVBoxLayout()
+        system_row_title = QLabel("System and graphics")
+        system_row_title.setObjectName("panel_heading")
+        system_row_description = QLabel(
+            "Refresh the hardware scan and check which local processing backends are ready."
+        )
+        system_row_description.setObjectName("panel_hint")
+        system_row_description.setWordWrap(True)
+        system_row_copy.addWidget(system_row_title)
+        system_row_copy.addWidget(system_row_description)
+        self.refresh_button = QPushButton("Refresh system check")
+        self.refresh_button.setObjectName("secondary")
+        self.refresh_button.clicked.connect(self.refresh)
+        system_row_layout.addLayout(system_row_copy, 1)
+        system_row_layout.addWidget(self.refresh_button, 0)
+        layout.addWidget(system_row)
+
+        ai_row = QFrame()
+        ai_row.setObjectName("settings_card")
+        ai_row_layout = QHBoxLayout(ai_row)
+        ai_row_layout.setContentsMargins(18, 14, 18, 14)
+        ai_copy = QVBoxLayout()
+        ai_title = QLabel("Optional local AI components")
+        ai_title.setObjectName("panel_heading")
+        ai_description = QLabel(
+            "YOLO, Grounding DINO and Qwen3-VL use local runtimes and model files. "
+            "They are not downloaded automatically."
+        )
+        ai_description.setObjectName("panel_hint")
+        ai_description.setWordWrap(True)
+        ai_copy.addWidget(ai_title)
+        ai_copy.addWidget(ai_description)
+        ai_state = QLabel("OPTIONAL")
+        ai_state.setObjectName("profile_status")
+        ai_row_layout.addLayout(ai_copy, 1)
+        ai_row_layout.addWidget(ai_state, 0)
+        layout.addWidget(ai_row)
+
         system_panel, system_layout = make_panel(
-            "System and graphics", "Detected hardware and available processing backends."
+            "System diagnostics", "Current hardware and local runtime status."
         )
         self.details = QTextEdit()
         self.details.setMinimumWidth(0)
