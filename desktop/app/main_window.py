@@ -104,6 +104,9 @@ QLineEdit#global_search:focus { border: 1px solid #8C8C8C; background: #3B3B3B; 
 QPushButton#nav_icon_button { background: transparent; color: #C8C8C8; border: 1px solid transparent; border-radius: 8px; text-align: center; padding: 5px; min-width: 38px; max-width: 42px; min-height: 38px; max-height: 42px; font-size: 15pt; }
 QPushButton#nav_icon_button:hover { background: #393939; color: #FFFFFF; }
 QPushButton#nav_icon_button:checked { background: #414141; color: #B8A8FF; border-left: 3px solid #A899F5; }
+QPushButton#nav_text_button { background: transparent; color: #C8C8C8; border: 1px solid transparent; border-radius: 8px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 10pt; }
+QPushButton#nav_text_button:hover { background: #393939; color: #FFFFFF; }
+QPushButton#nav_text_button:checked { background: #414141; color: #B8A8FF; border-left: 3px solid #A899F5; }
 QLabel#nav_section { color: #929292; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
 QFrame#rail_separator { background: #3A3A3A; border: none; max-height: 1px; }
 QLabel#side_note { color: #B8B8B8; background: #303030; border: 1px solid #424242; border-radius: 8px; padding: 10px; font-size: 9pt; }
@@ -711,14 +714,6 @@ class HardwareDiagnosticsPage(QWidget):
         subtitle.setObjectName("page_subtitle")
         layout.addWidget(title)
         layout.addWidget(subtitle)
-
-        action_row = QHBoxLayout()
-        action_row.addStretch(1)
-        self.refresh_button = QPushButton("Refresh system check")
-        self.refresh_button.setObjectName("secondary")
-        self.refresh_button.clicked.connect(self.refresh)
-        action_row.addWidget(self.refresh_button)
-        layout.addLayout(action_row)
 
         self._backup_restore_worker = None
 
