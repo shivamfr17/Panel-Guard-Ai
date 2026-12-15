@@ -52,10 +52,10 @@ def test_reference_result_uses_plain_language_not_internal_status_codes():
         "unmatched_ocr_lines": ["K1"],
     })
 
-    assert "Found in OCR" in html
-    assert "Not found — check photo" in html
+    assert "MATCHED — found in photo text" in html
+    assert "CHECK — not read clearly" in html
     assert "NOT_FOUND_IN_OCR_REVIEW" not in html
-    assert "does not mean a wire or component is physically missing" in html
+    assert "does not prove it is absent" in html
 
 
 def test_component_result_explains_when_no_suggestions_are_returned():
