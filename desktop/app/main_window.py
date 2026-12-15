@@ -2688,7 +2688,7 @@ class MainWindow(QMainWindow):
         status.setWordWrap(True)
         status.setMinimumWidth(0)
         self.statusBar().addWidget(status, 1)
-
+        self.navigate_to(0, record_history=False)
 
     def open_inspection(self, inspection_id: str) -> None:
         try:
