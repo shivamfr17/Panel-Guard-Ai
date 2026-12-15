@@ -106,6 +106,14 @@ def run_batch_inspection(
             "qc": None,
             "stage_errors": [],
         }
+        stem = image_path.stem
+        comparison_path = destination / f"{stem}_ocr_reference_comparison.json"
+        overlay_path = destination / f"{stem}_comparison_overlay.png"
+        qc_path = qc_review_file_path(image_path, destination)
+        # Old comparison imagery/results must not survive a new OCR attempt, including failures.
+        comparison_path.unlink(missing_ok=True)
+        overlay_path.unlink(missing_ok=True)
+        qc_path.unlink(missing_ok=True)
         if progress_callback:
             progress_callback("OCR", index, len(paths), image_path.name)
         try:
@@ -122,16 +130,8 @@ def run_batch_inspection(
             results.append(item)
             continue
 
-        stem = image_path.stem
-        comparison_path = destination / f"{stem}_ocr_reference_comparison.json"
-        overlay_path = destination / f"{stem}_comparison_overlay.png"
-        # A previous overlay belongs to older OCR/reference evidence and must not survive a rerun.
-        overlay_path.unlink(missing_ok=True)
-        qc_path = qc_review_file_path(image_path, destination)
-        # New OCR invalidates derived decisions/results for the previous evidence.
-        qc_path.unlink(missing_ok=True)
         if reference is None:
-            comparison_path.unlink(missing_ok=True)
+            pass
         else:
             try:
                 if progress_callback:
