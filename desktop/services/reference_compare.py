@@ -4,6 +4,7 @@ import csv
 import json
 import re
 from pathlib import Path
+from zipfile import BadZipFile
 from typing import Iterable
 
 LABEL_COLUMNS = ("expected_label", "wire_label", "label", "wire number", "wire_number")
@@ -42,9 +43,13 @@ def load_reference_labels(path: str | Path) -> list[dict]:
     elif suffix == ".xlsx":
         try:
             from openpyxl import load_workbook
+            from openpyxl.utils.exceptions import InvalidFileException
         except ImportError as exc:
             raise RuntimeError("Excel support is missing. Install project requirements again.") from exc
-        workbook = load_workbook(source, read_only=True, data_only=True)
+        try:
+            workbook = load_workbook(source, read_only=True, data_only=True)
+        except (OSError, ValueError, KeyError, BadZipFile, InvalidFileException) as exc:
+            raise ValueError(f"Could not read the XLSX reference file: {exc}") from exc
         try:
             sheet = workbook.active
             rows = sheet.iter_rows(values_only=True)
