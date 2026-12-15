@@ -81,6 +81,98 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
         qapp.processEvents()
 
 
+def test_history_open_button_resumes_selected_inspection(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    opened = []
+    rows = [{
+        "id": "inspection-1", "title": "Panel A", "photo_count": 1,
+        "status": "IN_PROGRESS", "created_at": "2026-12-15T10:00:00+00:00",
+    }]
+    monkeypatch.setattr(main_window, "list_inspections", lambda limit=500: rows)
+    page = main_window.InspectionHistoryPage(lambda inspection_id: opened.append(inspection_id))
+    try:
+        assert not page.open_button.isEnabled()
+        page.records.selectRow(0)
+        assert page.open_button.isEnabled()
+        page.open_button.click()
+        assert opened == ["inspection-1"]
+    finally:
+        page.close()
+
+
+def test_load_inspection_restores_photos_and_saved_analysis(tmp_path, monkeypatch, qapp):
+    import json
+    from desktop.app import main_window
+
+    folder = tmp_path / "inspection-1"
+    originals = folder / "originals"
+    results = folder / "results"
+    originals.mkdir(parents=True)
+    results.mkdir()
+    photo = originals / "panel-photo.jpg"
+    photo.write_bytes(b"photo-placeholder")
+    ocr_path = results / "panel-photo_ocr.json"
+    ocr_payload = {
+        "schema_version": 1, "engine": "Tesseract", "engine_version": "5",
+        "word_count": 1, "text": "W101",
+        "words": [{"text": "W101", "confidence": 95, "block": 1, "paragraph": 1, "line": 1}],
+    }
+    ocr_path.write_text(json.dumps(ocr_payload), encoding="utf-8")
+    comparison_path = results / "panel-photo_ocr_reference_comparison.json"
+    comparison_payload = {
+        "summary": {"expected_count": 1, "matched_count": 1, "review_count": 0,
+                    "unmatched_ocr_line_count": 0},
+        "results": [{"expected_label": "W101", "status": "MATCHED", "ocr_lines": ["W101"]}],
+        "unmatched_ocr_lines": [],
+    }
+    comparison_path.write_text(json.dumps(comparison_payload), encoding="utf-8")
+    component_path = results / "panel-photo_component_suggestions.json"
+    component_path.write_text(json.dumps({
+        "proposal_count": 1, "proposals": [{"display_name": "Contactor",
+        "predicted_phrase": "contactor", "confidence": 0.8}],
+    }), encoding="utf-8")
+    reference_path = folder / "references" / "wire-list.csv"
+    reference_path.parent.mkdir()
+    reference_path.write_text("expected_label\\nW101\\n", encoding="utf-8")
+
+    monkeypatch.setattr(main_window, "list_inspections", lambda limit=500: [{
+        "id": "inspection-1", "title": "Main MCC Panel", "folder_path": str(folder),
+        "photo_count": 1, "status": "IN_PROGRESS",
+    }])
+    monkeypatch.setattr(main_window, "list_inspection_photos", lambda inspection_id: [
+        {"original_path": str(photo), "filename": photo.name, "imported_at": "2026-12-15"},
+    ])
+    monkeypatch.setattr(
+        main_window, "load_reference_document",
+        lambda workspace: (reference_path, {"label_count": 1}),
+    )
+    monkeypatch.setattr(main_window, "load_vision_review", lambda path: None)
+    monkeypatch.setattr(main_window, "load_qc_review", lambda path: None)
+    monkeypatch.setattr(main_window, "list_qc_finding_reviews", lambda *args: [])
+
+    page = main_window.NewInspectionPage()
+    try:
+        loaded = page.load_inspection("inspection-1")
+        image_key = str(photo.resolve())
+        assert loaded == 1
+        assert page.active_inspection_id == "inspection-1"
+        assert page.current_inspection_title == "Main MCC Panel"
+        assert page.title_input.text() == "Main MCC Panel"
+        assert page.file_list.count() == 1
+        assert page.file_list.item(0).data(main_window.Qt.ItemDataRole.UserRole) == image_key
+        assert page.ocr_results_by_image[image_key] == str(ocr_path)
+        assert "W101" in page.ocr_html_by_image[image_key]
+        assert image_key in page.comparison_output_by_image
+        assert "Contactor" in page.component_output_by_image[image_key]
+        assert page.reference_path == reference_path
+        assert page.ocr_button.isEnabled()
+        assert page.full_batch_button.isEnabled()
+        assert page.export_json_button.isEnabled()
+    finally:
+        page.close()
+
+
 def test_history_search_filters_rows(monkeypatch, qapp):
     from desktop.app import main_window
 
