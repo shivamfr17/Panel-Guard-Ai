@@ -367,25 +367,25 @@ class DashboardPage(QWidget):
         link_row = QHBoxLayout()
         link_row.setSpacing(12)
         link_row.addWidget(DashboardLinkCard(
-            "▱", "Documentation", "Installation, user guide and troubleshooting.",
+            "book-open", "Documentation", "Installation, user guide and troubleshooting.",
             "Open documentation",
             lambda: QDesktopServices.openUrl(QUrl(
                 "https://github.com/shivamfr17/Panel-Guard-Ai/tree/main/docs"
             )),
         ))
         link_row.addWidget(DashboardLinkCard(
-            "◉", "GitHub", "Explore source code, releases and project updates.",
+            "github", "GitHub", "Explore source code, releases and project updates.",
             "Open repository",
             lambda: QDesktopServices.openUrl(QUrl(
                 "https://github.com/shivamfr17/Panel-Guard-Ai"
             )),
         ))
         link_row.addWidget(DashboardLinkCard(
-            "◌", "Discord", "Community chat and project support.",
+            "discord", "Discord", "Community chat and project support.",
             "", coming_soon=True,
         ))
         link_row.addWidget(DashboardLinkCard(
-            "♡", "Support on Ko-fi", "Help support continued development.",
+            "kofi", "Support on Ko-fi", "Help support continued development.",
             "", coming_soon=True,
         ))
         hero_layout.addLayout(link_row)
@@ -406,9 +406,11 @@ class DashboardPage(QWidget):
         favorites_layout.addWidget(favorites_title)
         favorites_layout.addWidget(favorites_note)
         favorite_actions = QHBoxLayout()
-        favorite_new = QPushButton("＋  New inspection")
+        favorite_new = QPushButton("New inspection")
+        set_button_icon(favorite_new, "image-plus")
         favorite_new.clicked.connect(on_new_inspection)
         favorite_history = QPushButton("Inspection history")
+        set_button_icon(favorite_history, "clock-arrow-up")
         favorite_history.setObjectName("secondary")
         favorite_history.clicked.connect(on_history)
         favorite_actions.addWidget(favorite_new)
@@ -457,6 +459,7 @@ class DashboardPage(QWidget):
         header_actions = QHBoxLayout()
         header_actions.addStretch(1)
         view_all = QPushButton("View history")
+        set_button_icon(view_all, "external-link")
         view_all.setObjectName("secondary")
         view_all.clicked.connect(on_history)
         header_actions.addWidget(view_all)
@@ -483,10 +486,12 @@ class DashboardPage(QWidget):
         quick_panel, quick_layout = make_panel(
             "Quick actions", "Open the task you need."
         )
-        new_button = QPushButton("＋   New inspection")
+        new_button = QPushButton("New inspection")
+        set_button_icon(new_button, "image-plus")
         new_button.setMinimumHeight(40)
         new_button.clicked.connect(on_new_inspection)
-        history_button = QPushButton("▤   Browse history")
+        history_button = QPushButton("Browse history")
+        set_button_icon(history_button, "clock-arrow-up")
         history_button.setObjectName("secondary")
         history_button.setMinimumHeight(38)
         history_button.clicked.connect(on_history)
