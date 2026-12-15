@@ -727,237 +727,151 @@ class NewInspectionPage(QWidget):
         summary.addStretch(1)
         root.addLayout(summary)
 
-        workspace = QSplitter(Qt.Orientation.Horizontal)
-        workspace.setChildrenCollapsible(False)
+        # A focused, one-task-per-page workspace replaces the crowded three-column layout.
+        self.feature_tabs = QTabWidget()
+        self.feature_tabs.setDocumentMode(True)
+        self.feature_tabs.setMovable(False)
+        self.feature_tabs.setTabPosition(QTabWidget.TabPosition.North)
 
-        photo_panel, photo_layout = make_panel("Photographs", "Select a photo to preview it.")
-        self.file_list = QListWidget()
-        self.file_list.setMinimumWidth(165)
-        self.file_list.currentItemChanged.connect(self.show_preview)
-        self.add_button = QPushButton("＋   Add photos")
-        self.add_button.clicked.connect(self.add_photographs)
-        self.batch_ocr_button = QPushButton("Read all photos (OCR)")
-        self.batch_ocr_button.setObjectName("secondary")
-        self.batch_ocr_button.setToolTip(
-            "Run OCR on every imported photograph. Individual failures will not stop the batch."
+        def feature_page(title: str, description: str):
+            page = QWidget()
+            page_layout = QVBoxLayout(page)
+            page_layout.setContentsMargins(18, 16, 18, 16)
+            page_layout.setSpacing(12)
+            heading = QLabel(title)
+            heading.setObjectName("page_title")
+            subtitle = QLabel(description)
+            subtitle.setObjectName("page_subtitle")
+            subtitle.setWordWrap(True)
+            page_layout.addWidget(heading)
+            page_layout.addWidget(subtitle)
+            return page, page_layout
+
+        def add_feature_action(layout, button, hint: str = ""):
+            button.setMinimumHeight(42)
+            button.setMaximumWidth(420)
+            layout.addWidget(button)
+            if hint:
+                note = QLabel(hint)
+                note.setObjectName("muted")
+                note.setWordWrap(True)
+                note.setMaximumWidth(760)
+                layout.addWidget(note)
+
+        # 1. Photos: import and choose the photograph. No analysis controls here.
+        photos_page, photos_layout = feature_page(
+            "Photographs", "Add the panel photographs you want to inspect. Select one image to preview it."
         )
-        self.batch_ocr_button.setEnabled(False)
-        self.batch_ocr_button.clicked.connect(self.run_batch_ocr)
+        photo_workspace = QSplitter(Qt.Orientation.Horizontal)
+        photo_workspace.setChildrenCollapsible(False)
+        photo_panel, photo_layout = make_panel("Your photographs", "Select an image from this list.")
+        self.file_list = QListWidget()
+        self.file_list.setMinimumWidth(180)
+        self.file_list.currentItemChanged.connect(self.show_preview)
+        self.add_button = QPushButton("＋   Add photographs")
+        self.add_button.clicked.connect(self.add_photographs)
         photo_layout.addWidget(self.file_list, 1)
         photo_layout.addWidget(self.add_button)
-        photo_layout.addWidget(self.batch_ocr_button)
-        workspace.addWidget(photo_panel)
+        photo_workspace.addWidget(photo_panel)
 
         preview_panel, preview_layout = make_panel(
-            "Photo review", "Switch between your untouched original and the colour-coded comparison."
+            "Photo preview", "The original image is preserved. Marked results are shown on their own review page."
         )
         self.selected_label = QLabel("No photograph selected")
         self.selected_label.setObjectName("muted")
-        preview_modes = QHBoxLayout()
-        self.original_preview_button = QPushButton("Original photo")
-        self.original_preview_button.setObjectName("secondary")
-        self.original_preview_button.setCheckable(True)
-        self.original_preview_button.clicked.connect(lambda: self._set_preview_mode("original"))
-        self.marked_preview_button = QPushButton("Colour-coded result")
-        self.marked_preview_button.setObjectName("secondary")
-        self.marked_preview_button.setCheckable(True)
-        self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
-        preview_modes.addWidget(self.original_preview_button)
-        preview_modes.addWidget(self.marked_preview_button)
-        preview_modes.addStretch(1)
-        preview_layout.addWidget(self.selected_label)
-        preview_layout.addLayout(preview_modes)
-        self.preview_legend = QLabel(
-            "<span style='color:#23A662;font-weight:700'>■ MATCHED</span> &nbsp; "
-            "<span style='color:#DC4848;font-weight:700'>■ NOT IN LIST</span> &nbsp; "
-            "<span style='color:#EB992A;font-weight:700'>■ CHECK</span>"
-        )
-        self.preview_legend.setTextFormat(Qt.TextFormat.RichText)
-        self.preview_legend.setWordWrap(True)
-        preview_layout.addWidget(self.preview_legend)
         self.preview = QLabel("Add a cabinet photograph to begin.")
         self.preview.setObjectName("preview_frame")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumSize(300, 240)
+        self.preview.setMinimumSize(300, 260)
         self.preview.setWordWrap(True)
+        preview_layout.addWidget(self.selected_label)
         preview_layout.addWidget(self.preview, 1)
-        workspace.addWidget(preview_panel)
+        photo_workspace.addWidget(preview_panel)
+        photo_workspace.setStretchFactor(0, 1)
+        photo_workspace.setStretchFactor(1, 3)
+        photo_workspace.setSizes([260, 760])
+        photos_layout.addWidget(photo_workspace, 1)
+        self.feature_tabs.addTab(photos_page, "01  Photos")
 
-        tools_panel, tools_layout = make_panel("Inspection tools", "Run the checks you need.")
-        # The tool list is taller than the available workspace on common laptop screens.
-        # Keep every action at a readable height and scroll the tool column instead of
-        # allowing Qt's layout engine to compress buttons until their labels overlap.
-        tools_scroll = QScrollArea()
-        tools_scroll.setObjectName("inspection_tools_scroll")
-        tools_scroll.setWidgetResizable(True)
-        tools_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        tools_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        tools_content = QWidget()
-        tool_content_layout = QVBoxLayout(tools_content)
-        tool_content_layout.setContentsMargins(0, 0, 5, 0)
-        tool_content_layout.setSpacing(8)
-        tools_scroll.setWidget(tools_content)
-        tools_layout.addWidget(tools_scroll, 1)
-        tools_panel.setMinimumWidth(265)
-        self.ocr_button = QPushButton("Read text (OCR)")
+        # 2. OCR: one task, one result area.
+        ocr_page, ocr_layout = feature_page(
+            "Read text (OCR)", "Extract visible text from the selected photograph, or process every photograph."
+        )
+        self.ocr_button = QPushButton("Read selected photo")
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
+        self.batch_ocr_button = QPushButton("Read all photos")
+        self.batch_ocr_button.setObjectName("secondary")
+        self.batch_ocr_button.setToolTip("Run OCR on every imported photograph.")
+        self.batch_ocr_button.setEnabled(False)
+        self.batch_ocr_button.clicked.connect(self.run_batch_ocr)
         self.full_batch_button = QPushButton("Process entire inspection")
-        self.full_batch_button.setToolTip(
-            "Run OCR, optional reference comparison, and QC across every imported photo. "
-            "One photo or stage failing will not stop the rest."
-        )
+        self.full_batch_button.setToolTip("Run OCR, reference comparison when configured, and QC across every photo.")
         self.full_batch_button.clicked.connect(self.run_full_batch_inspection)
         self.full_batch_button.setEnabled(False)
-        tool_content_layout.addWidget(self.full_batch_button)
-        self.reference_button = QPushButton("Choose CSV / Excel")
+        add_feature_action(ocr_layout, self.ocr_button, "Reads text and saves word positions and OCR confidence.")
+        add_feature_action(ocr_layout, self.batch_ocr_button, "Use this when you want OCR on every imported photograph.")
+        add_feature_action(ocr_layout, self.full_batch_button, "Runs the complete available workflow for all photographs.")
+        self.results = QTextEdit()
+        self.results.setReadOnly(True)
+        self.results.setPlaceholderText("OCR results will appear here after you run text recognition.")
+        ocr_results_panel, ocr_results_layout = make_panel("Extracted text", "Results for the selected photograph.")
+        ocr_results_layout.addWidget(self.results)
+        ocr_layout.addWidget(ocr_results_panel, 1)
+        self.feature_tabs.addTab(ocr_page, "02  OCR")
+
+        # 3. Reference comparison.
+        reference_page, reference_layout = feature_page(
+            "Reference comparison", "Compare OCR text with your approved CSV or Excel label list."
+        )
+        self.reference_button = QPushButton("Choose CSV / Excel reference")
         self.reference_button.setObjectName("secondary")
         self.reference_button.clicked.connect(self.choose_reference)
-        self.compare_button = QPushButton("Compare labels")
+        self.compare_button = QPushButton("Compare selected photo")
         self.compare_button.setObjectName("secondary")
         self.compare_button.clicked.connect(self.compare_reference)
         self.compare_button.setEnabled(False)
-        qc_title = QLabel("DETERMINISTIC QC")
-        qc_title.setObjectName("metric_label")
-        tool_content_layout.addWidget(qc_title)
-        self.qc_button = QPushButton("Run QC review")
+        add_feature_action(reference_layout, self.reference_button, "The reference file is copied into this inspection and checked for integrity.")
+        add_feature_action(reference_layout, self.compare_button, "Run OCR first, then compare the extracted labels.")
+        self.comparison_results = QTextEdit()
+        self.comparison_results.setReadOnly(True)
+        self.comparison_results.setPlaceholderText("Choose a reference file to begin.")
+        ref_results_panel, ref_results_layout = make_panel("Comparison result", "Matched, unmatched and uncertain labels.")
+        ref_results_layout.addWidget(self.comparison_results)
+        reference_layout.addWidget(ref_results_panel, 1)
+        self.feature_tabs.addTab(reference_page, "03  Reference")
+
+        # 4. QC review.
+        review_page, review_layout = feature_page(
+            "Quality review", "Review automated prompts. A prompt is not a confirmed defect."
+        )
+        self.qc_button = QPushButton("Run quality review")
         self.qc_button.setObjectName("secondary")
         self.qc_button.setToolTip("Apply transparent review rules to saved OCR and reference results.")
         self.qc_button.clicked.connect(self.run_qc_review)
         self.qc_button.setEnabled(False)
-        tool_content_layout.addWidget(self.qc_button)
-        self.component_button = QPushButton("Suggest components")
-        self.component_button.setObjectName("subtle")
-        self.component_button.clicked.connect(self.run_component_scan)
-        self.component_button.setEnabled(False)
-        self.vision_button = QPushButton("Review photo with Qwen3-VL")
-        self.vision_button.setObjectName("subtle")
-        self.vision_button.setToolTip(
-            "Send a resized copy of this photo to the local Ollama service. No cloud service or automatic model download is used."
-        )
-        self.vision_button.clicked.connect(self.run_vision_review)
-        self.vision_button.setEnabled(False)
-
-        tool_content_layout.addWidget(self.ocr_button)
-        line = QFrame()
-        line.setFrameShape(QFrame.Shape.HLine)
-        line.setStyleSheet("color: #394247;")
-        tool_content_layout.addWidget(line)
-        reference_title = QLabel("REFERENCE CHECK")
-        reference_title.setObjectName("metric_label")
-        tool_content_layout.addWidget(reference_title)
-        tool_content_layout.addWidget(self.reference_button)
-        tool_content_layout.addWidget(self.compare_button)
-        tool_content_layout.addWidget(qc_title)
-        tool_content_layout.addWidget(self.qc_button)
-        line2 = QFrame()
-        line2.setFrameShape(QFrame.Shape.HLine)
-        line2.setStyleSheet("color: #394247;")
-        tool_content_layout.addWidget(line2)
-        optional_title = QLabel("OPTIONAL AI")
-        optional_title.setObjectName("metric_label")
-        tool_content_layout.addWidget(optional_title)
-        tool_content_layout.addWidget(self.component_button)
-        tool_content_layout.addWidget(self.vision_button)
-        optional_note = QLabel(
-            "Grounding DINO needs local files. Qwen3-VL needs Ollama + qwen3-vl:2b. Both are suggestions only."
-        )
-        optional_note.setWordWrap(True)
-        optional_note.setObjectName("muted")
-        tool_content_layout.addWidget(optional_note)
-        report_line = QFrame()
-        report_line.setFrameShape(QFrame.Shape.HLine)
-        report_line.setStyleSheet("color: #394247;")
-        tool_content_layout.addWidget(report_line)
-        report_title = QLabel("EXPORT REPORT")
-        report_title.setObjectName("metric_label")
-        tool_content_layout.addWidget(report_title)
-        self.export_pdf_button = QPushButton("Export PDF report")
-        self.export_pdf_button.setObjectName("secondary")
-        self.export_pdf_button.setEnabled(False)
-        self.export_pdf_button.clicked.connect(lambda: self.export_active_report("pdf"))
-        tool_content_layout.addWidget(self.export_pdf_button)
-        self.export_json_button = QPushButton("Export JSON report")
-        self.export_json_button.setObjectName("secondary")
-        self.export_json_button.setEnabled(False)
-        self.export_json_button.clicked.connect(lambda: self.export_active_report("json"))
-        for tool_button in (
-            self.full_batch_button, self.reference_button, self.compare_button,
-            self.qc_button, self.component_button, self.vision_button, self.ocr_button,
-            self.export_pdf_button, self.export_json_button,
-        ):
-            tool_button.setMinimumHeight(40)
-
-        tool_content_layout.addWidget(self.export_json_button)
-        tool_content_layout.addStretch(1)
-        workspace.addWidget(tools_panel)
-
-        workspace.setStretchFactor(0, 1)
-        workspace.setStretchFactor(1, 3)
-        workspace.setStretchFactor(2, 1)
-        workspace.setSizes([205, 590, 270])
-        root.addWidget(workspace, 3)
-
-        result_panel = QFrame()
-        result_panel.setObjectName("panel")
-        result_layout = QVBoxLayout(result_panel)
-        result_layout.setContentsMargins(10, 8, 10, 10)
-        result_layout.setSpacing(6)
-        result_heading = QLabel("Results")
-        result_heading.setObjectName("panel_heading")
-        result_layout.addWidget(result_heading)
-
-        self.result_tabs = QTabWidget()
-        self.result_tabs.setDocumentMode(True)
-        self.results = QTextEdit()
-        self.results.setReadOnly(True)
-        self.results.setPlaceholderText("Read text from a photo to see the OCR result here.")
-        self.comparison_results = QTextEdit()
-        self.comparison_results.setReadOnly(True)
-        self.comparison_results.setPlaceholderText("Choose a reference file and compare after OCR.")
-        self.component_results = QTextEdit()
-        self.component_results.setReadOnly(True)
-        self.component_results.setPlaceholderText("Optional component suggestions will appear here.")
-        self.vision_results = QTextEdit()
-        self.vision_results.setReadOnly(True)
-        self.vision_results.setPlaceholderText(
-            "Run a local Qwen3-VL review to see visual observations and text cross-checks."
-        )
+        add_feature_action(review_layout, self.qc_button, "Checks low OCR scores, repeated lines and reference mismatches.")
         self.qc_review_widget = QWidget()
         qc_layout = QVBoxLayout(self.qc_review_widget)
-        qc_layout.setContentsMargins(8, 8, 8, 8)
-        qc_layout.setSpacing(6)
-        self.qc_review_summary = QLabel(
-            "Run QC review after OCR. Select an individual prompt to record a review decision."
-        )
+        qc_layout.setContentsMargins(0, 0, 0, 0)
+        qc_layout.setSpacing(8)
+        self.qc_review_summary = QLabel("Run quality review after OCR to see review prompts.")
         self.qc_review_summary.setObjectName("muted")
         self.qc_review_summary.setWordWrap(True)
         qc_layout.addWidget(self.qc_review_summary)
-
         self.qc_review_table = QTableWidget(0, 4)
-        self.qc_review_table.setHorizontalHeaderLabels(
-            ["FINDING", "RULE", "REVIEW STATE", "EVIDENCE"]
-        )
+        self.qc_review_table.setHorizontalHeaderLabels(["FINDING", "RULE", "REVIEW STATE", "EVIDENCE"])
         self.qc_review_table.verticalHeader().setVisible(False)
         self.qc_review_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.qc_review_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.qc_review_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.qc_review_table.setAlternatingRowColors(True)
-        self.qc_review_table.horizontalHeader().setSectionResizeMode(
-            0, QHeaderView.ResizeMode.ResizeToContents
-        )
-        self.qc_review_table.horizontalHeader().setSectionResizeMode(
-            1, QHeaderView.ResizeMode.ResizeToContents
-        )
-        self.qc_review_table.horizontalHeader().setSectionResizeMode(
-            2, QHeaderView.ResizeMode.ResizeToContents
-        )
-        self.qc_review_table.horizontalHeader().setSectionResizeMode(
-            3, QHeaderView.ResizeMode.Stretch
-        )
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.qc_review_table.itemSelectionChanged.connect(self._on_qc_finding_selected)
         qc_layout.addWidget(self.qc_review_table, 1)
-
         review_meta = QHBoxLayout()
         self.qc_reviewer_input = QLineEdit()
         self.qc_reviewer_input.setPlaceholderText("Reviewer name (optional)")
@@ -965,40 +879,81 @@ class NewInspectionPage(QWidget):
         review_meta.addWidget(QLabel("REVIEWER"))
         review_meta.addWidget(self.qc_reviewer_input, 1)
         qc_layout.addLayout(review_meta)
-
         self.qc_note_input = QTextEdit()
-        self.qc_note_input.setPlaceholderText(
-            "Reviewer note (optional, up to 2,000 characters)"
-        )
+        self.qc_note_input.setPlaceholderText("Reviewer note (optional)")
         self.qc_note_input.setFixedHeight(62)
         qc_layout.addWidget(self.qc_note_input)
-
         review_actions = QHBoxLayout()
         self.qc_mark_reviewed_button = QPushButton("Mark as reviewed")
         self.qc_mark_reviewed_button.setObjectName("secondary")
         self.qc_mark_reviewed_button.setEnabled(False)
-        self.qc_mark_reviewed_button.clicked.connect(
-            lambda: self._save_selected_qc_decision("REVIEWED")
-        )
+        self.qc_mark_reviewed_button.clicked.connect(lambda: self._save_selected_qc_decision("REVIEWED"))
         self.qc_reopen_button = QPushButton("Reopen finding")
         self.qc_reopen_button.setObjectName("secondary")
         self.qc_reopen_button.setEnabled(False)
-        self.qc_reopen_button.clicked.connect(
-            lambda: self._save_selected_qc_decision("OPEN")
-        )
+        self.qc_reopen_button.clicked.connect(lambda: self._save_selected_qc_decision("OPEN"))
         review_actions.addWidget(self.qc_mark_reviewed_button)
         review_actions.addWidget(self.qc_reopen_button)
         review_actions.addStretch(1)
         qc_layout.addLayout(review_actions)
+        review_panel, review_panel_layout = make_panel("Findings", "Select a finding to record a review decision.")
+        review_panel_layout.addWidget(self.qc_review_widget, 1)
+        review_layout.addWidget(review_panel, 1)
+        self.feature_tabs.addTab(review_page, "04  Review")
 
-        self.result_tabs.addTab(self.results, "Text read")
-        self.result_tabs.addTab(self.comparison_results, "Reference check")
-        self.result_tabs.addTab(self.component_results, "Component suggestions")
-        self.result_tabs.addTab(self.vision_results, "Visual AI review")
-        self.result_tabs.addTab(self.qc_review_widget, "QC review")
-        self.result_tabs.setMinimumHeight(170)
-        result_layout.addWidget(self.result_tabs)
-        root.addWidget(result_panel, 2)
+        # 5. Optional component proposal.
+        component_page, component_layout = feature_page(
+            "Component suggestions", "Ask the optional local detector to propose component regions in the selected photo."
+        )
+        self.component_button = QPushButton("Suggest components")
+        self.component_button.setObjectName("subtle")
+        self.component_button.clicked.connect(self.run_component_scan)
+        self.component_button.setEnabled(False)
+        add_feature_action(component_layout, self.component_button, "Requires separately installed Grounding DINO files. Suggestions need human confirmation.")
+        self.component_results = QTextEdit()
+        self.component_results.setReadOnly(True)
+        self.component_results.setPlaceholderText("Component suggestions will appear here.")
+        component_panel, component_panel_layout = make_panel("Suggested regions", "Candidate boxes are not confirmed detections.")
+        component_panel_layout.addWidget(self.component_results)
+        component_layout.addWidget(component_panel, 1)
+        self.feature_tabs.addTab(component_page, "05  Components")
+
+        # 6. Optional visual AI review.
+        vision_page, vision_layout = feature_page(
+            "Visual AI review", "Use the locally installed vision model to describe visible evidence in one photograph."
+        )
+        self.vision_button = QPushButton("Review selected photo with Qwen3-VL")
+        self.vision_button.setObjectName("subtle")
+        self.vision_button.setToolTip("Uses the local Ollama service only. No cloud inference or automatic model download.")
+        self.vision_button.clicked.connect(self.run_vision_review)
+        self.vision_button.setEnabled(False)
+        add_feature_action(vision_layout, self.vision_button, "Requires Ollama and the qwen3-vl:2b model installed locally.")
+        self.vision_results = QTextEdit()
+        self.vision_results.setReadOnly(True)
+        self.vision_results.setPlaceholderText("Visual observations will appear here.")
+        vision_panel, vision_panel_layout = make_panel("Visual observations", "All observations require human confirmation.")
+        vision_panel_layout.addWidget(self.vision_results)
+        vision_layout.addWidget(vision_panel, 1)
+        self.feature_tabs.addTab(vision_page, "06  Visual AI")
+
+        # 7. Reports are kept on their own page, away from inspection actions.
+        reports_page, reports_layout = feature_page(
+            "Export reports", "Create a report from results already saved for this inspection."
+        )
+        self.export_pdf_button = QPushButton("Export PDF report")
+        self.export_pdf_button.setObjectName("secondary")
+        self.export_pdf_button.setEnabled(False)
+        self.export_pdf_button.clicked.connect(lambda: self.export_active_report("pdf"))
+        self.export_json_button = QPushButton("Export JSON report")
+        self.export_json_button.setObjectName("secondary")
+        self.export_json_button.setEnabled(False)
+        self.export_json_button.clicked.connect(lambda: self.export_active_report("json"))
+        add_feature_action(reports_layout, self.export_pdf_button, "A photo-first report with a plain-language summary.")
+        add_feature_action(reports_layout, self.export_json_button, "A detailed machine-readable inspection record.")
+        reports_layout.addStretch(1)
+        self.feature_tabs.addTab(reports_page, "07  Reports")
+
+        root.addWidget(self.feature_tabs, 1)
 
         self.info_label = QLabel(
             "Ready. Select a photo and choose an action. Verify every important result against the original."
@@ -1496,7 +1451,7 @@ class NewInspectionPage(QWidget):
             review, saved_path = result
             if self._current_image_key() == image_key:
                 self._display_qc_review(image_key, review)
-                self.result_tabs.setCurrentWidget(self.qc_review_widget)
+                self.feature_tabs.setCurrentIndex(3)
             count = int((review.get("summary") or {}).get("finding_count", 0))
             self.info_label.setText(
                 f"QC review saved: {count} review prompt(s) for {Path(image_key).name}. "
@@ -1534,7 +1489,7 @@ class NewInspectionPage(QWidget):
             self.vision_review_html_by_image[image_key] = output
             if self._current_image_key() == image_key:
                 self.vision_results.setHtml(output)
-                self.result_tabs.setCurrentWidget(self.vision_results)
+                self.feature_tabs.setCurrentIndex(5)
             count = len(payload.get("observations") or [])
             self.info_label.setText(
                 f"Local Qwen3-VL review saved for {Path(image_key).name}: "
@@ -1611,7 +1566,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.result_tabs.setCurrentWidget(self.results)
+                self.feature_tabs.setCurrentIndex(1)
 
             self._update_photo_state()
             summary = batch.get("summary") or {}
@@ -1784,7 +1739,7 @@ class NewInspectionPage(QWidget):
             self.component_output_by_image[image_key] = output_text
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
-                self.result_tabs.setCurrentWidget(self.component_results)
+                self.feature_tabs.setCurrentIndex(4)
                 overlay = QPixmap(str(overlay_path))
                 if not overlay.isNull():
                     self.preview.setPixmap(overlay.scaled(
@@ -1861,7 +1816,7 @@ class NewInspectionPage(QWidget):
             self.show_preview(current_item)
         self._display_qc_review(current_key, None)
         self._update_photo_state()
-        self.result_tabs.setCurrentWidget(self.comparison_results)
+        self.feature_tabs.setCurrentIndex(2)
 
     def compare_reference(self) -> None:
         item = self.file_list.currentItem()
