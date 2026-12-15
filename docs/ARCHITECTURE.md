@@ -13,9 +13,10 @@ Target minimum is Windows 10/11 64-bit, 8 GB RAM, and integrated or dedicated gr
 - UI: PySide6.
 - Local orchestration: Python services.
 - Image processing: OpenCV and Pillow.
-- Object detection: free/open model selected and benchmarked for the target dataset; verify model license before use or redistribution.
-- OCR: evaluate Tesseract and PaddleOCR locally against labelled panel photographs.
-- Second visual review: optional local vision-language model through Ollama. Qwen3-VL 2B is an initial candidate, subject to license and hardware checks. No hosted model API.
+- Primary object detection: locally trained Ultralytics YOLO checkpoint using the canonical 51-class taxonomy. The checkpoint class-ID order is verified before inference.
+- Fallback proposals: optional local Grounding DINO when cabinet-trained YOLO weights or runtime are unavailable. Its outputs remain candidates for human review.
+- OCR: Tesseract is integrated. PaddleOCR remains a separate evaluation/integration item and is not a required dependency.
+- Second visual review: optional Qwen3-VL 2B through the local Ollama loopback API. Each observation has a fingerprinted human decision lifecycle (open, confirmed, dismissed). No hosted model API.
 - Local persistence: SQLite plus local image/evidence directories.
 - Reports: PDF generated locally with ReportLab.
 - Packaging: free local tooling such as PyInstaller.
@@ -26,9 +27,9 @@ The Settings diagnostics page checks whether the optional Ultralytics/PyTorch ru
 
 ## Three-model inspection strategy
 
-1. YOLO is the specialist detector, to be trained on labelled electrical-cabinet images.
-2. Ollama + Qwen3-VL 2B is the independent visual reviewer.
-3. Grounding DINO is an optional open-vocabulary proposal detector for natural-language component prompts. It is used to discover candidate regions and assist dataset annotation; all proposals require human review.
+1. YOLO is the specialist detector. The training CLI and 51-class dataset template are included; the project still needs a diverse, correctly labelled electrical-cabinet dataset and trained weights.
+2. Ollama + Qwen3-VL 2B is the independent visual reviewer. Individual observations can be confirmed, dismissed or reopened by a human, with decisions stored against evidence fingerprints.
+3. Grounding DINO is the optional fallback open-vocabulary proposal detector. It can propose natural-language component regions when YOLO is not ready; every proposal requires human review.
 
 Grounding DINO is optional because it is resource-intensive and may be slow on CPU-only or 8 GB systems. It is not a replacement for a cabinet-trained detector. See [THIRD_AI_LAYER.md](THIRD_AI_LAYER.md).
 
@@ -38,7 +39,7 @@ Grounding DINO is optional because it is resource-intensive and may be slow on C
 2. Layer 2 independently reviews the original image and selected crops alongside Layer 1 findings. It can agree, dispute, add a suspected observation or mark uncertainty.
 3. Reconciliation preserves both layer outputs. Disagreements and low-confidence findings go to human review.
 
-The VLM is optional if hardware cannot run it acceptably. The VLM is not ground truth and must not certify electrical safety.
+The VLM is optional if hardware cannot run it acceptably. A decision marked Confirmed means only that a reviewer accepts that the observation is visible in the photograph; it does not confirm an electrical defect or safe/unsafe status. The VLM is not ground truth and must not certify electrical safety.
 
 ## Mobile scanner
 
