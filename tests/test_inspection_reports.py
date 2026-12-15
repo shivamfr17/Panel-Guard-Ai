@@ -271,6 +271,7 @@ def test_batch_manifest_is_included_in_portable_inspection_report(tmp_path, monk
             "ocr_success_count": 1,
             "ocr_failure_count": 0,
             "comparison_success_count": 1,
+            "comparison_attempted_count": 1,
             "comparison_skipped_count": 0,
             "qc_success_count": 1,
             "photo_with_stage_errors_count": 0,
