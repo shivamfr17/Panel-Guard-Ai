@@ -131,9 +131,7 @@ def run_batch_inspection(
             results.append(item)
             continue
 
-        if reference is None:
-            pass
-        else:
+        if reference is not None:
             try:
                 if progress_callback:
                     progress_callback("Reference", index, len(paths), image_path.name)
