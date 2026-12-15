@@ -260,3 +260,48 @@ def test_pdf_export_creates_a_real_pdf_with_report_content(tmp_path, qapp):
     assert output.is_file()
     assert output.read_bytes().startswith(b"%PDF")
     assert output.stat().st_size > 100
+
+
+def test_batch_manifest_is_included_in_portable_inspection_report(tmp_path, monkeypatch):
+    _folder, _photo, results = _make_workspace(tmp_path, monkeypatch)
+    manifest = {
+        "schema_version": 1,
+        "summary": {
+            "total": 1,
+            "ocr_success_count": 1,
+            "ocr_failure_count": 0,
+            "comparison_success_count": 1,
+            "comparison_skipped_count": 0,
+            "qc_success_count": 1,
+            "photo_with_stage_errors_count": 0,
+            "reference_name": "wire-list.csv",
+        },
+        "photos": [{
+            "image_name": "photo-a.jpg",
+            "ocr_completed": True,
+            "reference_completed": True,
+            "qc_completed": True,
+            "stage_errors": [],
+        }],
+    }
+    (results / "batch_inspection_summary.json").write_text(
+        json.dumps(manifest), encoding="utf-8"
+    )
+
+    report = build_inspection_report("inspection-demo")
+
+    assert report["batch_processing"]["summary"]["ocr_success_count"] == 1
+    assert report["photos"][0]["batch_processing"] == {
+        "ocr_completed": True,
+        "reference_completed": True,
+        "qc_completed": True,
+        "issue_stages": [],
+    }
+    html = render_inspection_report_html(report)
+    assert "Last full-batch processing run" in html
+    assert "Photos with issues: 0" in html
+
+    output = export_inspection_json(report, tmp_path / "out" / "batch-report.json")
+    exported = json.loads(output.read_text(encoding="utf-8"))
+    assert exported["batch_processing"]["summary"]["reference_name"] == "wire-list.csv"
+    assert str(tmp_path) not in output.read_text(encoding="utf-8")
