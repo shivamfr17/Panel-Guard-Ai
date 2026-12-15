@@ -755,9 +755,11 @@ class NewInspectionPage(QWidget):
         preview_modes = QHBoxLayout()
         self.original_preview_button = QPushButton("Original photo")
         self.original_preview_button.setObjectName("secondary")
+        self.original_preview_button.setCheckable(True)
         self.original_preview_button.clicked.connect(lambda: self._set_preview_mode("original"))
         self.marked_preview_button = QPushButton("Colour-coded result")
         self.marked_preview_button.setObjectName("secondary")
+        self.marked_preview_button.setCheckable(True)
         self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
         preview_modes.addWidget(self.original_preview_button)
         preview_modes.addWidget(self.marked_preview_button)
@@ -1335,7 +1337,9 @@ class NewInspectionPage(QWidget):
         self.qc_review_payload_by_image.pop(image_key, None)
         if clear_comparison:
             comparison_path = results_dir / f"{stem}_ocr_reference_comparison.json"
+            overlay_path = results_dir / f"{stem}_comparison_overlay.png"
             comparison_path.unlink(missing_ok=True)
+            overlay_path.unlink(missing_ok=True)
             self.comparison_output_by_image.pop(image_key, None)
 
     def _invalidate_vision_review(self, image_key: str) -> None:
@@ -1576,13 +1580,6 @@ class NewInspectionPage(QWidget):
                     self.comparison_output_by_image[image_key] = render_comparison_result_html(
                         comparison["report"], comparison["path"]
                     )
-                    try:
-                        create_comparison_overlay(
-                            image_key, ocr_result["json_path"], comparison["report"],
-                            output_dir / f"{Path(image_key).stem}_comparison_overlay.png",
-                        )
-                    except (OSError, RuntimeError, ValueError):
-                        pass
                 else:
                     self.comparison_output_by_image.pop(image_key, None)
 
