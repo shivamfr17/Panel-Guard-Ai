@@ -114,6 +114,7 @@ QPushButton:hover { background: #8BCB21; border-color: #8BCB21; }
 QPushButton:disabled { background: #3C4449; border-color: #3C4449; color: #7D878D; }
 QPushButton#secondary { background: #30373B; color: #E2E6E8; border: 1px solid #485158; }
 QPushButton#secondary:hover { background: #3A4348; border-color: #5A666D; }
+QPushButton#secondary:checked { background: #34442A; color: #D3F2A8; border-color: #76B900; }
 QPushButton#subtle { background: #252B2F; color: #A9D76A; border: 1px solid #46533A; }
 QPushButton#subtle:hover { background: #303A26; }
 QPushButton#nav_button { padding: 12px 13px; min-height: 34px; }
