@@ -55,5 +55,32 @@ class ReferenceCompareTests(unittest.TestCase):
             self.assertIn("does not prove", report["results"][1]["note"])
 
 
+def test_reference_label_matches_as_complete_token_with_nearby_text(tmp_path):
+    with tempfile.TemporaryDirectory() as folder:
+        root = Path(folder)
+        reference = root / "reference.csv"
+        reference.write_text(
+            "expected_label\\nW101\\nW102\\nW101A\\n",
+            encoding="utf-8",
+        )
+        ocr = root / "ocr.json"
+        ocr.write_text(json.dumps({
+            "words": [
+                {"text": "W101", "block": 1, "paragraph": 1, "line": 1},
+                {"text": "24V", "block": 1, "paragraph": 1, "line": 1},
+                {"text": "W101A", "block": 1, "paragraph": 1, "line": 2},
+            ],
+            "text": "W101 24V\\nW101A",
+        }), encoding="utf-8")
+
+        report = compare_ocr_to_reference(ocr, reference)
+        statuses = {row["expected_label"]: row for row in report["results"]}
+        assert statuses["W101"]["status"] == "MATCHED"
+        assert statuses["W101"]["ocr_lines"] == ["W101 24V"]
+        assert statuses["W102"]["status"] == "NOT_FOUND_IN_OCR_REVIEW"
+        assert statuses["W101A"]["status"] == "MATCHED"
+        assert report["unmatched_ocr_lines"] == []
+
+
 if __name__ == "__main__":
     unittest.main()
