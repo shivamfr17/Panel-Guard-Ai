@@ -1,6 +1,14 @@
 # Panel Guard AI
 
-Offline-first visual inspection software for electrical control panels.
+Offline-first desktop inspection workspace for electrical control panels.
+
+[![Quality checks](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/ci.yml/badge.svg)](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/ci.yml)
+[![Windows installer](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/windows-installer.yml/badge.svg)](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/windows-installer.yml)
+
+**Documentation:** [Start here](docs/README.md) · [Install](docs/INSTALLATION.md) · [Use the app](docs/UI_GUIDE.md) · [Test](docs/TESTING.md) · [Troubleshoot](docs/TROUBLESHOOTING.md) · [Contribute](CONTRIBUTING.md)
+
+> Community links are not live yet. Discord and Ko-fi links will be added here when the project owner is ready to publish them.
+
 
 ## Project status
 
@@ -139,6 +147,18 @@ The script checks the complete class order before training, validates the held-o
 
 The conservative comparison service accepts CSV and XLSX reference lists. When a reference is selected, Panel Guard AI validates its structure and copies it into the inspection workspace under `references/`; it records the original filename, label count, file size, import time and SHA-256 digest. The report includes this provenance without exposing the original computer's absolute path. The saved copy is integrity-checked before it is reused by the reference-document service. Reference files are limited to 20 MB. See [docs/REFERENCE_COMPARISON.md](docs/REFERENCE_COMPARISON.md) and the [sample wire reference](examples/sample_wire_reference.csv).
 
+## Documentation
+
+Start with the [documentation index](docs/README.md). It links to installation, UI walkthrough, system requirements, OCR, reference comparison, optional AI model setup, security/privacy, testing and troubleshooting.
+
+| Guide | Purpose |
+| --- | --- |
+| [Installation](docs/INSTALLATION.md) | Windows installer and source setup |
+| [Desktop UI](docs/UI_GUIDE.md) | Navigation and inspection workflow |
+| [Testing](docs/TESTING.md) | App-level checks and bug reports |
+| [Troubleshooting](docs/TROUBLESHOOTING.md) | Startup, layout, OCR, GPU and model issues |
+| [Contributing](CONTRIBUTING.md) | Local setup, tests and pull-request expectations |
+
 ## Current implementation status
 
 See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
@@ -163,9 +183,11 @@ Install 64-bit Python 3.11 and Inno Setup 6, then run:
 
 To bundle a compatible Tesseract distribution in a local build, set `PANEL_GUARD_TESSERACT_DIR` to a folder containing `tesseract.exe` and `tessdata\eng.traineddata` before running the build script.
 
-### Download the CI build
+### Download the latest CI build
 
-A Windows 0.1.1 CI testing installer containing the focused inspection-page UI was built successfully on 15 December 2026. Download the `PanelGuardAI-Windows-Installer` artifact from [the successful installer workflow run](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/49488054600). The artifact is approximately 203 MiB and is retained by GitHub for 30 days. Open the run, scroll to **Artifacts**, and download the ZIP. The build and artifact upload both passed. This is a CI testing artifact, not yet a permanent public GitHub Release or website download; install and test it on a clean Windows machine before public release. Follow the [Windows installer acceptance checklist](docs/WINDOWS_INSTALLER_TESTING.md) before treating it as ready for public release.
+Open the [Windows installer workflow](https://github.com/shivamfr17/Panel-Guard-Ai/actions/workflows/windows-installer.yml), select the newest completed run with a green **Success** status, then download `PanelGuardAI-Windows-Installer` from its **Artifacts** section. GitHub retains workflow artifacts for 30 days. Extract the ZIP before running the `.exe`.
+
+The artifact is a CI testing build, not a permanent public GitHub Release. A successful workflow includes package creation, a packaged-app self-check, silent installation, installed-app self-check, data-preservation and uninstall checks on a GitHub-hosted Windows runner. It does not replace a clean-machine test on other Windows editions, drivers or antivirus products. Follow the [Windows installer acceptance checklist](docs/WINDOWS_INSTALLER_TESTING.md) before public release.
 
 ### Packaging boundary and validation status
 
