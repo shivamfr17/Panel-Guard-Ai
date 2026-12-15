@@ -3,6 +3,32 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
+function Update-SourceIfGitCheckout {
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if (-not $git -or -not (Test-Path -LiteralPath (Join-Path $ProjectRoot ".git"))) {
+        Write-Host "Git checkout not detected. Source auto-update skipped; use the latest Windows installer for installed-app updates." -ForegroundColor Yellow
+        return
+    }
+
+    $branch = (& $git.Source -C $ProjectRoot branch --show-current 2>$null) -join ""
+    if ($LASTEXITCODE -ne 0 -or $branch -ne "main") {
+        throw "This folder is not on the main branch. Switch to main before updating; no files were changed."
+    }
+    $changes = (& $git.Source -C $ProjectRoot status --porcelain 2>$null) -join "`n"
+    if ($LASTEXITCODE -ne 0) { throw "Could not check local Git changes." }
+    if ($changes.Trim()) {
+        throw "Local files have uncommitted changes. Update stopped safely so your work is not overwritten. Commit or back up your changes, then run the launcher again."
+    }
+
+    Write-Step "Updating Panel Guard AI from GitHub"
+    & $git.Source -C $ProjectRoot fetch origin main
+    if ($LASTEXITCODE -ne 0) { throw "Could not reach GitHub to check for updates. Check your internet connection and retry." }
+    & $git.Source -C $ProjectRoot pull --ff-only origin main
+    if ($LASTEXITCODE -ne 0) { throw "Could not fast-forward to the latest main branch. No local changes were discarded." }
+    $latestCommit = (& $git.Source -C $ProjectRoot log -1 --format=%h 2>$null) -join ""
+    Write-Host "Source is up to date (commit $latestCommit)." -ForegroundColor Green
+}
+
 function Write-Step([string]$Message) {
     Write-Host ""
     Write-Host "== $Message ==" -ForegroundColor Cyan
@@ -57,6 +83,7 @@ try {
     Write-Host "Core desktop mode works without Tesseract or optional AI model weights."
     Write-Host "Project folder: $ProjectRoot"
 
+    Update-SourceIfGitCheckout
     $wingetAvailable = [bool](Get-Command winget -ErrorAction SilentlyContinue)
 
     Write-Step "Checking Python 3.11 or newer"
@@ -114,7 +141,7 @@ try {
     Write-Step "Installing/updating project dependencies"
     & $venvPython -m pip install --upgrade pip
     if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
-    & $venvPython -m pip install -r (Join-Path $ProjectRoot "requirements.txt")
+    & $venvPython -m pip install --upgrade -r (Join-Path $ProjectRoot "requirements.txt")
     if ($LASTEXITCODE -ne 0) { throw "Project dependency installation failed." }
 
     Write-Step "Launching Panel Guard AI"
