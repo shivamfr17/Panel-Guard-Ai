@@ -137,7 +137,8 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert "262626" in window.styleSheet()
         assert "246FE5" in window.styleSheet()
         assert "font-size: 10.5pt" in window.styleSheet()
-        assert "font-size: 21pt" in window.styleSheet()\n        assert "Segoe UI" in window.styleSheet()
+        assert "font-size: 21pt" in window.styleSheet()
+        assert "Segoe UI" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
 
         page = window.new_inspection_page
