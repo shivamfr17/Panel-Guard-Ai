@@ -235,6 +235,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
         ) or f"{stem}_groundingdino_review.png"
         overlay_path = results_dir / Path(str(overlay_name)).name if overlay_name else None
         annotated_path = results_dir / f"{stem}_ocr_annotated.png"
+        comparison_overlay_path = results_dir / f"{stem}_comparison_overlay.png"
 
         photos.append({
             "filename": original_path.name,
@@ -249,9 +250,11 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
             "batch_processing": batch_photo_status.get(original_path.name),
             "ocr_annotated_image": annotated_path.name if annotated_path.is_file() else None,
             "component_overlay_image": overlay_path.name if overlay_path and overlay_path.is_file() else None,
+            "comparison_overlay_image": comparison_overlay_path.name if comparison_overlay_path.is_file() else None,
             "_source_path": str(original_path),
             "_ocr_annotated_path": str(annotated_path) if annotated_path.is_file() else None,
             "_component_overlay_path": str(overlay_path) if overlay_path and overlay_path.is_file() else None,
+            "_comparison_overlay_path": str(comparison_overlay_path) if comparison_overlay_path.is_file() else None,
         })
 
     return {
@@ -354,7 +357,13 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
         f"<p class='muted'>{escape(dimension_text)} · {escape(size_text)}</p>",
     ]
     source_path = Path(str(photo.get("_source_path") or ""))
-    if source_path.is_file():
+    overlay_path = Path(str(photo.get("_comparison_overlay_path") or ""))
+    if overlay_path.is_file():
+        html.append("<p><b>Colour-coded comparison photo</b></p>")
+        html.append(f"<img class='source-image' src='{escape(overlay_path.as_uri())}'>")
+        html.append("<p class='muted'>Green: matched · Red: OCR text not in list · Orange: check reading.</p>")
+    elif source_path.is_file():
+        html.append("<p><b>Original photograph</b></p>")
         html.append(f"<img class='source-image' src='{escape(source_path.as_uri())}'>")
 
     ocr = photo.get("ocr")
@@ -529,7 +538,12 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
             "</p>"
         )
     html.extend([
-        "<div class='summary'><b>Inspection summary</b><br>",
+        "<div class='summary'><b>Quick result — read this first</b><br>",
+        f"{int(summary.get('labels_found_in_ocr', 0) or 0)} expected labels matched · ",
+        f"{int(summary.get('labels_to_review', 0) or 0)} expected labels need checking.<br>",
+        "<b>Photo colours:</b> Green = matched text · Red = OCR text not in reference · Orange = uncertain OCR reading.",
+        "<br><i>These are text-comparison results only, not confirmation of physical wiring.</i></div>",
+        "<div class='summary'><b>Technical details</b><br>",
         f"Photographs: {int(summary.get('photograph_count', 0) or 0)} · ",
         f"OCR completed: {int(summary.get('ocr_completed_count', 0) or 0)} · ",
         f"Words read: {int(summary.get('total_words_read', 0) or 0)}<br>",
