@@ -205,10 +205,11 @@ class MetricCard(QFrame):
 
 
 class DashboardPage(QWidget):
-    def __init__(self, on_new_inspection, on_history) -> None:
+    def __init__(self, on_new_inspection, on_history, on_open_inspection=None) -> None:
         super().__init__()
         self.on_new_inspection = on_new_inspection
         self.on_history = on_history
+        self.on_open_inspection = on_open_inspection
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
         layout.setSpacing(12)
@@ -254,6 +255,7 @@ class DashboardPage(QWidget):
         self.recent_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.recent_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         self.recent_table.setMinimumHeight(260)
+        self.recent_table.cellDoubleClicked.connect(self.open_recent_inspection)
         recent_layout.addWidget(self.recent_table)
         content.addWidget(recent_panel, 3)
 
@@ -293,6 +295,14 @@ class DashboardPage(QWidget):
         layout.addStretch(1)
         self.refresh()
 
+    def open_recent_inspection(self, row_index: int, _column: int = 0) -> None:
+        if not callable(self.on_open_inspection):
+            return
+        item = self.recent_table.item(row_index, 0)
+        inspection_id = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if inspection_id:
+            self.on_open_inspection(str(inspection_id))
+
     def refresh(self) -> None:
         try:
             rows = list_inspections(limit=500)
@@ -310,6 +320,8 @@ class DashboardPage(QWidget):
                 )
                 for column, value in enumerate(values):
                     item = QTableWidgetItem(value)
+                    if column == 0:
+                        item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
                     if column == 1:
                         item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                     self.recent_table.setItem(index, column, item)
@@ -1936,6 +1948,7 @@ class MainWindow(QMainWindow):
         self.dashboard_page = DashboardPage(
             lambda: self.navigate_to(1),
             lambda: self.navigate_to(2),
+            self.open_inspection,
         )
         self.new_inspection_page = NewInspectionPage()
         self.history_page = InspectionHistoryPage(self.open_inspection)
