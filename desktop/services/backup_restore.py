@@ -223,13 +223,15 @@ def _validate_manifest(raw: bytes, members: set[str]) -> dict[str, Any]:
         raise ValueError("Backup manifest does not contain a file list.")
 
     expected: dict[str, tuple[int, str]] = {}
+    expected_casefold: set[str] = set()
     total = 0
     for item in files:
         if not isinstance(item, dict):
             raise ValueError("Backup manifest contains an invalid file entry.")
         name = _relative_member_name(item.get("path"))
-        if name in expected or name.casefold() in {key.casefold() for key in expected}:
+        if name.casefold() in expected_casefold:
             raise ValueError("Backup manifest contains duplicate file paths.")
+        expected_casefold.add(name.casefold())
         size = item.get("size")
         digest = item.get("sha256")
         if isinstance(size, bool) or not isinstance(size, int) or size < 0 or size > MAX_MEMBER_BYTES:
@@ -332,7 +334,10 @@ def restore_backup(source: str | Path) -> dict[str, Any]:
             for info in infos:
                 if info.is_dir():
                     raise ValueError("Backup contains unexpected directory entries.")
-                name = _relative_member_name(info.filename)
+                if info.filename == MANIFEST_NAME:
+                    name = MANIFEST_NAME
+                else:
+                    name = _relative_member_name(info.filename)
                 mode = info.external_attr >> 16
                 if stat.S_ISLNK(mode):
                     raise ValueError("Backup contains a symbolic link.")
