@@ -87,6 +87,10 @@ The `preview/index.html` page is a static browser interface preview only. OCR, l
 
 Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.md). Run the read-only preflight script with `.\\scripts\\check_ai_setup.ps1` from the repository root. It checks local prerequisites without installing or downloading anything.
 
+## Security and privacy
+
+Panel Guard AI is offline-first. Read [Security and privacy notes](docs/SECURITY_PRIVACY.md) for local data locations, the local Ollama data flow, internet-dependent setup/update behavior, deletion instructions and known limitations.
+
 ## Installed-app diagnostics
 
 The packaged Windows application supports a non-GUI startup check:
