@@ -1335,15 +1335,15 @@ class NewInspectionPage(QWidget):
             )
             errors = batch.get("errors") or []
             if errors:
-                details = "\\n".join(
+                details = "\n".join(
                     f"{Path(item['image_path']).name}: {item['error']}"
                     for item in errors[:8]
                 )
                 if len(errors) > 8:
-                    details += f"\\n…and {len(errors) - 8} more."
+                    details += f"\n…and {len(errors) - 8} more."
                 QMessageBox.warning(
                     self, "Some photographs could not be read",
-                    "The batch continued and successful results were saved.\\n\\n" + details,
+                    "The batch continued and successful results were saved.\n\n" + details,
                 )
 
         def on_failure(message):
