@@ -8,6 +8,7 @@ from PySide6.QtCore import Qt, QThread, Signal, Slot
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QFrame,
     QHBoxLayout,
     QHeaderView,
@@ -42,6 +43,8 @@ from desktop.services.sqlite_store import (
     update_inspection_title,
     list_qc_finding_reviews,
     save_qc_finding_review,
+    list_vision_observation_reviews,
+    save_vision_observation_review,
 )
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
@@ -72,6 +75,7 @@ from desktop.services.qc_review import (
     save_qc_review,
 )
 from desktop.services.vision_review import (
+    apply_vision_review_decisions,
     load_vision_review,
     render_vision_review_html,
     run_vision_review,
@@ -670,6 +674,7 @@ class NewInspectionPage(QWidget):
         self.comparison_output_by_image = {}
         self.component_output_by_image = {}
         self.vision_review_html_by_image = {}
+        self.vision_review_payload_by_image = {}
         self.qc_review_payload_by_image = {}
         self._worker = None
         self._worker_success_callback = None
@@ -950,7 +955,55 @@ class NewInspectionPage(QWidget):
         self.vision_results.setReadOnly(True)
         self.vision_results.setPlaceholderText("Visual observations will appear here.")
         vision_panel, vision_panel_layout = make_panel("Visual observations", "All observations require human confirmation.")
-        vision_panel_layout.addWidget(self.vision_results)
+        vision_panel_layout.addWidget(self.vision_results, 1)
+        self.vision_observation_selector = QComboBox()
+        self.vision_observation_selector.setEnabled(False)
+        self.vision_observation_selector.currentIndexChanged.connect(
+            self._on_vision_observation_selected
+        )
+        vision_panel_layout.addWidget(QLabel("SELECT AN OBSERVATION TO RECORD A HUMAN DECISION"))
+        vision_panel_layout.addWidget(self.vision_observation_selector)
+        vision_reviewer_row = QHBoxLayout()
+        self.vision_reviewer_input = QLineEdit()
+        self.vision_reviewer_input.setPlaceholderText("Reviewer name (optional)")
+        self.vision_reviewer_input.setMaxLength(100)
+        vision_reviewer_row.addWidget(QLabel("REVIEWER"))
+        vision_reviewer_row.addWidget(self.vision_reviewer_input, 1)
+        vision_panel_layout.addLayout(vision_reviewer_row)
+        self.vision_note_input = QTextEdit()
+        self.vision_note_input.setPlaceholderText("Reviewer note (optional)")
+        self.vision_note_input.setFixedHeight(62)
+        vision_panel_layout.addWidget(self.vision_note_input)
+        vision_review_actions = QHBoxLayout()
+        self.vision_confirm_button = QPushButton("Confirm visible observation")
+        self.vision_confirm_button.setObjectName("secondary")
+        self.vision_confirm_button.setEnabled(False)
+        self.vision_confirm_button.clicked.connect(
+            lambda: self._save_selected_vision_decision("CONFIRMED")
+        )
+        self.vision_dismiss_button = QPushButton("Dismiss observation")
+        self.vision_dismiss_button.setObjectName("secondary")
+        self.vision_dismiss_button.setEnabled(False)
+        self.vision_dismiss_button.clicked.connect(
+            lambda: self._save_selected_vision_decision("DISMISSED")
+        )
+        self.vision_reopen_button = QPushButton("Reopen")
+        self.vision_reopen_button.setObjectName("secondary")
+        self.vision_reopen_button.setEnabled(False)
+        self.vision_reopen_button.clicked.connect(
+            lambda: self._save_selected_vision_decision("OPEN")
+        )
+        vision_review_actions.addWidget(self.vision_confirm_button)
+        vision_review_actions.addWidget(self.vision_dismiss_button)
+        vision_review_actions.addWidget(self.vision_reopen_button)
+        vision_review_actions.addStretch(1)
+        vision_panel_layout.addLayout(vision_review_actions)
+        review_note = QLabel(
+            "Confirm means the visible observation is supported by the photo; it does not confirm a defect or electrical safety."
+        )
+        review_note.setObjectName("muted")
+        review_note.setWordWrap(True)
+        vision_panel_layout.addWidget(review_note)
         vision_layout.addWidget(vision_panel, 1)
         self.feature_tabs.addTab(vision_page, "06  Visual AI")
 
@@ -1013,6 +1066,7 @@ class NewInspectionPage(QWidget):
         self.comparison_output_by_image.clear()
         self.component_output_by_image.clear()
         self.vision_review_html_by_image.clear()
+        self.vision_review_payload_by_image.clear()
         self.qc_review_payload_by_image.clear()
         self.inspection_folder = folder
         self.active_inspection_id = str(inspection_id)
@@ -1068,7 +1122,13 @@ class NewInspectionPage(QWidget):
                     vision_review_file_path(resolved, results_dir)
                 )
                 if vision_payload is not None:
-                    self.vision_review_html_by_image[str(resolved)] = render_vision_review_html(vision_payload)
+                    self.vision_review_payload_by_image[str(resolved)] = vision_payload
+                    self.vision_review_html_by_image[str(resolved)] = render_vision_review_html(
+                        apply_vision_review_decisions(
+                            vision_payload,
+                            list_vision_observation_reviews(inspection_id, resolved.name),
+                        )
+                    )
             except (OSError, ValueError) as exc:
                 warnings.append(f"Visual review for {resolved.name} could not be loaded: {exc}")
 
@@ -1323,8 +1383,9 @@ class NewInspectionPage(QWidget):
         path = vision_review_file_path(image_key, self.inspection_folder / "results")
         path.unlink(missing_ok=True)
         self.vision_review_html_by_image.pop(image_key, None)
+        self.vision_review_payload_by_image.pop(image_key, None)
         if self._current_image_key() == image_key:
-            self.vision_results.clear()
+            self._display_vision_review(None, None)
 
     def _display_qc_review(self, image_key: str | None, review: dict | None) -> None:
         """Render one photo's QC findings and overlay matching saved review decisions."""
@@ -1503,10 +1564,9 @@ class NewInspectionPage(QWidget):
 
         def on_success(result):
             payload, saved_path = result
-            output = render_vision_review_html(payload)
-            self.vision_review_html_by_image[image_key] = output
+            self.vision_review_payload_by_image[image_key] = payload
             if self._current_image_key() == image_key:
-                self.vision_results.setHtml(output)
+                self._display_vision_review(image_key, payload)
                 self.feature_tabs.setCurrentIndex(5)
             count = len(payload.get("observations") or [])
             self.info_label.setText(
@@ -1524,6 +1584,113 @@ class NewInspectionPage(QWidget):
         self._start_background_task(
             task, self.vision_button, "Reviewing locally…",
             "Review photo with Qwen3-VL", on_success, on_failure,
+        )
+
+    def _display_vision_review(self, image_key: str | None, payload: dict | None) -> None:
+        """Display local model observations with their persisted human decisions."""
+        if image_key is None or payload is None or self.inspection_folder is None:
+            self.vision_results.setHtml(
+                "<html><body><p>No visual AI observations are available for this photograph yet.</p></body></html>"
+            )
+            self.vision_observation_selector.blockSignals(True)
+            self.vision_observation_selector.clear()
+            self.vision_observation_selector.blockSignals(False)
+            self.vision_observation_selector.setEnabled(False)
+            self.vision_reviewer_input.clear()
+            self.vision_note_input.clear()
+            self.vision_confirm_button.setEnabled(False)
+            self.vision_dismiss_button.setEnabled(False)
+            self.vision_reopen_button.setEnabled(False)
+            self._displayed_vision_payload = None
+            return
+
+        try:
+            decisions = list_vision_observation_reviews(
+                self.inspection_folder.name, Path(image_key).name
+            )
+        except sqlite3.Error as exc:
+            QMessageBox.warning(self, "Could not load visual review decisions", str(exc))
+            decisions = []
+        reviewed_payload = apply_vision_review_decisions(payload, decisions)
+        self.vision_review_payload_by_image[image_key] = payload
+        self.vision_review_html_by_image[image_key] = render_vision_review_html(reviewed_payload)
+        self.vision_results.setHtml(self.vision_review_html_by_image[image_key])
+
+        selected_id = (
+            self.vision_observation_selector.currentData()
+            if self.vision_observation_selector.count() else None
+        )
+        self._displayed_vision_payload = reviewed_payload
+        self.vision_observation_selector.blockSignals(True)
+        self.vision_observation_selector.clear()
+        for index, observation in enumerate(reviewed_payload.get("observations") or [], start=1):
+            label = str(observation.get("observation") or "Visual observation").strip()
+            if len(label) > 72:
+                label = label[:69] + "..."
+            self.vision_observation_selector.addItem(
+                f"{index}. [{observation.get('review_status', 'OPEN')}] "
+                f"{str(observation.get('category') or 'observation').upper()} · {label}",
+                observation.get("id"),
+            )
+        if selected_id:
+            selected_index = self.vision_observation_selector.findData(selected_id)
+            if selected_index >= 0:
+                self.vision_observation_selector.setCurrentIndex(selected_index)
+        self.vision_observation_selector.blockSignals(False)
+        self.vision_observation_selector.setEnabled(self.vision_observation_selector.count() > 0)
+        self._on_vision_observation_selected()
+
+    def _selected_vision_observation(self) -> dict | None:
+        payload = getattr(self, "_displayed_vision_payload", None)
+        observation_id = self.vision_observation_selector.currentData()
+        if not isinstance(payload, dict) or not observation_id:
+            return None
+        return next(
+            (row for row in payload.get("observations", []) if row.get("id") == observation_id),
+            None,
+        )
+
+    def _on_vision_observation_selected(self, *_args) -> None:
+        observation = self._selected_vision_observation()
+        if observation is None:
+            self.vision_reviewer_input.clear()
+            self.vision_note_input.clear()
+            self.vision_confirm_button.setEnabled(False)
+            self.vision_dismiss_button.setEnabled(False)
+            self.vision_reopen_button.setEnabled(False)
+            return
+        self.vision_reviewer_input.setText(str(observation.get("reviewer") or ""))
+        self.vision_note_input.setPlainText(str(observation.get("review_note") or ""))
+        status = str(observation.get("review_status") or "OPEN").upper()
+        self.vision_confirm_button.setEnabled(status != "CONFIRMED")
+        self.vision_dismiss_button.setEnabled(status != "DISMISSED")
+        self.vision_reopen_button.setEnabled(status != "OPEN")
+
+    def _save_selected_vision_decision(self, status: str) -> None:
+        observation = self._selected_vision_observation()
+        image_key = self._current_image_key()
+        if observation is None or image_key is None or self.inspection_folder is None:
+            return
+        try:
+            save_vision_observation_review(
+                self.inspection_folder.name,
+                Path(image_key).name,
+                str(observation.get("id") or ""),
+                str(observation.get("fingerprint") or ""),
+                status=status,
+                reviewer=self.vision_reviewer_input.text(),
+                note=self.vision_note_input.toPlainText(),
+            )
+        except (ValueError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Could not save visual review decision", str(exc))
+            return
+        self._display_vision_review(
+            image_key, self.vision_review_payload_by_image.get(image_key)
+        )
+        self.info_label.setText(
+            "Visual observation confirmed." if status == "CONFIRMED"
+            else "Visual observation dismissed." if status == "DISMISSED"
+            else "Visual observation reopened for review."
         )
 
     def run_full_batch_inspection(self) -> None:
@@ -1888,6 +2055,7 @@ class NewInspectionPage(QWidget):
             self.comparison_results.clear()
             self.component_results.clear()
             self.vision_results.clear()
+            self._display_vision_review(None, None)
             self._display_qc_review(None, None)
             self._update_photo_state()
             return
@@ -1935,23 +2103,22 @@ class NewInspectionPage(QWidget):
             image_key,
             "<html><body><p>No component suggestions are available for this photo yet.</p></body></html>",
         ))
-        vision_html = self.vision_review_html_by_image.get(image_key)
-        if vision_html is None and self.inspection_folder is not None:
+        vision_payload = self.vision_review_payload_by_image.get(image_key)
+        if vision_payload is None and self.inspection_folder is not None:
             try:
                 vision_payload = load_vision_review(
                     vision_review_file_path(image_key, self.inspection_folder / "results")
                 )
                 if vision_payload is not None:
-                    vision_html = render_vision_review_html(vision_payload)
-                    self.vision_review_html_by_image[image_key] = vision_html
-            except (OSError, ValueError):
-                vision_html = (
-                    "<html><body><p>Saved visual review could not be loaded. "
-                    "Run the visual review again for this photo.</p></body></html>"
+                    self.vision_review_payload_by_image[image_key] = vision_payload
+            except (OSError, ValueError) as exc:
+                safe_error = str(exc).replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+                self.vision_results.setHtml(
+                    "<html><body><p>Saved visual review could not be loaded: "
+                    + safe_error + "</p></body></html>"
                 )
-        if vision_html is None:
-            vision_html = "<html><body><p>No visual AI review is available for this photo yet.</p></body></html>"
-        self.vision_results.setHtml(vision_html)
+                vision_payload = None
+        self._display_vision_review(image_key, vision_payload)
         qc_payload = self.qc_review_payload_by_image.get(image_key)
         if qc_payload is None and self.inspection_folder is not None:
             qc_path = qc_review_file_path(image_key, self.inspection_folder / "results")
