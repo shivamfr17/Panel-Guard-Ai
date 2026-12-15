@@ -17,6 +17,54 @@ def _build_window(monkeypatch, main_window):
     return main_window.MainWindow()
 
 
+def test_workspace_pages_fit_viewport_without_horizontal_scrolling(monkeypatch, qapp):
+    from PySide6.QtCore import Qt
+    from desktop.app import main_window
+
+    window = _build_window(monkeypatch, main_window)
+    try:
+        window.resize(1160, 760)
+        window.navigate_to(1)
+        window.show()
+        qapp.processEvents()
+
+        for index in range(window.pages.count()):
+            scroll_area = window.pages.widget(index)
+            assert scroll_area.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+            assert scroll_area.horizontalScrollBar().maximum() == 0
+            assert scroll_area.widget().sizePolicy().horizontalPolicy() == (
+                main_window.QSizePolicy.Policy.Ignored
+            )
+
+        inspection_scroll = window.pages.widget(1)
+        assert inspection_scroll.widget().width() <= inspection_scroll.viewport().width() + 1
+    finally:
+        window.close()
+        qapp.processEvents()
+
+
+def test_ctrl_mouse_wheel_is_not_treated_as_ui_zoom(qapp):
+    from PySide6.QtCore import QPoint, QPointF, Qt
+    from PySide6.QtGui import QWheelEvent
+    from desktop.app.main_window import PreventControlWheelZoom
+
+    guard = PreventControlWheelZoom()
+    control_wheel = QWheelEvent(
+        QPointF(10, 10), QPointF(10, 10), QPoint(0, 0), QPoint(0, 120),
+        Qt.MouseButton.NoButton, Qt.KeyboardModifier.ControlModifier,
+        Qt.ScrollPhase.ScrollUpdate, False,
+    )
+    normal_wheel = QWheelEvent(
+        QPointF(10, 10), QPointF(10, 10), QPoint(0, 0), QPoint(0, 120),
+        Qt.MouseButton.NoButton, Qt.KeyboardModifier.NoModifier,
+        Qt.ScrollPhase.ScrollUpdate, False,
+    )
+
+    assert guard.eventFilter(qapp, control_wheel) is True
+    assert control_wheel.isAccepted()
+    assert guard.eventFilter(qapp, normal_wheel) is False
+
+
 def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, qapp):
     from desktop.app import main_window
 
