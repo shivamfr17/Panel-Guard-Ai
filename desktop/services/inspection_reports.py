@@ -358,13 +358,13 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
     ]
     source_path = Path(str(photo.get("_source_path") or ""))
     overlay_path = Path(str(photo.get("_comparison_overlay_path") or ""))
-    if overlay_path.is_file():
-        html.append("<p><b>Colour-coded comparison photo</b></p>")
-        html.append(f"<img class='source-image' src='{escape(overlay_path.as_uri())}'>")
-        html.append("<p class='muted'>Green: matched · Red: OCR text not in list · Orange: check reading.</p>")
-    elif source_path.is_file():
+    if source_path.is_file():
         html.append("<p><b>Original photograph</b></p>")
         html.append(f"<img class='source-image' src='{escape(source_path.as_uri())}'>")
+    if overlay_path.is_file():
+        html.append("<p><b>Colour-coded comparison photo</b></p>")
+        html.append(f"<img class='overlay-image' src='{escape(overlay_path.as_uri())}'>")
+        html.append("<p class='muted'>Green: matched · Red: OCR text not in list · Orange: check reading.</p>")
 
     ocr = photo.get("ocr")
     if ocr:
