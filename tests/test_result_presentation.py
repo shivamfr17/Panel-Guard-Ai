@@ -58,6 +58,33 @@ def test_reference_result_uses_plain_language_not_internal_status_codes():
     assert "does not prove it is absent" in html
 
 
+def test_result_panels_use_readable_dark_theme_colours():
+    from desktop.services.result_presentation import STYLES
+
+    # The HTML is shown inside dark QTextEdit widgets. Keep all shared result
+    # panels on the dark palette so CSS does not force navy text onto charcoal.
+    assert "color: #E8EDF3" in STYLES
+    assert "background-color: #303030" in STYLES
+    assert "h2 { color: #FFFFFF" in STYLES
+    assert "th, td { color: #E8EDF3" in STYLES
+    assert ".muted { color: #BBC6D2" in STYLES
+    assert ".good { color: #82D6A8" in STYLES
+    assert ".review { color: #F0C36D" in STYLES
+    assert ".bad { color: #FF918A" in STYLES
+
+    ocr_html = render_ocr_result_html({
+        "text": "K1 13",
+        "words": [{"text": "K1", "confidence": 90, "block": 1, "paragraph": 1, "line": 1}],
+    })
+    comparison_html = render_comparison_result_html({"summary": {}})
+    component_html = render_component_result_html([])
+
+    for html in (ocr_html, comparison_html, component_html):
+        assert "<style>" in html
+        assert "color: #E8EDF3" in html
+        assert "background-color: #303030" in html
+
+
 def test_component_result_explains_when_no_suggestions_are_returned():
     html = render_component_result_html([])
 
