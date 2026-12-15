@@ -28,6 +28,7 @@ A sample is available at [sample_wire_reference.csv](../examples/sample_wire_ref
 - `MATCHED`: exact normalized OCR line match found; a person must still verify the reading in the image.
 - `NOT_FOUND_IN_OCR_REVIEW`: no exact OCR line match; this is not proof that a wire or component is missing.
 - OCR lines not matching any expected label are listed separately for review.
+- Each comparison JSON records the SHA-256 digest of the exact reference file used, so individual photo results can be traced to their input.
 
 This is deliberately conservative. A label split across multiple OCR lines can be missed. A matching label does not prove physical identity, wiring connectivity, continuity, or electrical safety. Do not use these results as an electrical safety certification.
 
