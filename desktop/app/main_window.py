@@ -678,6 +678,7 @@ class NewInspectionPage(QWidget):
         self._worker_failure_callback = None
         self._busy_button = None
         self._normal_button_text = ""
+        self.preview_mode = "marked"
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 14)
@@ -746,15 +747,36 @@ class NewInspectionPage(QWidget):
         photo_layout.addWidget(self.batch_ocr_button)
         workspace.addWidget(photo_panel)
 
-        preview_panel, preview_layout = make_panel("Preview", "Original photograph — annotations are saved separately.")
+        preview_panel, preview_layout = make_panel(
+            "Photo review", "Switch between your untouched original and the colour-coded comparison."
+        )
         self.selected_label = QLabel("No photograph selected")
         self.selected_label.setObjectName("muted")
+        preview_modes = QHBoxLayout()
+        self.original_preview_button = QPushButton("Original photo")
+        self.original_preview_button.setObjectName("secondary")
+        self.original_preview_button.clicked.connect(lambda: self._set_preview_mode("original"))
+        self.marked_preview_button = QPushButton("Colour-coded result")
+        self.marked_preview_button.setObjectName("secondary")
+        self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
+        preview_modes.addWidget(self.original_preview_button)
+        preview_modes.addWidget(self.marked_preview_button)
+        preview_modes.addStretch(1)
+        preview_layout.addWidget(self.selected_label)
+        preview_layout.addLayout(preview_modes)
+        self.preview_legend = QLabel(
+            "<span style='color:#23A662;font-weight:700'>■ MATCHED</span> &nbsp; "
+            "<span style='color:#DC4848;font-weight:700'>■ NOT IN LIST</span> &nbsp; "
+            "<span style='color:#EB992A;font-weight:700'>■ CHECK</span>"
+        )
+        self.preview_legend.setTextFormat(Qt.TextFormat.RichText)
+        self.preview_legend.setWordWrap(True)
+        preview_layout.addWidget(self.preview_legend)
         self.preview = QLabel("Add a cabinet photograph to begin.")
         self.preview.setObjectName("preview_frame")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.preview.setMinimumSize(300, 240)
         self.preview.setWordWrap(True)
-        preview_layout.addWidget(self.selected_label)
         preview_layout.addWidget(self.preview, 1)
         workspace.addWidget(preview_panel)
 
@@ -1857,6 +1879,14 @@ class NewInspectionPage(QWidget):
         current = self.file_list.currentItem()
         return current.data(Qt.ItemDataRole.UserRole) if current else None
 
+    def _set_preview_mode(self, mode: str) -> None:
+        if mode not in {"original", "marked"}:
+            return
+        self.preview_mode = mode
+        current = self.file_list.currentItem()
+        if current is not None:
+            self.show_preview(current)
+
     def show_preview(self, current, previous=None) -> None:
         if current is None:
             self.selected_label.setText("No photo selected")
@@ -1871,12 +1901,23 @@ class NewInspectionPage(QWidget):
             return
 
         image_key = current.data(Qt.ItemDataRole.UserRole)
-        self.selected_label.setText(Path(image_key).name)
-        display_image = Path(image_key)
-        if self.inspection_folder is not None:
-            candidate_overlay = self.inspection_folder / "results" / f"{display_image.stem}_comparison_overlay.png"
-            if candidate_overlay.is_file():
-                display_image = candidate_overlay
+        source_image = Path(image_key)
+        overlay_image = (
+            self.inspection_folder / "results" / f"{source_image.stem}_comparison_overlay.png"
+            if self.inspection_folder is not None else None
+        )
+        has_overlay = bool(overlay_image and overlay_image.is_file())
+        self.original_preview_button.setEnabled(True)
+        self.marked_preview_button.setEnabled(has_overlay)
+        self.original_preview_button.setChecked(self.preview_mode == "original")
+        self.marked_preview_button.setChecked(self.preview_mode == "marked" and has_overlay)
+        self.selected_label.setText(
+            f"{source_image.name} · " + (
+                "COLOUR-CODED COMPARISON" if self.preview_mode == "marked" and has_overlay
+                else "ORIGINAL PHOTOGRAPH"
+            )
+        )
+        display_image = overlay_image if self.preview_mode == "marked" and has_overlay else source_image
         pixmap = QPixmap(str(display_image))
         if pixmap.isNull():
             self.preview.setPixmap(QPixmap())
