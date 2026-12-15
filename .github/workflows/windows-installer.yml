@@ -28,9 +28,18 @@ jobs:
           architecture: "x64"
           cache: pip
 
-      - name: Install Inno Setup
+      - name: Install Inno Setup and Tesseract OCR
         shell: pwsh
-        run: choco install innosetup --yes --no-progress
+        run: |
+          choco install innosetup tesseract --yes --no-progress
+          $tesseract = Join-Path $env:ProgramFiles "Tesseract-OCR"
+          if (-not (Test-Path (Join-Path $tesseract "tesseract.exe"))) {
+            throw "Tesseract executable was not installed at the expected path."
+          }
+          if (-not (Test-Path (Join-Path $tesseract "tessdata\eng.traineddata"))) {
+            throw "Tesseract English language data was not installed."
+          }
+          "PANEL_GUARD_TESSERACT_DIR=$tesseract" >> $env:GITHUB_ENV
 
       - name: Build application and installer
         shell: pwsh
