@@ -51,6 +51,8 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [x] Verify saved reference filenames, file hashes and label counts before trusting a stored reference.
 - [x] Include portable reference provenance (original filename, unique-label count and SHA-256 digest) in PDF/JSON reports.
 - [x] Save reference-comparison outputs separately per source photograph.
+- [x] Match complete reference-label tokens within OCR lines, including labels beside other text, while rejecting partial-prefix matches.
+- [x] Generate colour-coded photo overlays in the batch worker and show original/marked photo switching in the desktop preview; invalidate stale overlays when OCR or reference inputs change.
 - [x] Generate colour-coded comparison overlays: green for matched OCR lines, red for extra OCR lines not in the reference, and orange for uncertain OCR readings; show the overlay in the desktop preview and PDF report.
 - [x] Simplify the in-app reference result with a plain-language summary, colour legend and clear next steps.
 - [x] Add deterministic QC review rules for low OCR scores, repeated OCR lines, expected reference labels not found and unmatched OCR lines; persist per-photo findings and show them in a dedicated review tab.
@@ -73,6 +75,7 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [x] Open/resume saved inspections from History and Overview, restoring imported photos, OCR, reference comparisons, component suggestions, visual reviews and QC decisions without rerunning models.
 - [x] Add SQLite schema versioning with an idempotent v1-to-v2 migration; existing inspection and photo records are preserved.
 - [x] PDF and JSON inspection report generation with source photographs, saved OCR/reference/component/QC/Qwen3-VL results, report warnings and safety limitations.
+- [x] Simplify PDF export into a photo-first, plain-language report; keep JSON as the detailed technical/audit export.
 
 ## Milestone 6 — Mobile scanner
 
