@@ -2279,7 +2279,7 @@ class MainWindow(QMainWindow):
         initialize_database()
         self.setWindowTitle("Panel Guard AI")
         self.resize(1440, 920)
-        self.setMinimumSize(1120, 760)
+        self.setMinimumSize(980, 640)
         self.setStyleSheet(APP_STYLE)
 
         root = QWidget()
@@ -2290,7 +2290,7 @@ class MainWindow(QMainWindow):
 
         sidebar = QFrame()
         sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(220)
+        sidebar.setFixedWidth(200)
         side_layout = QVBoxLayout(sidebar)
         side_layout.setContentsMargins(12, 18, 12, 14)
         side_layout.setSpacing(4)
@@ -2334,7 +2334,20 @@ class MainWindow(QMainWindow):
             self.hardware_page,
             self.about_page,
         ):
-            self.pages.addWidget(page)
+            # Keep every workspace reachable on smaller laptop displays. The
+            # scroll area only adds scrollbars when the page cannot fit.
+            page_scroll = QScrollArea()
+            page_scroll.setObjectName("workspace_scroll_area")
+            page_scroll.setFrameShape(QFrame.Shape.NoFrame)
+            page_scroll.setWidgetResizable(True)
+            page_scroll.setHorizontalScrollBarPolicy(
+                Qt.ScrollBarPolicy.ScrollBarAsNeeded
+            )
+            page_scroll.setVerticalScrollBarPolicy(
+                Qt.ScrollBarPolicy.ScrollBarAsNeeded
+            )
+            page_scroll.setWidget(page)
+            self.pages.addWidget(page_scroll)
 
         self.nav_buttons = {}
         workspace_label = QLabel("WORKSPACE")
