@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import sqlite3
 from pathlib import Path
 
@@ -30,11 +31,13 @@ from PySide6.QtWidgets import (
 )
 
 from desktop.services.image_store import create_inspection_folder, import_original_image
+from desktop.services.reference_document import import_reference_document, load_reference_document
 from desktop.services.sqlite_store import (
     initialize_database,
     create_inspection,
     add_inspection_photo,
     list_inspections,
+    list_inspection_photos,
     update_inspection_title,
     list_qc_finding_reviews,
     save_qc_finding_review,
@@ -50,7 +53,6 @@ from desktop.services.batch_processing import run_batch_ocr, run_batch_inspectio
 from desktop.services.reference_compare import (
     compare_ocr_to_reference, save_comparison_report, load_reference_labels,
 )
-from desktop.services.reference_document import import_reference_document
 from desktop.services.result_presentation import (
     render_component_result_html,
     render_comparison_result_html,
@@ -324,7 +326,7 @@ class DashboardPage(QWidget):
 
 
 class InspectionHistoryPage(QWidget):
-    def __init__(self) -> None:
+    def __init__(self, on_open_inspection=None) -> None:
         super().__init__()
         layout = QVBoxLayout(self)
         layout.setContentsMargins(20, 18, 20, 16)
@@ -342,6 +344,10 @@ class InspectionHistoryPage(QWidget):
         self.search.setPlaceholderText("Search inspection name, status or date…")
         self.search.textChanged.connect(self._apply_filter)
         top.addWidget(self.search, 1)
+        self.open_button = QPushButton("Open inspection")
+        self.open_button.setEnabled(False)
+        self.open_button.clicked.connect(self.open_selected)
+        top.addWidget(self.open_button)
         self.rename_button = QPushButton("Rename selected")
         self.rename_button.setObjectName("secondary")
         self.rename_button.setEnabled(False)
@@ -367,6 +373,7 @@ class InspectionHistoryPage(QWidget):
         layout.addLayout(top)
 
         panel, panel_layout = make_panel("Saved inspections")
+        self.on_open_inspection = on_open_inspection
         self.records = QTableWidget(0, 4)
         self.records.setHorizontalHeaderLabels(["INSPECTION", "PHOTOS", "STATUS", "CREATED"])
         self.records.verticalHeader().setVisible(False)
@@ -428,9 +435,19 @@ class InspectionHistoryPage(QWidget):
 
     def _update_rename_button(self) -> None:
         selected = self.records.currentRow() >= 0
+        self.open_button.setEnabled(selected and callable(self.on_open_inspection))
         self.rename_button.setEnabled(selected)
         self.export_pdf_button.setEnabled(selected)
         self.export_json_button.setEnabled(selected)
+
+    def open_selected(self) -> None:
+        row_index = self.records.currentRow()
+        if row_index < 0 or not callable(self.on_open_inspection):
+            return
+        item = self.records.item(row_index, 0)
+        inspection_id = item.data(Qt.ItemDataRole.UserRole) if item else None
+        if inspection_id:
+            self.on_open_inspection(str(inspection_id))
 
     def export_selected(self, format_name: str) -> None:
         row_index = self.records.currentRow()
@@ -634,6 +651,7 @@ class NewInspectionPage(QWidget):
         self.current_inspection_title = ""
         self.reference_path = None
         self._pending_reference_source = None
+        self.active_inspection_id = None
         self.ocr_results_by_image = {}
         self.ocr_text_by_image = {}
         self.ocr_html_by_image = {}
@@ -927,6 +945,147 @@ class NewInspectionPage(QWidget):
         self.info_label.setObjectName("muted")
         self.info_label.setWordWrap(True)
         root.addWidget(self.info_label)
+
+    @staticmethod
+    def _read_saved_json(path: Path) -> dict | None:
+        if not path.is_file() or path.stat().st_size > 8 * 1024 * 1024:
+            return None
+        try:
+            payload = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError):
+            return None
+        return payload if isinstance(payload, dict) else None
+
+    def load_inspection(self, inspection_id: str) -> int:
+        """Restore a saved workspace and its locally persisted results into this page."""
+        if self._worker is not None and self._worker.isRunning():
+            raise RuntimeError("Wait for the current task to finish before opening another inspection.")
+        row = next(
+            (item for item in list_inspections(limit=500) if str(item.get("id")) == str(inspection_id)),
+            None,
+        )
+        if row is None:
+            raise ValueError("The selected inspection no longer exists.")
+        folder = Path(str(row.get("folder_path") or "")).expanduser()
+        if not folder.is_dir():
+            raise ValueError("The saved inspection folder is missing. Its records were not changed.")
+        originals_root = (folder / "originals").resolve()
+        photo_rows = list_inspection_photos(inspection_id)
+
+        self.file_list.clear()
+        self.ocr_results_by_image.clear()
+        self.ocr_text_by_image.clear()
+        self.ocr_html_by_image.clear()
+        self.comparison_output_by_image.clear()
+        self.component_output_by_image.clear()
+        self.vision_review_html_by_image.clear()
+        self.qc_review_payload_by_image.clear()
+        self.inspection_folder = folder
+        self.active_inspection_id = str(inspection_id)
+        self.current_inspection_title = str(row.get("title") or "Untitled inspection")
+        self.title_input.setText(self.current_inspection_title)
+
+        warnings = []
+        loaded = 0
+        for photo in photo_rows:
+            photo_path = Path(str(photo.get("original_path") or "")).expanduser()
+            try:
+                resolved = photo_path.resolve(strict=True)
+                resolved.relative_to(originals_root)
+            except (OSError, ValueError):
+                warnings.append(f"{photo.get('filename') or 'A photo'} is missing or outside this inspection's originals folder.")
+                continue
+            if not resolved.is_file():
+                warnings.append(f"{photo_path.name} is not a file.")
+                continue
+            item = QListWidgetItem(resolved.name)
+            item.setData(Qt.ItemDataRole.UserRole, str(resolved))
+            self.file_list.addItem(item)
+            loaded += 1
+
+            results_dir = folder / "results"
+            stem = resolved.stem
+            ocr_path = results_dir / f"{stem}_ocr.json"
+            ocr_payload = self._read_saved_json(ocr_path)
+            if ocr_payload is not None and isinstance(ocr_payload.get("words", []), list):
+                self.ocr_results_by_image[str(resolved)] = str(ocr_path)
+                self.ocr_text_by_image[str(resolved)] = str(ocr_payload.get("text") or "")
+                self.ocr_html_by_image[str(resolved)] = render_ocr_result_html(ocr_payload)
+
+            comparison_path = results_dir / f"{stem}_ocr_reference_comparison.json"
+            comparison_payload = self._read_saved_json(comparison_path)
+            if comparison_payload is not None:
+                self.comparison_output_by_image[str(resolved)] = render_comparison_result_html(
+                    comparison_payload, comparison_path
+                )
+
+            component_path = results_dir / f"{stem}_component_suggestions.json"
+            component_payload = self._read_saved_json(component_path)
+            if component_payload is not None and isinstance(component_payload.get("proposals"), list):
+                overlay_name = Path(str(component_payload.get("overlay_image") or "")).name
+                overlay_path = results_dir / overlay_name if overlay_name else None
+                self.component_output_by_image[str(resolved)] = render_component_result_html(
+                    component_payload["proposals"],
+                    overlay_path if overlay_path and overlay_path.is_file() else None,
+                )
+
+            try:
+                vision_payload = load_vision_review(
+                    vision_review_file_path(resolved, results_dir)
+                )
+                if vision_payload is not None:
+                    self.vision_review_html_by_image[str(resolved)] = render_vision_review_html(vision_payload)
+            except (OSError, ValueError) as exc:
+                warnings.append(f"Visual review for {resolved.name} could not be loaded: {exc}")
+
+            try:
+                qc_payload = load_qc_review(qc_review_file_path(resolved, results_dir))
+                if qc_payload is not None:
+                    decisions = list_qc_finding_reviews(inspection_id, resolved.name)
+                    self.qc_review_payload_by_image[str(resolved)] = apply_qc_review_decisions(
+                        qc_payload, decisions
+                    )
+            except (OSError, ValueError, sqlite3.Error) as exc:
+                warnings.append(f"QC review for {resolved.name} could not be loaded: {exc}")
+
+        self.reference_path = None
+        self._pending_reference_source = None
+        try:
+            saved_reference = load_reference_document(folder)
+            if saved_reference is not None:
+                self.reference_path, metadata = saved_reference
+                self.reference_label.setText(
+                    f"Reference: {self.reference_path.name} · {metadata['label_count']} labels saved"
+                )
+            else:
+                self.reference_label.setText("No saved reference in this inspection")
+        except (OSError, ValueError) as exc:
+            self.reference_label.setText("Saved reference needs attention")
+            warnings.append(f"Reference document: {exc}")
+
+        self.comparison_results.setHtml(
+            "<html><body><p>Select a photograph to view its saved reference result.</p></body></html>"
+        )
+        self.results.setHtml(
+            "<html><body><p>Select a photograph to view its saved OCR result.</p></body></html>"
+        )
+        self.component_results.clear()
+        self.vision_results.clear()
+        self._display_qc_review(None, None)
+        if loaded:
+            self.file_list.setCurrentRow(0)
+        self._update_photo_state()
+        self.info_label.setText(
+            f"Resumed inspection: {self.current_inspection_title} · "
+            f"{loaded} photograph(s) restored · saved analysis loaded where available."
+        )
+        if warnings:
+            QMessageBox.warning(
+                self, "Inspection opened with warnings",
+                "Some saved files could not be restored. Available photos and results remain usable.\n\n"
+                + "\n".join(warnings[:10]),
+            )
+        return loaded
 
     def _save_inspection_title(self) -> None:
         if self.inspection_folder is None:
@@ -1778,7 +1937,7 @@ class MainWindow(QMainWindow):
             lambda: self.navigate_to(2),
         )
         self.new_inspection_page = NewInspectionPage()
-        self.history_page = InspectionHistoryPage()
+        self.history_page = InspectionHistoryPage(self.open_inspection)
         self.hardware_page = HardwareDiagnosticsPage()
         self.about_page = AboutPage()
         for page in (
@@ -1845,6 +2004,14 @@ class MainWindow(QMainWindow):
         status.setMinimumWidth(0)
         self.statusBar().addWidget(status, 1)
         self.navigate_to(0)
+
+    def open_inspection(self, inspection_id: str) -> None:
+        try:
+            self.new_inspection_page.load_inspection(inspection_id)
+        except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+            QMessageBox.warning(self, "Could not open inspection", str(exc))
+            return
+        self.navigate_to(1)
 
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
         button = QPushButton(f"{icon}    {label}")
