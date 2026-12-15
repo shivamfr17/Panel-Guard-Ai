@@ -60,7 +60,7 @@ def test_reference_label_matches_as_complete_token_with_nearby_text(tmp_path):
         root = Path(folder)
         reference = root / "reference.csv"
         reference.write_text(
-            "expected_label\\nW101\\nW102\\nW101A\\n",
+            "expected_label\nW101\nW102\nW101A\n",
             encoding="utf-8",
         )
         ocr = root / "ocr.json"
@@ -70,7 +70,7 @@ def test_reference_label_matches_as_complete_token_with_nearby_text(tmp_path):
                 {"text": "24V", "block": 1, "paragraph": 1, "line": 1},
                 {"text": "W101A", "block": 1, "paragraph": 1, "line": 2},
             ],
-            "text": "W101 24V\\nW101A",
+            "text": "W101 24V\nW101A",
         }), encoding="utf-8")
 
         report = compare_ocr_to_reference(ocr, reference)
