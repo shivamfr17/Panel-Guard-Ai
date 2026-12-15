@@ -46,7 +46,7 @@ from desktop.services.open_vocabulary_detector import (
     save_proposal_overlay,
 )
 from desktop.services.ocr_service import run_tesseract_ocr
-from desktop.services.batch_processing import run_batch_ocr
+from desktop.services.batch_processing import run_batch_ocr, run_batch_inspection
 from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
 from desktop.services.result_presentation import (
     render_component_result_html,
@@ -723,6 +723,14 @@ class NewInspectionPage(QWidget):
         self.ocr_button = QPushButton("Read text (OCR)")
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
+        self.full_batch_button = QPushButton("Process entire inspection")
+        self.full_batch_button.setToolTip(
+            "Run OCR, optional reference comparison, and QC across every imported photo. "
+            "One photo or stage failing will not stop the rest."
+        )
+        self.full_batch_button.clicked.connect(self.run_full_batch_inspection)
+        self.full_batch_button.setEnabled(False)
+        tools_layout.addWidget(self.full_batch_button)
         self.reference_button = QPushButton("Choose CSV / Excel")
         self.reference_button.setObjectName("secondary")
         self.reference_button.clicked.connect(self.choose_reference)
@@ -985,6 +993,7 @@ class NewInspectionPage(QWidget):
         self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
         self.ocr_button.setEnabled(count > 0)
         self.batch_ocr_button.setEnabled(count > 0)
+        self.full_batch_button.setEnabled(count > 0)
         self.component_button.setEnabled(count > 0)
         self.vision_button.setEnabled(count > 0)
         current_key = self._current_image_key()
@@ -1026,7 +1035,7 @@ class NewInspectionPage(QWidget):
         if self._worker is not None and self._worker.isRunning():
             return
         for widget in (
-            self.add_button, self.ocr_button, self.batch_ocr_button, self.reference_button,
+            self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button, self.reference_button,
             self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
             self.export_pdf_button, self.export_json_button,
         ):
@@ -1294,6 +1303,95 @@ class NewInspectionPage(QWidget):
         self._start_background_task(
             task, self.vision_button, "Reviewing locally…",
             "Review photo with Qwen3-VL", on_success, on_failure,
+        )
+
+    def run_full_batch_inspection(self) -> None:
+        """Run OCR, optional reference matching and QC for every imported photo."""
+        if self.inspection_folder is None or self.file_list.count() == 0:
+            return
+        image_paths = [
+            str(self.file_list.item(index).data(Qt.ItemDataRole.UserRole))
+            for index in range(self.file_list.count())
+        ]
+        output_dir = self.inspection_folder / "results"
+        reference_path = self.reference_path
+
+        def on_success(batch):
+            for item in batch.get("results", []):
+                image_key = str(item["image_path"])
+                ocr_result = item.get("ocr")
+                if ocr_result is None:
+                    continue
+                self._invalidate_vision_review(image_key)
+                self.qc_review_payload_by_image.pop(image_key, None)
+                self.ocr_results_by_image[image_key] = ocr_result["json_path"]
+                self.ocr_text_by_image[image_key] = ocr_result.get("text", "")
+                self.ocr_html_by_image[image_key] = render_ocr_result_html(ocr_result)
+
+                comparison = item.get("comparison")
+                if comparison:
+                    self.comparison_output_by_image[image_key] = render_comparison_result_html(
+                        comparison["report"], comparison["path"]
+                    )
+                else:
+                    self.comparison_output_by_image.pop(image_key, None)
+
+                qc = item.get("qc")
+                if qc:
+                    self.qc_review_payload_by_image[image_key] = qc["review"]
+
+            current_key = self._current_image_key()
+            if current_key:
+                self.results.setHtml(self.ocr_html_by_image.get(
+                    current_key,
+                    "<html><body><p>OCR was not completed for this photograph.</p></body></html>",
+                ))
+                self.comparison_results.setHtml(self.comparison_output_by_image.get(
+                    current_key,
+                    "<html><body><p>No reference comparison is available. Select a CSV/XLSX reference and run the full inspection again.</p></body></html>",
+                ))
+                self._display_qc_review(
+                    current_key, self.qc_review_payload_by_image.get(current_key)
+                )
+                self.result_tabs.setCurrentWidget(self.results)
+
+            self._update_photo_state()
+            summary = batch.get("summary") or {}
+            total = int(summary.get("total", len(image_paths)))
+            ocr_ok = int(summary.get("ocr_success_count", 0))
+            compare_ok = int(summary.get("comparison_success_count", 0))
+            qc_ok = int(summary.get("qc_success_count", 0))
+            self.info_label.setText(
+                f"Full inspection finished · OCR {ocr_ok}/{total} · "
+                f"reference checks {compare_ok}/{total if reference_path else 0} · "
+                f"QC {qc_ok}/{total}. Summary saved as batch_inspection_summary.json. "
+                "Verify every prompt against the original photographs."
+            )
+            errors = batch.get("errors") or []
+            if errors:
+                details = "\n".join(
+                    f"{Path(error['image_path']).name} [{error['stage']}]: {error['error']}"
+                    for error in errors[:10]
+                )
+                if len(errors) > 10:
+                    details += f"\n…and {len(errors) - 10} more issue(s)."
+                QMessageBox.warning(
+                    self, "Inspection completed with issues",
+                    "Successful results were kept; review these stage-specific issues:\n\n" + details,
+                )
+
+        def on_failure(message):
+            QMessageBox.warning(self, "Full inspection could not run", message)
+            self.info_label.setText(
+                "Full inspection did not complete. Previously saved results were kept."
+            )
+
+        self._start_background_task(
+            lambda: run_batch_inspection(
+                image_paths, output_dir, reference_path=reference_path
+            ),
+            self.full_batch_button, "Processing inspection…",
+            "Process entire inspection", on_success, on_failure,
         )
 
     def run_batch_ocr(self) -> None:
