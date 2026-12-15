@@ -772,7 +772,7 @@ class NewInspectionPage(QWidget):
         tool_content_layout.setContentsMargins(0, 0, 5, 0)
         tool_content_layout.setSpacing(8)
         tools_scroll.setWidget(tools_content)
-        tool_content_layout.addWidget(tools_scroll, 1)
+        tools_layout.addWidget(tools_scroll, 1)
         tools_panel.setMinimumWidth(265)
         self.ocr_button = QPushButton("Read text (OCR)")
         self.ocr_button.clicked.connect(self.run_ocr)
@@ -784,14 +784,6 @@ class NewInspectionPage(QWidget):
         )
         self.full_batch_button.clicked.connect(self.run_full_batch_inspection)
         self.full_batch_button.setEnabled(False)
-        for tool_button in (
-            self.full_batch_button, self.reference_button, self.compare_button,
-            self.qc_button, self.component_button, self.vision_button, self.ocr_button,
-            self.export_pdf_button, self.export_json_button,
-        ):
-            tool_button.setObjectName("tool_action")
-            tool_button.setMinimumHeight(38)
-
         tool_content_layout.addWidget(self.full_batch_button)
         self.reference_button = QPushButton("Choose CSV / Excel")
         self.reference_button.setObjectName("secondary")
@@ -864,6 +856,14 @@ class NewInspectionPage(QWidget):
         self.export_json_button.setObjectName("secondary")
         self.export_json_button.setEnabled(False)
         self.export_json_button.clicked.connect(lambda: self.export_active_report("json"))
+        for tool_button in (
+            self.full_batch_button, self.reference_button, self.compare_button,
+            self.qc_button, self.component_button, self.vision_button, self.ocr_button,
+            self.export_pdf_button, self.export_json_button,
+        ):
+            tool_button.setObjectName("tool_action")
+            tool_button.setMinimumHeight(38)
+
         tool_content_layout.addWidget(self.export_json_button)
         tool_content_layout.addStretch(1)
         workspace.addWidget(tools_panel)
