@@ -43,4 +43,10 @@ report = compare_ocr_to_reference(
 save_comparison_report(report, "path/to/inspection/results")
 ```
 
-The comparison module is implemented but not yet connected to the desktop screen or tested on the target Windows laptop.
+## Saved reference documents
+
+When a CSV/XLSX file is selected in **New inspection**, the app validates the label column and at least one usable label. Files larger than 20 MB, empty files, unsupported formats and invalid workbooks are rejected. Once an inspection workspace exists, a copy is stored under `references/` with a `reference_document.json` manifest containing the original filename, stored filename, format, byte size, unique-label count, UTC import time and SHA-256 digest. If the reference is selected before the first photograph, the validated source is copied into the workspace as soon as that workspace is created.
+
+The manifest contains no absolute source path. The loader checks that the stored filename stays inside the references folder, verifies the SHA-256 digest and revalidates the label count before using the saved copy. Reports include the original filename, label count and digest so the approved input can be identified later. If the saved file is missing or modified, the report records a warning rather than treating it as trusted input.
+
+This improves traceability but does not make reference content authoritative: the user remains responsible for selecting the approved drawing/list revision, and OCR matches still require visual verification.
