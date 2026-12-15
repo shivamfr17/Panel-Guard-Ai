@@ -53,8 +53,12 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert not page.qc_mark_reviewed_button.isEnabled()
         assert not page.qc_reopen_button.isEnabled()
         assert page.qc_review_table.columnCount() == 4
-        assert "Suggest components" in page.component_button.text()
+        assert "YOLO first" in page.component_button.text()
         assert "Qwen3-VL" in page.vision_button.text()
+        assert not page.vision_observation_selector.isEnabled()
+        assert not page.vision_confirm_button.isEnabled()
+        assert not page.vision_dismiss_button.isEnabled()
+        assert not page.vision_reopen_button.isEnabled()
         assert not page.export_pdf_button.isEnabled()
         assert not page.export_json_button.isEnabled()
         assert page.original_preview_button.isCheckable()
@@ -234,6 +238,7 @@ def test_load_inspection_restores_photos_and_saved_analysis(tmp_path, monkeypatc
         }],
     }
     monkeypatch.setattr(main_window, "load_vision_review", lambda path: vision_payload)
+    monkeypatch.setattr(main_window, "list_vision_observation_reviews", lambda *args: [])
     monkeypatch.setattr(main_window, "load_qc_review", lambda path: qc_payload)
     monkeypatch.setattr(main_window, "list_qc_finding_reviews", lambda *args: [{
         "finding_id": "QC-0001", "finding_fingerprint": "a" * 64,
@@ -560,5 +565,79 @@ def test_qc_finding_can_be_reviewed_reopened_and_persisted(tmp_path, monkeypatch
         assert reopened["status"] == "OPEN"
         assert reopened["reviewed_at"] is None
         assert page.qc_mark_reviewed_button.isEnabled()
+    finally:
+        page.close()
+
+
+
+def test_visual_ai_observations_can_be_confirmed_dismissed_and_reopened(monkeypatch, qapp):
+    from pathlib import Path
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QListWidgetItem
+    from desktop.app import main_window
+
+    saved = []
+    monkeypatch.setattr(main_window, "list_vision_observation_reviews", lambda *args: list(saved))
+
+    def save_decision(inspection_id, filename, observation_id, fingerprint, **kwargs):
+        row = {
+            "observation_id": observation_id,
+            "observation_fingerprint": fingerprint,
+            "status": kwargs["status"],
+            "reviewer": kwargs["reviewer"],
+            "note": kwargs["note"],
+            "reviewed_at": "2026-12-15T10:00:00+00:00" if kwargs["status"] != "OPEN" else None,
+        }
+        saved[:] = [row]
+        return row
+
+    monkeypatch.setattr(main_window, "save_vision_observation_review", save_decision)
+
+    page = main_window.NewInspectionPage()
+    try:
+        page.inspection_folder = Path("inspection-demo")
+        photo = Path("inspection-demo") / "originals" / "panel.jpg"
+        item = QListWidgetItem(photo.name)
+        item.setData(Qt.ItemDataRole.UserRole, str(photo))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentRow(0)
+
+        payload = {
+            "summary": "A wire marker is visible.",
+            "observations": [{
+                "category": "label",
+                "observation": "A printed marker is visible.",
+                "visual_evidence": "White marker near the terminal row.",
+                "visibility": "CLEAR",
+                "visible_text": "W101",
+                "follow_up": "Confirm against the drawing.",
+                "ocr_relation": "EXACT_MATCH",
+                "reference_relation": "EXACT_MATCH",
+            }],
+        }
+        page.vision_review_payload_by_image[str(photo)] = payload
+        page._display_vision_review(str(photo), payload)
+
+        assert page.vision_observation_selector.count() == 1
+        assert page.vision_observation_selector.isEnabled()
+        assert page.vision_confirm_button.isEnabled()
+
+        page.vision_reviewer_input.setText("Technician")
+        page.vision_note_input.setPlainText("Confirmed on the original photograph.")
+        page.vision_confirm_button.click()
+
+        assert saved[0]["status"] == "CONFIRMED"
+        assert saved[0]["reviewer"] == "Technician"
+        assert "CONFIRMED" in page.vision_review_html_by_image[str(photo)]
+        assert page.vision_dismiss_button.isEnabled()
+        assert page.vision_reopen_button.isEnabled()
+
+        page.vision_dismiss_button.click()
+        assert saved[0]["status"] == "DISMISSED"
+        assert "DISMISSED" in page.vision_review_html_by_image[str(photo)]
+
+        page.vision_reopen_button.click()
+        assert saved[0]["status"] == "OPEN"
+        assert "OPEN" in page.vision_review_html_by_image[str(photo)]
     finally:
         page.close()
