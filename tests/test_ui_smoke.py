@@ -73,6 +73,44 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         qapp.processEvents()
 
 
+
+def test_preview_can_switch_between_original_and_colour_coded_image(tmp_path, monkeypatch, qapp):
+    from PIL import Image
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QListWidgetItem
+    from desktop.app import main_window
+
+    folder = tmp_path / "inspection"
+    originals = folder / "originals"
+    results = folder / "results"
+    originals.mkdir(parents=True)
+    results.mkdir()
+    photo = originals / "panel.jpg"
+    overlay = results / "panel_comparison_overlay.png"
+    Image.new("RGB", (160, 100), "white").save(photo)
+    Image.new("RGB", (160, 100), "green").save(overlay)
+
+    page = main_window.NewInspectionPage()
+    try:
+        page.inspection_folder = folder
+        item = QListWidgetItem(photo.name)
+        item.setData(Qt.ItemDataRole.UserRole, str(photo))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentItem(item)
+
+        page._set_preview_mode("original")
+        assert page.selected_label.text().endswith("ORIGINAL PHOTOGRAPH")
+        assert page.marked_preview_button.isEnabled()
+
+        page._set_preview_mode("marked")
+        assert page.selected_label.text().endswith("COLOUR-CODED COMPARISON")
+        assert page.marked_preview_button.isEnabled()
+        assert page.preview.pixmap() is not None
+        assert not page.preview.pixmap().isNull()
+    finally:
+        page.close()
+
+
 def test_main_window_opens_saved_inspection_and_navigates_to_workspace(monkeypatch, qapp):
     from desktop.app import main_window
 
