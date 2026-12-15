@@ -69,7 +69,6 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [x] Initial SQLite schema with inspection and photo records.
 - [x] Inspection history page reads saved local records.
 - [x] Open/resume saved inspections from History and Overview, restoring imported photos, OCR, reference comparisons, component suggestions, visual reviews and QC decisions without rerunning models.
-- [x] Open/resume saved inspections from History, restoring imported photos, OCR, reference comparisons, component suggestions, visual reviews and QC decisions without rerunning models.
 - [x] Add SQLite schema versioning with an idempotent v1-to-v2 migration; existing inspection and photo records are preserved.
 - [x] PDF and JSON inspection report generation with source photographs, saved OCR/reference/component/QC/Qwen3-VL results, report warnings and safety limitations.
 
