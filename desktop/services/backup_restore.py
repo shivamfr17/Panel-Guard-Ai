@@ -232,20 +232,43 @@ def _is_empty_existing_database(path: Path) -> bool:
             required = {"inspections", "inspection_photos"}
             if not required.issubset(tables):
                 return False
-            for table in (
-                "inspections", "inspection_photos",
-                "qc_finding_reviews", "vision_observation_reviews",
-            ):
-                if table in tables and connection.execute(
-                    f'SELECT 1 FROM "{table}" LIMIT 1'
+            # Do not discard user rows in tables introduced by a newer or custom build.
+            for table in tables:
+                quoted_table = '"' + table.replace('"', '""') + '"'
+                if connection.execute(
+                    f"SELECT 1 FROM {quoted_table} LIMIT 1"
                 ).fetchone():
                     return False
-            connection.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-            return True
+            checkpoint = connection.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+            if checkpoint and int(checkpoint[0]) != 0:
+                return False
+        finally:
+            connection.close()
+        # A sidecar that remains after all connections close could be replayed against
+        # the replacement database at the same path. Do not proceed in that state.
+        if Path(str(path) + "-wal").exists() or Path(str(path) + "-shm").exists():
+            return False
+        return True
         finally:
             connection.close()
     except sqlite3.Error:
         return False
+
+
+def _read_archive_member_bounded(
+    archive: zipfile.ZipFile, info: zipfile.ZipInfo, maximum_bytes: int
+) -> bytes:
+    """Read one ZIP entry with an actual decompressed-byte limit."""
+    output = bytearray()
+    with archive.open(info, "r") as source:
+        while True:
+            chunk = source.read(min(_COPY_CHUNK_BYTES, maximum_bytes + 1 - len(output)))
+            if not chunk:
+                break
+            output.extend(chunk)
+            if len(output) > maximum_bytes:
+                raise ValueError("Backup manifest expands beyond the allowed size.")
+    return bytes(output)
 
 
 def _validate_manifest(raw: bytes, members: set[str]) -> dict[str, Any]:
@@ -263,6 +286,8 @@ def _validate_manifest(raw: bytes, members: set[str]) -> dict[str, Any]:
     if not isinstance(files, list) or not files:
         raise ValueError("Backup manifest does not contain a file list.")
 
+    if len(files) != len(members):
+        raise ValueError("Backup manifest file count does not match archive contents.")
     expected: dict[str, tuple[int, str]] = {}
     expected_casefold: set[str] = set()
     total = 0
@@ -457,7 +482,9 @@ def restore_backup(source: str | Path) -> dict[str, Any]:
                 raise ValueError("Backup must contain exactly one manifest.json.")
             if manifest_infos[0].file_size > MAX_MANIFEST_BYTES:
                 raise ValueError("Backup manifest is too large.")
-            raw_manifest = archive.read(manifest_infos[0])
+            raw_manifest = _read_archive_member_bounded(
+                archive, manifest_infos[0], MAX_MANIFEST_BYTES
+            )
             checked = _validate_manifest(raw_manifest, set(info_by_name))
             manifest = checked["manifest"]
 
