@@ -2549,34 +2549,35 @@ class MainWindow(QMainWindow):
         root_layout.setContentsMargins(0, 0, 0, 0)
         root_layout.setSpacing(0)
 
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebar")
-        sidebar.setFixedWidth(200)
-        side_layout = QVBoxLayout(sidebar)
-        side_layout.setContentsMargins(12, 18, 12, 14)
-        side_layout.setSpacing(4)
+        self.sidebar = QFrame()
+        self.sidebar.setObjectName("navigation_rail")
+        self.sidebar.setFixedWidth(58)
+        self.sidebar_expanded = False
+        side_layout = QVBoxLayout(self.sidebar)
+        side_layout.setContentsMargins(8, 12, 8, 12)
+        side_layout.setSpacing(9)
+        side_layout.addSpacing(8)
 
-        brand_row = QHBoxLayout()
-        brand_mark = QFrame()
-        brand_mark.setObjectName("brand_mark")
-        brand_mark.setFixedSize(38, 38)
-        mark_layout = QVBoxLayout(brand_mark)
-        mark_layout.setContentsMargins(0, 0, 0, 0)
-        initials = QLabel("PG")
-        initials.setObjectName("brand_initials")
-        initials.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        mark_layout.addWidget(initials)
-        brand_text = QVBoxLayout()
-        brand = QLabel("PANEL GUARD")
-        brand.setObjectName("brand")
-        brand_sub = QLabel("INSPECTION TOOLS")
-        brand_sub.setObjectName("brand_sub")
-        brand_text.addWidget(brand)
-        brand_text.addWidget(brand_sub)
-        brand_row.addWidget(brand_mark)
-        brand_row.addLayout(brand_text, 1)
-        side_layout.addLayout(brand_row)
-        side_layout.addSpacing(20)
+        self.nav_buttons = {}
+        for index, icon, label in self.NAV_ITEMS:
+            if index == 3:
+                separator = QFrame()
+                separator.setObjectName("rail_separator")
+                separator.setFixedHeight(1)
+                side_layout.addSpacing(6)
+                side_layout.addWidget(separator)
+                side_layout.addSpacing(6)
+            self._add_nav_button(side_layout, index, icon, label)
+
+        side_layout.addStretch(1)
+        rail_note = QLabel("PG")
+        rail_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        rail_note.setToolTip("Panel Guard AI · Local workspace")
+        rail_note.setStyleSheet(
+            "color: #AFCBFA; background: #303030; border-radius: 8px; "
+            "font-size: 9pt; font-weight: 700; padding: 8px;"
+        )
+        side_layout.addWidget(rail_note)
 
         self.pages = QStackedWidget()
         self.dashboard_page = DashboardPage(
@@ -2595,8 +2596,7 @@ class MainWindow(QMainWindow):
             self.hardware_page,
             self.about_page,
         ):
-            # Keep every workspace reachable on smaller laptop displays. The
-            # scroll area only adds scrollbars when the page cannot fit.
+            # Workspace pages fit the viewport and scroll vertically when needed.
             page_scroll = QScrollArea()
             page_scroll.setObjectName("workspace_scroll_area")
             page_scroll.setFrameShape(QFrame.Shape.NoFrame)
@@ -2604,8 +2604,6 @@ class MainWindow(QMainWindow):
             page_scroll.setAlignment(
                 Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
             )
-            # Workspace pages must fit the available width. Long tables/text
-            # wrap inside their own controls instead of shifting the whole page.
             page_scroll.setHorizontalScrollBarPolicy(
                 Qt.ScrollBarPolicy.ScrollBarAlwaysOff
             )
@@ -2619,61 +2617,83 @@ class MainWindow(QMainWindow):
             page_scroll.setWidget(page)
             self.pages.addWidget(page_scroll)
 
-        self.nav_buttons = {}
-        workspace_label = QLabel("WORKSPACE")
-        workspace_label.setObjectName("nav_section")
-        side_layout.addWidget(workspace_label)
-        for index, icon, label in self.NAV_ITEMS[:3]:
-            self._add_nav_button(side_layout, index, icon, label)
-
-        side_layout.addStretch(1)
-        local_note = QLabel(
-            "LOCAL WORKSPACE\nPhotographs and inspection records stay on this computer."
-        )
-        local_note.setObjectName("side_note")
-        local_note.setWordWrap(True)
-        side_layout.addWidget(local_note)
-        app_label = QLabel("APPLICATION")
-        app_label.setObjectName("nav_section")
-        side_layout.addWidget(app_label)
-        for index, icon, label in self.NAV_ITEMS[3:]:
-            self._add_nav_button(side_layout, index, icon, label)
-
-        footer = QLabel("OFFLINE FIRST  •  HUMAN REVIEW")
-        footer.setStyleSheet("color: #667178; font-size: 9pt; padding: 14px 4px 3px;")
-        side_layout.addWidget(footer)
-
         content_column = QVBoxLayout()
         content_column.setContentsMargins(0, 0, 0, 0)
         content_column.setSpacing(0)
 
         topbar = QFrame()
         topbar.setObjectName("topbar")
-        topbar.setFixedHeight(54)
+        topbar.setFixedHeight(58)
         topbar_layout = QHBoxLayout(topbar)
-        topbar_layout.setContentsMargins(18, 0, 18, 0)
-        self.topbar_title = QLabel("Overview")
-        self.topbar_title.setObjectName("topbar_title")
-        topbar_hint = QLabel("LOCAL DESKTOP WORKSPACE")
-        topbar_hint.setObjectName("topbar_hint")
-        topbar_layout.addWidget(self.topbar_title)
+        topbar_layout.setContentsMargins(12, 0, 18, 0)
+        topbar_layout.setSpacing(8)
+
+        self.back_button = QPushButton("←")
+        self.back_button.setObjectName("topbar_icon")
+        self.back_button.setToolTip("Back to the previous workspace")
+        self.back_button.clicked.connect(self.go_back)
+        topbar_layout.addWidget(self.back_button)
+
+        self.menu_button = QPushButton("☰")
+        self.menu_button.setObjectName("topbar_icon")
+        self.menu_button.setToolTip("Expand or collapse navigation")
+        self.menu_button.clicked.connect(self.toggle_sidebar)
+        topbar_layout.addWidget(self.menu_button)
+
+        brand_mark = QFrame()
+        brand_mark.setObjectName("brand_mark")
+        brand_mark.setFixedSize(34, 34)
+        mark_layout = QVBoxLayout(brand_mark)
+        mark_layout.setContentsMargins(0, 0, 0, 0)
+        mark = QLabel("PG")
+        mark.setObjectName("brand_initials")
+        mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        mark_layout.addWidget(mark)
+        topbar_layout.addWidget(brand_mark)
+
+        brand_text = QVBoxLayout()
+        brand_text.setSpacing(0)
+        brand = QLabel("Panel Guard AI")
+        brand.setObjectName("brand")
+        brand_caption = QLabel("INSPECTION TOOLS")
+        brand_caption.setObjectName("brand_sub")
+        brand_text.addWidget(brand)
+        brand_text.addWidget(brand_caption)
+        topbar_layout.addLayout(brand_text)
+
         topbar_layout.addStretch(1)
-        topbar_layout.addWidget(topbar_hint)
+        self.global_search = QLineEdit()
+        self.global_search.setObjectName("global_search")
+        self.global_search.setPlaceholderText("Search inspections, names or dates…")
+        self.global_search.setClearButtonEnabled(True)
+        self.global_search.setMaximumWidth(380)
+        self.global_search.returnPressed.connect(self.search_saved_inspections)
+        topbar_layout.addWidget(self.global_search, 1)
+
+        self.topbar_title = QLabel("Overview")
+        self.topbar_title.setObjectName("topbar_hint")
+        self.topbar_title.setMinimumWidth(100)
+        self.topbar_title.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        topbar_layout.addWidget(self.topbar_title)
+
         content_column.addWidget(topbar)
         content_column.addWidget(self.pages, 1)
 
         content_host = QWidget()
         content_host.setLayout(content_column)
-        root_layout.addWidget(sidebar)
+        root_layout.addWidget(self.sidebar)
         root_layout.addWidget(content_host, 1)
         self.setCentralWidget(root)
 
-        status = QLabel("●   Local mode ready        CPU fallback available        Optional NVIDIA GPU acceleration")
+        self._navigation_history = []
+        status = QLabel(
+            "●   LOCAL MODE READY        CPU FALLBACK AVAILABLE        OPTIONAL GPU ACCELERATION"
+        )
         status.setObjectName("status")
         status.setWordWrap(True)
         status.setMinimumWidth(0)
         self.statusBar().addWidget(status, 1)
-        self.navigate_to(0)
+
 
     def open_inspection(self, inspection_id: str) -> None:
         try:
@@ -2684,19 +2704,65 @@ class MainWindow(QMainWindow):
         self.navigate_to(1)
 
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
-        button = QPushButton(f"{icon}    {label}")
-        button.setObjectName("nav_button")
+        button = QPushButton(icon)
+        button.setObjectName("nav_icon_button")
+        button.setFixedSize(40, 40)
+        button.setToolTip(label)
+        button.setAccessibleName(label)
         button.setCheckable(True)
         button.setAutoExclusive(False)
         button.clicked.connect(
             lambda _checked=False, page=index: self.navigate_to(page)
         )
-        layout.addWidget(button)
+        layout.addWidget(button, 0, Qt.AlignmentFlag.AlignHCenter)
         self.nav_buttons[index] = button
 
-    def navigate_to(self, index: int) -> None:
+    def toggle_sidebar(self) -> None:
+        self.sidebar_expanded = not self.sidebar_expanded
+        self.sidebar.setFixedWidth(202 if self.sidebar_expanded else 58)
+        for index, button in self.nav_buttons.items():
+            _page_index, icon, label = self.NAV_ITEMS[index]
+            if self.sidebar_expanded:
+                button.setObjectName("nav_text_button")
+                button.setText(f"{icon}   {label}")
+                button.setToolTip("")
+                button.setFixedSize(182, 42)
+                button.setStyleSheet(
+                    "text-align: left; padding: 8px 12px; font-size: 10pt;"
+                )
+            else:
+                button.setObjectName("nav_icon_button")
+                button.setText(icon)
+                button.setToolTip(label)
+                button.setFixedSize(40, 40)
+                button.setStyleSheet("")
+            button.style().unpolish(button)
+            button.style().polish(button)
+        self.sidebar.updateGeometry()
+
+    def go_back(self) -> None:
+        if not self._navigation_history:
+            return
+        target = self._navigation_history.pop()
+        self.navigate_to(target, record_history=False)
+
+    def search_saved_inspections(self) -> None:
+        query = self.global_search.text().strip()
+        if not query:
+            self.navigate_to(2)
+            self.history_page.search.setFocus()
+            return
+        self.history_page.search.setText(query)
+        self.navigate_to(2)
+        self.history_page.search.setFocus()
+
+    def navigate_to(self, index: int, *, record_history: bool = True) -> None:
         if not 0 <= index < self.pages.count():
             return
+        current = self.pages.currentIndex()
+        if record_history and current != index and current >= 0:
+            self._navigation_history.append(current)
+            self._navigation_history = self._navigation_history[-20:]
         self.pages.setCurrentIndex(index)
         titles = ["Overview", "New inspection", "History", "Settings", "About"]
         self.topbar_title.setText(titles[index])
