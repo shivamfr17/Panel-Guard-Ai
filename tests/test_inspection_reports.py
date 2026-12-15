@@ -304,6 +304,7 @@ def test_batch_manifest_is_included_in_portable_inspection_report(tmp_path, monk
             "qc_success_count": 1,
             "photo_with_stage_errors_count": 0,
             "reference_name": "wire-list.csv",
+            "reference_sha256": "f" * 64,
         },
         "photos": [{
             "image_name": "photo-a.jpg",
@@ -333,4 +334,5 @@ def test_batch_manifest_is_included_in_portable_inspection_report(tmp_path, monk
     output = export_inspection_json(report, tmp_path / "out" / "batch-report.json")
     exported = json.loads(output.read_text(encoding="utf-8"))
     assert exported["batch_processing"]["summary"]["reference_name"] == "wire-list.csv"
+    assert exported["batch_processing"]["summary"]["reference_sha256"] == "f" * 64
     assert str(tmp_path) not in output.read_text(encoding="utf-8")
