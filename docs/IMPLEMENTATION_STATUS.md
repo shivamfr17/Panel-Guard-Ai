@@ -102,7 +102,9 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [ ] Independently validate install, upgrade, data preservation and uninstall on a clean Windows 10/11 user machine.
 - [ ] Optional AI model bundle (kept separate from the base installer because of size, hardware and licensing requirements).
 - [ ] Tests on target hardware.
-- [ ] Security and privacy review.
+- [x] Document local data locations, local Ollama data flow, internet-dependent setup/update actions, user-controlled deletion and known privacy limitations.
+- [x] Bound untrusted OCR/reference context and local visual-model responses; add regression tests for size limits.
+- [ ] Independent security review / penetration testing, Windows ACL verification and signed-update design.
 
 ## Current truth
 
