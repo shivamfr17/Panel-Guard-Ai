@@ -4,10 +4,11 @@ import json
 import sqlite3
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, Signal, Slot
+from PySide6.QtCore import QEvent, QObject, Qt, QThread, Signal, Slot
 from PySide6.QtGui import QPixmap
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QComboBox,
     QFrame,
     QHBoxLayout,
@@ -22,6 +23,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QSplitter,
     QStackedWidget,
     QTabWidget,
@@ -139,6 +141,19 @@ QSplitter::handle:hover { background: #76B900; }
 """
 
 
+class PreventControlWheelZoom(QObject):
+    """Prevent accidental Ctrl+wheel font zoom; normal wheel scrolling is unchanged."""
+
+    def eventFilter(self, watched, event) -> bool:
+        if (
+            event.type() == QEvent.Type.Wheel
+            and event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        ):
+            event.accept()
+            return True
+        return super().eventFilter(watched, event)
+
+
 class TaskWorker(QThread):
     """Run slow local operations without blocking the Qt interface."""
 
@@ -251,6 +266,10 @@ class DashboardPage(QWidget):
         recent_layout.addLayout(header_actions)
 
         self.recent_table = QTableWidget(0, 3)
+        self.recent_table.setMinimumWidth(0)
+        self.recent_table.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
         self.recent_table.setHorizontalHeaderLabels(["INSPECTION", "PHOTOS", "LAST UPDATED"])
         self.recent_table.verticalHeader().setVisible(False)
         self.recent_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -392,6 +411,10 @@ class InspectionHistoryPage(QWidget):
         panel, panel_layout = make_panel("Saved inspections")
         self.on_open_inspection = on_open_inspection
         self.records = QTableWidget(0, 4)
+        self.records.setMinimumWidth(0)
+        self.records.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
         self.records.setHorizontalHeaderLabels(["INSPECTION", "PHOTOS", "STATUS", "CREATED"])
         self.records.verticalHeader().setVisible(False)
         self.records.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -581,6 +604,8 @@ class HardwareDiagnosticsPage(QWidget):
             "System and graphics", "Detected hardware and available processing backends."
         )
         self.details = QTextEdit()
+        self.details.setMinimumWidth(0)
+        self.details.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.details.setReadOnly(True)
         self.details.setMinimumHeight(340)
         self.details.setPlainText("Select Refresh system check to inspect this computer.")
@@ -782,6 +807,8 @@ class AboutPage(QWidget):
 class NewInspectionPage(QWidget):
     def __init__(self) -> None:
         super().__init__()
+        self.setMinimumWidth(0)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.inspection_folder = None
         self.current_inspection_title = ""
         self.reference_path = None
@@ -829,7 +856,7 @@ class NewInspectionPage(QWidget):
         self.title_input = QLineEdit()
         self.title_input.setPlaceholderText("e.g. Main MCC Panel - Plant 1")
         self.title_input.setMaxLength(120)
-        self.title_input.setMinimumWidth(260)
+        self.title_input.setMinimumWidth(0)
         self.title_input.setToolTip("Give this inspection workspace a clear name.")
         self.title_input.editingFinished.connect(self._save_inspection_title)
         name_row.addWidget(name_label)
@@ -853,9 +880,17 @@ class NewInspectionPage(QWidget):
         self.feature_tabs.setDocumentMode(True)
         self.feature_tabs.setMovable(False)
         self.feature_tabs.setTabPosition(QTabWidget.TabPosition.North)
+        self.feature_tabs.setMinimumWidth(0)
+        self.feature_tabs.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
+        self.feature_tabs.tabBar().setUsesScrollButtons(True)
+        self.feature_tabs.tabBar().setElideMode(Qt.TextElideMode.ElideRight)
 
         def feature_page(title: str, description: str):
             page = QWidget()
+            page.setMinimumWidth(0)
+            page.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             page_layout = QVBoxLayout(page)
             page_layout.setContentsMargins(18, 16, 18, 16)
             page_layout.setSpacing(12)
@@ -884,10 +919,10 @@ class NewInspectionPage(QWidget):
             "Photographs", "Add the panel photographs you want to inspect. Select one image to preview it."
         )
         photo_workspace = QSplitter(Qt.Orientation.Horizontal)
-        photo_workspace.setChildrenCollapsible(False)
+        photo_workspace.setChildrenCollapsible(True)
         photo_panel, photo_layout = make_panel("Your photographs", "Select an image from this list.")
         self.file_list = QListWidget()
-        self.file_list.setMinimumWidth(180)
+        self.file_list.setMinimumWidth(0)
         self.file_list.currentItemChanged.connect(self.show_preview)
         self.add_button = QPushButton("＋   Add photographs")
         self.add_button.clicked.connect(self.add_photographs)
@@ -903,7 +938,7 @@ class NewInspectionPage(QWidget):
         self.preview = QLabel("Add a cabinet photograph to begin.")
         self.preview.setObjectName("preview_frame")
         self.preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview.setMinimumSize(300, 260)
+        self.preview.setMinimumSize(0, 220)
         self.preview.setWordWrap(True)
         preview_layout.addWidget(self.selected_label)
         preview_modes = QHBoxLayout()
@@ -955,6 +990,8 @@ class NewInspectionPage(QWidget):
         add_feature_action(ocr_layout, self.batch_ocr_button, "Use this when you want OCR on every imported photograph.")
         add_feature_action(ocr_layout, self.full_batch_button, "Runs the complete available workflow for all photographs.")
         self.results = QTextEdit()
+        self.results.setMinimumWidth(0)
+        self.results.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.results.setReadOnly(True)
         self.results.setPlaceholderText("OCR results will appear here after you run text recognition.")
         ocr_results_panel, ocr_results_layout = make_panel("Extracted text", "Results for the selected photograph.")
@@ -976,6 +1013,8 @@ class NewInspectionPage(QWidget):
         add_feature_action(reference_layout, self.reference_button, "The reference file is copied into this inspection and checked for integrity.")
         add_feature_action(reference_layout, self.compare_button, "Run OCR first, then compare the extracted labels.")
         self.comparison_results = QTextEdit()
+        self.comparison_results.setMinimumWidth(0)
+        self.comparison_results.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.comparison_results.setReadOnly(True)
         self.comparison_results.setPlaceholderText("Choose a reference file to begin.")
         ref_results_panel, ref_results_layout = make_panel("Comparison result", "Matched, unmatched and uncertain labels.")
@@ -1002,16 +1041,24 @@ class NewInspectionPage(QWidget):
         self.qc_review_summary.setWordWrap(True)
         qc_layout.addWidget(self.qc_review_summary)
         self.qc_review_table = QTableWidget(0, 4)
+        self.qc_review_table.setMinimumWidth(0)
+        self.qc_review_table.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
+        )
         self.qc_review_table.setHorizontalHeaderLabels(["FINDING", "RULE", "REVIEW STATE", "EVIDENCE"])
         self.qc_review_table.verticalHeader().setVisible(False)
         self.qc_review_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.qc_review_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.qc_review_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.qc_review_table.setAlternatingRowColors(True)
-        self.qc_review_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        self.qc_review_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.qc_review_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.qc_review_table.setWordWrap(True)
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Fixed)
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        self.qc_review_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.Fixed)
         self.qc_review_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.qc_review_table.setColumnWidth(0, 96)
+        self.qc_review_table.setColumnWidth(1, 190)
+        self.qc_review_table.setColumnWidth(2, 118)
         self.qc_review_table.itemSelectionChanged.connect(self._on_qc_finding_selected)
         qc_layout.addWidget(self.qc_review_table, 1)
         review_meta = QHBoxLayout()
@@ -1022,6 +1069,8 @@ class NewInspectionPage(QWidget):
         review_meta.addWidget(self.qc_reviewer_input, 1)
         qc_layout.addLayout(review_meta)
         self.qc_note_input = QTextEdit()
+        self.qc_note_input.setMinimumWidth(0)
+        self.qc_note_input.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.qc_note_input.setPlaceholderText("Reviewer note (optional)")
         self.qc_note_input.setFixedHeight(62)
         qc_layout.addWidget(self.qc_note_input)
@@ -1053,6 +1102,8 @@ class NewInspectionPage(QWidget):
         self.component_button.setEnabled(False)
         add_feature_action(component_layout, self.component_button, "Uses models/panel_components.pt when available. Grounding DINO is the optional fallback. Every box needs human confirmation.")
         self.component_results = QTextEdit()
+        self.component_results.setMinimumWidth(0)
+        self.component_results.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.component_results.setReadOnly(True)
         self.component_results.setPlaceholderText("Component suggestions will appear here.")
         component_panel, component_panel_layout = make_panel("Suggested regions", "Candidate boxes are not confirmed detections.")
@@ -1071,6 +1122,8 @@ class NewInspectionPage(QWidget):
         self.vision_button.setEnabled(False)
         add_feature_action(vision_layout, self.vision_button, "Requires Ollama and the qwen3-vl:2b model installed locally.")
         self.vision_results = QTextEdit()
+        self.vision_results.setMinimumWidth(0)
+        self.vision_results.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.vision_results.setReadOnly(True)
         self.vision_results.setPlaceholderText("Visual observations will appear here.")
         vision_panel, vision_panel_layout = make_panel("Visual observations", "All observations require human confirmation.")
@@ -1090,6 +1143,8 @@ class NewInspectionPage(QWidget):
         vision_reviewer_row.addWidget(self.vision_reviewer_input, 1)
         vision_panel_layout.addLayout(vision_reviewer_row)
         self.vision_note_input = QTextEdit()
+        self.vision_note_input.setMinimumWidth(0)
+        self.vision_note_input.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.vision_note_input.setPlaceholderText("Reviewer note (optional)")
         self.vision_note_input.setFixedHeight(62)
         vision_panel_layout.addWidget(self.vision_note_input)
@@ -1564,7 +1619,7 @@ class NewInspectionPage(QWidget):
                 if column == 0:
                     cell.setData(Qt.ItemDataRole.UserRole, values[0])
                 self.qc_review_table.setItem(row, column, cell)
-            self.qc_review_table.setRowHeight(row, 38)
+            self.qc_review_table.setRowHeight(row, 48)
         self.qc_review_table.blockSignals(False)
 
         if findings:
@@ -2282,6 +2337,11 @@ class MainWindow(QMainWindow):
         self.setMinimumSize(980, 640)
         self.setStyleSheet(APP_STYLE)
 
+        self._application = QApplication.instance()
+        self._wheel_zoom_guard = PreventControlWheelZoom(self)
+        if self._application is not None:
+            self._application.installEventFilter(self._wheel_zoom_guard)
+
         root = QWidget()
         root.setObjectName("root")
         root_layout = QHBoxLayout(root)
@@ -2340,11 +2400,20 @@ class MainWindow(QMainWindow):
             page_scroll.setObjectName("workspace_scroll_area")
             page_scroll.setFrameShape(QFrame.Shape.NoFrame)
             page_scroll.setWidgetResizable(True)
+            page_scroll.setAlignment(
+                Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop
+            )
+            # Workspace pages must fit the available width. Long tables/text
+            # wrap inside their own controls instead of shifting the whole page.
             page_scroll.setHorizontalScrollBarPolicy(
-                Qt.ScrollBarPolicy.ScrollBarAsNeeded
+                Qt.ScrollBarPolicy.ScrollBarAlwaysOff
             )
             page_scroll.setVerticalScrollBarPolicy(
                 Qt.ScrollBarPolicy.ScrollBarAsNeeded
+            )
+            page.setMinimumWidth(0)
+            page.setSizePolicy(
+                QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred
             )
             page_scroll.setWidget(page)
             self.pages.addWidget(page_scroll)
@@ -2453,4 +2522,6 @@ class MainWindow(QMainWindow):
             )
             event.ignore()
             return
+        if self._application is not None:
+            self._application.removeEventFilter(self._wheel_zoom_guard)
         super().closeEvent(event)

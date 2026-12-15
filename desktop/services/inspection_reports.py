@@ -628,6 +628,33 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
     return "".join(html)
 
 
+def _simple_report_image_tag(
+    image_path: Path,
+    *,
+    max_width: int = 720,
+    max_height: int = 380,
+) -> str:
+    """Return an image tag with explicit dimensions for stable QTextDocument layout."""
+    try:
+        with Image.open(image_path) as image:
+            original_width, original_height = image.size
+    except (OSError, ValueError):
+        return f"<img src='{escape(image_path.as_uri())}'>"
+    if original_width <= 0 or original_height <= 0:
+        return f"<img src='{escape(image_path.as_uri())}'>"
+    scale = min(
+        1.0,
+        max_width / original_width,
+        max_height / original_height,
+    )
+    width = max(1, int(round(original_width * scale)))
+    height = max(1, int(round(original_height * scale)))
+    return (
+        f"<img src='{escape(image_path.as_uri())}' "
+        f"width='{width}' height='{height}'>"
+    )
+
+
 def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
     """Build a short, plain-language PDF report; detailed audit data stays in JSON."""
     inspection = report.get("inspection") or {}
@@ -648,8 +675,9 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
         ".muted{color:#657487;font-size:9pt;}",
         ".summary{background:#f1f5f8;border:1px solid #dce4eb;padding:12px;margin:12px 0;}",
         ".good{color:#176b48;font-weight:bold;}.bad{color:#a33b35;font-weight:bold;}.review{color:#9a6410;font-weight:bold;}",
-        ".metric{display:inline-block;min-width:125px;padding:8px 12px;margin:3px;background:#fff;border:1px solid #dce4eb;}",
-        ".metric b{font-size:18pt;display:block;color:#172b45;}",
+        ".metrics{width:100%;border-collapse:collapse;table-layout:fixed;margin:8px 0 10px;}",
+        ".metric{width:25%;padding:8px 5px;background:#fff;border:1px solid #dce4eb;text-align:center;vertical-align:middle;}",
+        ".metric-value{font-size:17pt;font-weight:bold;color:#172b45;}",
         "table{border-collapse:collapse;width:100%;margin:8px 0;}",
         "th{background:#e9eff4;text-align:left;}th,td{border-bottom:1px solid #dbe2e8;padding:7px;vertical-align:top;}",
         "img{max-width:100%;max-height:330px;object-fit:contain;}",
@@ -659,11 +687,13 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
         "<h1>Panel Guard AI</h1>",
         "<h2>Simple inspection report: " + title + "</h2>",
         "<p class='muted'>Generated " + generated + "</p>",
-        "<div class='summary'><b>RESULT AT A GLANCE</b><br>",
-        f"<span class='metric'><b>{len(photos)}</b>Photographs</span>",
-        f"<span class='metric'><b>{matched}/{expected}</b>Expected labels matched</span>",
-        f"<span class='metric'><b>{review}</b>Labels to check</span>",
-        f"<span class='metric'><b>{int(summary.get('vision_observations_confirmed', 0) or 0)}/{int(summary.get('vision_observations', 0) or 0)}</b>Visual observations confirmed</span>",
+        "<div class='summary'><b>RESULT AT A GLANCE</b>",
+        "<table class='metrics'><tr>",
+        f"<td class='metric'><b class='metric-value'>{len(photos)}</b><br>Photographs</td>",
+        f"<td class='metric'><b class='metric-value'>{matched}/{expected}</b><br>Expected labels matched</td>",
+        f"<td class='metric'><b class='metric-value'>{review}</b><br>Labels to check</td>",
+        f"<td class='metric'><b class='metric-value'>{int(summary.get('vision_observations_confirmed', 0) or 0)}/{int(summary.get('vision_observations', 0) or 0)}</b><br>Visual observations confirmed</td>",
+        "</tr></table>",
         "<p><b>Photo colours:</b> <span class='good'>Green = matched label</span> · "
         "<span class='bad'>Red = OCR text not in reference</span> · "
         "<span class='review'>Orange = uncertain OCR reading</span>.</p>",
@@ -683,10 +713,12 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
         overlay_path = Path(str(photo.get("_comparison_overlay_path") or ""))
         if source_path.is_file():
             html.append("<h3>Original photograph</h3>")
-            html.append(f"<img src='{escape(source_path.as_uri())}'>")
+            html.append(_simple_report_image_tag(source_path))
         if overlay_path.is_file():
             html.append("<h3>Colour-coded result</h3>")
-            html.append(f"<img src='{escape(overlay_path.as_uri())}'>")
+            html.append(_simple_report_image_tag(
+                overlay_path, max_width=640, max_height=320
+            ))
         elif photo.get("reference_check"):
             html.append("<p class='muted'>Colour-coded image unavailable for this photograph. Use the original image and the results below.</p>")
 
