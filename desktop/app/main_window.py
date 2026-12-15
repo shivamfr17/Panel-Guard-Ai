@@ -1601,6 +1601,7 @@ class NewInspectionPage(QWidget):
                 self._display_qc_review(
                     current_key, self.qc_review_payload_by_image.get(current_key)
                 )
+                self.preview_mode = "marked" if reference_path is not None else "original"
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
@@ -1675,6 +1676,10 @@ class NewInspectionPage(QWidget):
                     "<html><body><p>Reference comparison needs to be run again after new OCR.</p></body></html>"
                 )
                 self._display_qc_review(current_key, None)
+                self.preview_mode = "original"
+                current_item = self.file_list.currentItem()
+                if current_item is not None:
+                    self.show_preview(current_item)
                 self.result_tabs.setCurrentWidget(self.results)
             self._update_photo_state()
 
@@ -1729,6 +1734,10 @@ class NewInspectionPage(QWidget):
                     "<html><body><p>Reference comparison needs to be run again after new OCR.</p></body></html>"
                 )
                 self._display_qc_review(image_key, None)
+                self.preview_mode = "original"
+                current_item = self.file_list.currentItem()
+                if current_item is not None:
+                    self.show_preview(current_item)
                 self.result_tabs.setCurrentWidget(self.results)
                 self._update_photo_state()
             self.info_label.setText(
@@ -1840,6 +1849,10 @@ class NewInspectionPage(QWidget):
         self.comparison_results.setPlainText(
             "Reference saved. Read text from a photo, then choose Compare labels."
         )
+        current_item = self.file_list.currentItem()
+        if current_item is not None:
+            self.preview_mode = "original"
+            self.show_preview(current_item)
         self._display_qc_review(current_key, None)
         self._update_photo_state()
         self.result_tabs.setCurrentWidget(self.comparison_results)
@@ -1866,6 +1879,7 @@ class NewInspectionPage(QWidget):
             self.comparison_output_by_image[image_key] = html
             self.comparison_results.setHtml(html)
             if self._current_image_key() == image_key:
+                self.preview_mode = "marked"
                 self.show_preview(item)
                 self._display_qc_review(image_key, None)
             self.result_tabs.setCurrentWidget(self.comparison_results)
