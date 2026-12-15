@@ -4,10 +4,14 @@ $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
 function Update-SourceIfGitCheckout {
-    $git = Get-Command git -ErrorAction SilentlyContinue
-    if (-not $git -or -not (Test-Path -LiteralPath (Join-Path $ProjectRoot ".git"))) {
+    $gitDirectory = Join-Path $ProjectRoot ".git"
+    if (-not (Test-Path -LiteralPath $gitDirectory)) {
         Write-Host "Git checkout not detected. Source auto-update skipped; use the latest Windows installer for installed-app updates." -ForegroundColor Yellow
         return
+    }
+    $git = Get-Command git -ErrorAction SilentlyContinue
+    if (-not $git) {
+        throw "This folder is a Git checkout, but Git is not available in PATH. Install Git for Windows or use the latest Windows installer."
     }
 
     $branch = (& $git.Source -C $ProjectRoot branch --show-current 2>$null) -join ""
