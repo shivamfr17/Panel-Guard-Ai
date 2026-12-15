@@ -45,7 +45,7 @@ docs/                   # Architecture, setup and project decisions
 
 ## Desktop interface
 
-The desktop app uses a Windows utility-tool shell with a compact icon rail, expandable navigation, top toolbar, working saved-inspection search, Segoe UI typography, charcoal surfaces and rounded grey cards. The Overview page has a blue welcome banner and project cards for Documentation and GitHub; Discord and Ko-fi are marked as coming soon until official URLs are ready. Main navigation contains **Overview**, **New inspection**, **History**, **Settings** and **About**. Inside **New inspection**, seven clearly separated tabs guide the user through **Photos**, **OCR**, **Reference**, **Review**, **Components**, **Visual AI** and **Reports**. See the [desktop user guide](docs/UI_GUIDE.md).
+The desktop app uses a Windows utility-tool shell with a compact icon rail, expandable navigation, top toolbar, working saved-inspection search, Segoe UI typography, charcoal surfaces and rounded grey cards. Navigation, feature tabs and primary actions use locally bundled SVG icons; the Overview shows the Documentation icon and official GitHub mark. Discord and Ko-fi marks are displayed on disabled “Coming soon” cards until official project URLs are ready. Main navigation contains **Overview**, **New inspection**, **History**, **Settings** and **About**. Inside **New inspection**, seven clearly separated tabs guide the user through **Photos**, **OCR**, **Reference**, **Review**, **Components**, **Visual AI** and **Reports**. See the [desktop user guide](docs/UI_GUIDE.md) and [icon attribution](docs/ICON_ATTRIBUTION.md).
 
 ## Inspection reports
 

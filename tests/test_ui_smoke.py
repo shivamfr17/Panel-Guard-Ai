@@ -74,10 +74,38 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
         assert window.topbar_title.text() == "Overview"
         assert window.global_search.placeholderText() == "Search inspections, names or dates…"
         assert all(button.toolTip() for button in window.nav_buttons.values())
+        assert all(not button.icon().isNull() for button in window.nav_buttons.values())
+        assert not window.back_button.icon().isNull()
+        assert not window.menu_button.icon().isNull()
+        assert len(window.global_search.actions()) >= 1
 
         cards = window.dashboard_page.findChildren(main_window.DashboardLinkCard)
         assert len(cards) == 4
         assert sum(card.objectName() == "link_card_disabled" for card in cards) == 2
+        for card in cards:
+            icon_labels = [
+                label for label in card.findChildren(main_window.QLabel)
+                if label.objectName() == "link_icon"
+            ]
+            assert len(icon_labels) == 1
+            assert icon_labels[0].pixmap() is not None
+            assert not icon_labels[0].pixmap().isNull()
+
+        page = window.new_inspection_page
+        assert all(
+            not page.feature_tabs.tabIcon(index).isNull()
+            for index in range(page.feature_tabs.count())
+        )
+        for button in (
+            page.add_button, page.original_preview_button, page.marked_preview_button,
+            page.ocr_button, page.batch_ocr_button, page.full_batch_button,
+            page.reference_button, page.compare_button, page.qc_button,
+            page.qc_mark_reviewed_button, page.qc_reopen_button,
+            page.component_button, page.vision_button, page.vision_confirm_button,
+            page.vision_dismiss_button, page.vision_reopen_button,
+            page.export_pdf_button, page.export_json_button,
+        ):
+            assert not button.icon().isNull()
 
         window.toggle_sidebar()
         assert window.sidebar.width() == 202
@@ -103,6 +131,24 @@ def test_topbar_search_opens_filtered_inspection_history(monkeypatch, qapp):
     finally:
         window.close()
         qapp.processEvents()
+
+
+def test_icon_assets_exist_and_render_as_svg_pixmaps(qapp):
+    from desktop.app.main_window import icon_pixmap
+
+    required_icons = (
+        "archive", "arrow-left", "book-open", "boxes", "braces",
+        "brain-circuit", "camera", "check", "clipboard-check",
+        "clock-arrow-up", "cpu", "discord", "download", "external-link",
+        "file-search", "file-spreadsheet", "file-text", "folder-open",
+        "github", "heart-handshake", "house", "image", "image-plus",
+        "images", "info", "kofi", "menu", "pencil", "refresh-cw",
+        "rotate-ccw", "scan-line", "scan-text", "search", "settings",
+        "upload", "x",
+    )
+    for name in required_icons:
+        pixmap = icon_pixmap(name, 24)
+        assert not pixmap.isNull(), f"Icon did not render: {name}"
 
 
 def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, qapp):

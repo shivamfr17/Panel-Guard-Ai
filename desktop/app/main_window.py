@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
+from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QUrl, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QDesktopServices, QPixmap
+from PySide6.QtCore import QByteArray, QEvent, QObject, QSize, QUrl, Qt, QThread, Signal, Slot
+from PySide6.QtGui import QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -84,6 +87,42 @@ from desktop.services.vision_review import (
     vision_review_file_path,
 )
 from desktop.services.backup_restore import create_backup, restore_backup
+
+
+@lru_cache(maxsize=96)
+def icon_pixmap(name: str, size: int = 20) -> QPixmap:
+    """Render a bundled SVG icon once and reuse its crisp transparent pixmap."""
+    if not name or "/" in name or "\\" in name:
+        raise ValueError(f"Invalid icon name: {name!r}")
+    if getattr(sys, "frozen", False):
+        resource_root = Path(sys._MEIPASS)
+    else:
+        resource_root = Path(__file__).resolve().parents[2]
+    icon_path = resource_root / "desktop" / "resources" / "icons" / f"{name}.svg"
+    if not icon_path.is_file():
+        raise FileNotFoundError(f"Bundled interface icon is missing: {icon_path}")
+
+    renderer = QSvgRenderer(QByteArray(icon_path.read_bytes()))
+    if not renderer.isValid():
+        raise ValueError(f"Invalid SVG interface icon: {icon_path}")
+
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+    renderer.render(painter)
+    painter.end()
+    return pixmap
+
+
+def app_icon(name: str, size: int = 20) -> QIcon:
+    return QIcon(icon_pixmap(name, size))
+
+
+def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
+    button.setIcon(app_icon(name, size))
+    button.setIconSize(QSize(size, size))
 
 
 APP_STYLE = """
@@ -248,7 +287,7 @@ class MetricCard(QFrame):
 
 class DashboardLinkCard(QFrame):
     def __init__(
-        self, icon: str, title: str, description: str,
+        self, icon_name: str, title: str, description: str,
         action_label: str, callback=None, *, coming_soon: bool = False,
     ) -> None:
         super().__init__()
@@ -259,13 +298,19 @@ class DashboardLinkCard(QFrame):
         layout.setSpacing(5)
 
         top = QHBoxLayout()
-        icon_label = QLabel(icon)
+        icon_label = QLabel()
         icon_label.setObjectName("link_icon")
+        icon_label.setFixedSize(38, 38)
+        icon_label.setPixmap(icon_pixmap(icon_name, 34))
+        icon_label.setScaledContents(False)
         top.addWidget(icon_label)
         top.addStretch(1)
-        arrow = QLabel("↗" if callback else "•")
-        arrow.setStyleSheet("color: #E6EDFA; font-size: 12pt;")
-        top.addWidget(arrow)
+        indicator = QLabel()
+        indicator.setFixedSize(18, 18)
+        indicator_name = "external-link" if callable(callback) else "clock-arrow-up"
+        indicator.setPixmap(icon_pixmap(indicator_name, 16))
+        indicator.setToolTip("Opens an external page" if callable(callback) else "Planned for a future release")
+        top.addWidget(indicator)
         layout.addLayout(top)
 
         title_label = QLabel(title)
@@ -281,6 +326,10 @@ class DashboardLinkCard(QFrame):
         action = QPushButton("Coming soon" if coming_soon else action_label)
         action.setObjectName("home_card_action")
         action.setEnabled(not coming_soon and callable(callback))
+        if coming_soon:
+            set_button_icon(action, "clock-arrow-up", 14)
+        else:
+            set_button_icon(action, "external-link", 14)
         if callable(callback) and not coming_soon:
             action.clicked.connect(callback)
         layout.addWidget(action)
@@ -318,25 +367,25 @@ class DashboardPage(QWidget):
         link_row = QHBoxLayout()
         link_row.setSpacing(12)
         link_row.addWidget(DashboardLinkCard(
-            "▱", "Documentation", "Installation, user guide and troubleshooting.",
+            "book-open", "Documentation", "Installation, user guide and troubleshooting.",
             "Open documentation",
             lambda: QDesktopServices.openUrl(QUrl(
                 "https://github.com/shivamfr17/Panel-Guard-Ai/tree/main/docs"
             )),
         ))
         link_row.addWidget(DashboardLinkCard(
-            "◉", "GitHub", "Explore source code, releases and project updates.",
+            "github", "GitHub", "Explore source code, releases and project updates.",
             "Open repository",
             lambda: QDesktopServices.openUrl(QUrl(
                 "https://github.com/shivamfr17/Panel-Guard-Ai"
             )),
         ))
         link_row.addWidget(DashboardLinkCard(
-            "◌", "Discord", "Community chat and project support.",
+            "discord", "Discord", "Community chat and project support.",
             "", coming_soon=True,
         ))
         link_row.addWidget(DashboardLinkCard(
-            "♡", "Support on Ko-fi", "Help support continued development.",
+            "kofi", "Support on Ko-fi", "Help support continued development.",
             "", coming_soon=True,
         ))
         hero_layout.addLayout(link_row)
@@ -357,9 +406,11 @@ class DashboardPage(QWidget):
         favorites_layout.addWidget(favorites_title)
         favorites_layout.addWidget(favorites_note)
         favorite_actions = QHBoxLayout()
-        favorite_new = QPushButton("＋  New inspection")
+        favorite_new = QPushButton("New inspection")
+        set_button_icon(favorite_new, "image-plus")
         favorite_new.clicked.connect(on_new_inspection)
         favorite_history = QPushButton("Inspection history")
+        set_button_icon(favorite_history, "clock-arrow-up")
         favorite_history.setObjectName("secondary")
         favorite_history.clicked.connect(on_history)
         favorite_actions.addWidget(favorite_new)
@@ -408,6 +459,7 @@ class DashboardPage(QWidget):
         header_actions = QHBoxLayout()
         header_actions.addStretch(1)
         view_all = QPushButton("View history")
+        set_button_icon(view_all, "external-link")
         view_all.setObjectName("secondary")
         view_all.clicked.connect(on_history)
         header_actions.addWidget(view_all)
@@ -434,10 +486,12 @@ class DashboardPage(QWidget):
         quick_panel, quick_layout = make_panel(
             "Quick actions", "Open the task you need."
         )
-        new_button = QPushButton("＋   New inspection")
+        new_button = QPushButton("New inspection")
+        set_button_icon(new_button, "image-plus")
         new_button.setMinimumHeight(40)
         new_button.clicked.connect(on_new_inspection)
-        history_button = QPushButton("▤   Browse history")
+        history_button = QPushButton("Browse history")
+        set_button_icon(history_button, "clock-arrow-up")
         history_button.setObjectName("secondary")
         history_button.setMinimumHeight(38)
         history_button.clicked.connect(on_history)
@@ -526,31 +580,39 @@ class InspectionHistoryPage(QWidget):
         top = QHBoxLayout()
         self.search = QLineEdit()
         self.search.setPlaceholderText("Search inspection name, status or date…")
+        self.search.addAction(
+            app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
+        )
         self.search.textChanged.connect(self._apply_filter)
         top.addWidget(self.search, 1)
         self.open_button = QPushButton("Open inspection")
+        set_button_icon(self.open_button, "folder-open")
         self.open_button.setEnabled(False)
         self.open_button.clicked.connect(self.open_selected)
         top.addWidget(self.open_button)
         self.rename_button = QPushButton("Rename selected")
+        set_button_icon(self.rename_button, "pencil")
         self.rename_button.setObjectName("secondary")
         self.rename_button.setEnabled(False)
         self.rename_button.setToolTip("Change the name of the selected inspection workspace.")
         self.rename_button.clicked.connect(self.rename_selected)
         top.addWidget(self.rename_button)
         self.export_pdf_button = QPushButton("Export PDF")
+        set_button_icon(self.export_pdf_button, "file-text")
         self.export_pdf_button.setObjectName("secondary")
         self.export_pdf_button.setEnabled(False)
         self.export_pdf_button.setToolTip("Export the selected workspace with photographs and saved findings.")
         self.export_pdf_button.clicked.connect(lambda: self.export_selected("pdf"))
         top.addWidget(self.export_pdf_button)
         self.export_json_button = QPushButton("Export JSON")
+        set_button_icon(self.export_json_button, "braces")
         self.export_json_button.setObjectName("secondary")
         self.export_json_button.setEnabled(False)
         self.export_json_button.setToolTip("Export machine-readable inspection data.")
         self.export_json_button.clicked.connect(lambda: self.export_selected("json"))
         top.addWidget(self.export_json_button)
         self.refresh_button = QPushButton("Refresh")
+        set_button_icon(self.refresh_button, "refresh-cw")
         self.refresh_button.setObjectName("secondary")
         self.refresh_button.clicked.connect(self.refresh)
         top.addWidget(self.refresh_button)
@@ -722,6 +784,11 @@ class HardwareDiagnosticsPage(QWidget):
         storage_layout = QHBoxLayout(storage_panel)
         storage_layout.setContentsMargins(18, 14, 18, 14)
         storage_layout.setSpacing(16)
+        storage_icon = QLabel()
+        storage_icon.setFixedSize(32, 32)
+        storage_icon.setPixmap(icon_pixmap("archive", 28))
+        storage_icon.setToolTip("Inspection data backup and restore")
+        storage_layout.addWidget(storage_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         storage_copy = QVBoxLayout()
         storage_title = QLabel("Inspection data")
         storage_title.setObjectName("panel_heading")
@@ -741,10 +808,12 @@ class HardwareDiagnosticsPage(QWidget):
 
         storage_actions = QHBoxLayout()
         self.backup_button = QPushButton("Create backup")
+        set_button_icon(self.backup_button, "archive")
         self.backup_button.setObjectName("secondary")
         self.backup_button.setToolTip("Create a checksummed backup of the local database, photographs and saved results.")
         self.backup_button.clicked.connect(self._choose_backup_destination)
         self.restore_button = QPushButton("Restore backup")
+        set_button_icon(self.restore_button, "upload")
         self.restore_button.setObjectName("secondary")
         self.restore_button.setToolTip("Restore into an empty app profile only. Existing inspection data is never overwritten.")
         self.restore_button.clicked.connect(self._choose_backup_source)
@@ -758,6 +827,11 @@ class HardwareDiagnosticsPage(QWidget):
         system_row.setObjectName("settings_card")
         system_row_layout = QHBoxLayout(system_row)
         system_row_layout.setContentsMargins(18, 14, 18, 14)
+        system_icon = QLabel()
+        system_icon.setFixedSize(32, 32)
+        system_icon.setPixmap(icon_pixmap("cpu", 28))
+        system_icon.setToolTip("Hardware and graphics")
+        system_row_layout.addWidget(system_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         system_row_copy = QVBoxLayout()
         system_row_title = QLabel("System and graphics")
         system_row_title.setObjectName("panel_heading")
@@ -769,6 +843,7 @@ class HardwareDiagnosticsPage(QWidget):
         system_row_copy.addWidget(system_row_title)
         system_row_copy.addWidget(system_row_description)
         self.refresh_button = QPushButton("Refresh system check")
+        set_button_icon(self.refresh_button, "refresh-cw")
         self.refresh_button.setObjectName("secondary")
         self.refresh_button.clicked.connect(self.refresh)
         system_row_layout.addLayout(system_row_copy, 1)
@@ -779,6 +854,11 @@ class HardwareDiagnosticsPage(QWidget):
         ai_row.setObjectName("settings_card")
         ai_row_layout = QHBoxLayout(ai_row)
         ai_row_layout.setContentsMargins(18, 14, 18, 14)
+        ai_icon = QLabel()
+        ai_icon.setFixedSize(32, 32)
+        ai_icon.setPixmap(icon_pixmap("brain-circuit", 28))
+        ai_icon.setToolTip("Optional AI components")
+        ai_row_layout.addWidget(ai_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         ai_copy = QVBoxLayout()
         ai_title = QLabel("Optional local AI components")
         ai_title.setObjectName("panel_heading")
@@ -1120,7 +1200,8 @@ class NewInspectionPage(QWidget):
         self.file_list = QListWidget()
         self.file_list.setMinimumWidth(0)
         self.file_list.currentItemChanged.connect(self.show_preview)
-        self.add_button = QPushButton("＋   Add photographs")
+        self.add_button = QPushButton("Add photographs")
+        set_button_icon(self.add_button, "image-plus")
         self.add_button.clicked.connect(self.add_photographs)
         photo_layout.addWidget(self.file_list, 1)
         photo_layout.addWidget(self.add_button)
@@ -1139,10 +1220,12 @@ class NewInspectionPage(QWidget):
         preview_layout.addWidget(self.selected_label)
         preview_modes = QHBoxLayout()
         self.original_preview_button = QPushButton("Original")
+        set_button_icon(self.original_preview_button, "image")
         self.original_preview_button.setObjectName("secondary")
         self.original_preview_button.setCheckable(True)
         self.original_preview_button.clicked.connect(lambda: self._set_preview_mode("original"))
         self.marked_preview_button = QPushButton("Marked result")
+        set_button_icon(self.marked_preview_button, "scan-line")
         self.marked_preview_button.setObjectName("secondary")
         self.marked_preview_button.setCheckable(True)
         self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
@@ -1164,21 +1247,25 @@ class NewInspectionPage(QWidget):
         photo_workspace.setStretchFactor(1, 3)
         photo_workspace.setSizes([260, 760])
         photos_layout.addWidget(photo_workspace, 1)
-        self.feature_tabs.addTab(photos_page, "01  Photos")
+        tab = self.feature_tabs.addTab(photos_page, "01  Photos")
+        self.feature_tabs.setTabIcon(tab, app_icon("image", 18))
 
         # 2. OCR: one task, one result area.
         ocr_page, ocr_layout = feature_page(
             "Read text (OCR)", "Extract visible text from the selected photograph, or process every photograph."
         )
         self.ocr_button = QPushButton("Read selected photo")
+        set_button_icon(self.ocr_button, "scan-text")
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
         self.batch_ocr_button = QPushButton("Read all photos")
+        set_button_icon(self.batch_ocr_button, "images")
         self.batch_ocr_button.setObjectName("secondary")
         self.batch_ocr_button.setToolTip("Run OCR on every imported photograph.")
         self.batch_ocr_button.setEnabled(False)
         self.batch_ocr_button.clicked.connect(self.run_batch_ocr)
         self.full_batch_button = QPushButton("Process entire inspection")
+        set_button_icon(self.full_batch_button, "clipboard-check")
         self.full_batch_button.setToolTip("Run OCR, reference comparison when configured, and QC across every photo.")
         self.full_batch_button.clicked.connect(self.run_full_batch_inspection)
         self.full_batch_button.setEnabled(False)
@@ -1193,16 +1280,19 @@ class NewInspectionPage(QWidget):
         ocr_results_panel, ocr_results_layout = make_panel("Extracted text", "Results for the selected photograph.")
         ocr_results_layout.addWidget(self.results)
         ocr_layout.addWidget(ocr_results_panel, 1)
-        self.feature_tabs.addTab(ocr_page, "02  OCR")
+        tab = self.feature_tabs.addTab(ocr_page, "02  OCR")
+        self.feature_tabs.setTabIcon(tab, app_icon("scan-text", 18))
 
         # 3. Reference comparison.
         reference_page, reference_layout = feature_page(
             "Reference comparison", "Compare OCR text with your approved CSV or Excel label list."
         )
         self.reference_button = QPushButton("Choose CSV / Excel reference")
+        set_button_icon(self.reference_button, "file-spreadsheet")
         self.reference_button.setObjectName("secondary")
         self.reference_button.clicked.connect(self.choose_reference)
         self.compare_button = QPushButton("Compare selected photo")
+        set_button_icon(self.compare_button, "file-search")
         self.compare_button.setObjectName("secondary")
         self.compare_button.clicked.connect(self.compare_reference)
         self.compare_button.setEnabled(False)
@@ -1216,13 +1306,15 @@ class NewInspectionPage(QWidget):
         ref_results_panel, ref_results_layout = make_panel("Comparison result", "Matched, unmatched and uncertain labels.")
         ref_results_layout.addWidget(self.comparison_results)
         reference_layout.addWidget(ref_results_panel, 1)
-        self.feature_tabs.addTab(reference_page, "03  Reference")
+        tab = self.feature_tabs.addTab(reference_page, "03  Reference")
+        self.feature_tabs.setTabIcon(tab, app_icon("file-spreadsheet", 18))
 
         # 4. QC review.
         review_page, review_layout = feature_page(
             "Quality review", "Review automated prompts. A prompt is not a confirmed defect."
         )
         self.qc_button = QPushButton("Run quality review")
+        set_button_icon(self.qc_button, "clipboard-check")
         self.qc_button.setObjectName("secondary")
         self.qc_button.setToolTip("Apply transparent review rules to saved OCR and reference results.")
         self.qc_button.clicked.connect(self.run_qc_review)
@@ -1272,10 +1364,12 @@ class NewInspectionPage(QWidget):
         qc_layout.addWidget(self.qc_note_input)
         review_actions = QHBoxLayout()
         self.qc_mark_reviewed_button = QPushButton("Mark as reviewed")
+        set_button_icon(self.qc_mark_reviewed_button, "check")
         self.qc_mark_reviewed_button.setObjectName("secondary")
         self.qc_mark_reviewed_button.setEnabled(False)
         self.qc_mark_reviewed_button.clicked.connect(lambda: self._save_selected_qc_decision("REVIEWED"))
         self.qc_reopen_button = QPushButton("Reopen finding")
+        set_button_icon(self.qc_reopen_button, "rotate-ccw")
         self.qc_reopen_button.setObjectName("secondary")
         self.qc_reopen_button.setEnabled(False)
         self.qc_reopen_button.clicked.connect(lambda: self._save_selected_qc_decision("OPEN"))
@@ -1286,13 +1380,15 @@ class NewInspectionPage(QWidget):
         review_panel, review_panel_layout = make_panel("Findings", "Select a finding to record a review decision.")
         review_panel_layout.addWidget(self.qc_review_widget, 1)
         review_layout.addWidget(review_panel, 1)
-        self.feature_tabs.addTab(review_page, "04  Review")
+        tab = self.feature_tabs.addTab(review_page, "04  Review")
+        self.feature_tabs.setTabIcon(tab, app_icon("clipboard-check", 18))
 
         # 5. Optional component proposal.
         component_page, component_layout = feature_page(
             "Component detection", "Run the cabinet-trained YOLO detector first, with optional Grounding DINO fallback."
         )
         self.component_button = QPushButton("Detect components (YOLO first)")
+        set_button_icon(self.component_button, "boxes")
         self.component_button.setObjectName("subtle")
         self.component_button.clicked.connect(self.run_component_scan)
         self.component_button.setEnabled(False)
@@ -1305,13 +1401,15 @@ class NewInspectionPage(QWidget):
         component_panel, component_panel_layout = make_panel("Suggested regions", "Candidate boxes are not confirmed detections.")
         component_panel_layout.addWidget(self.component_results)
         component_layout.addWidget(component_panel, 1)
-        self.feature_tabs.addTab(component_page, "05  Components")
+        tab = self.feature_tabs.addTab(component_page, "05  Components")
+        self.feature_tabs.setTabIcon(tab, app_icon("boxes", 18))
 
         # 6. Optional visual AI review.
         vision_page, vision_layout = feature_page(
             "Visual AI review", "Use the locally installed vision model to describe visible evidence in one photograph."
         )
         self.vision_button = QPushButton("Review selected photo with Qwen3-VL")
+        set_button_icon(self.vision_button, "brain-circuit")
         self.vision_button.setObjectName("subtle")
         self.vision_button.setToolTip("Uses the local Ollama service only. No cloud inference or automatic model download.")
         self.vision_button.clicked.connect(self.run_vision_review)
@@ -1346,18 +1444,21 @@ class NewInspectionPage(QWidget):
         vision_panel_layout.addWidget(self.vision_note_input)
         vision_review_actions = QHBoxLayout()
         self.vision_confirm_button = QPushButton("Confirm visible observation")
+        set_button_icon(self.vision_confirm_button, "check")
         self.vision_confirm_button.setObjectName("secondary")
         self.vision_confirm_button.setEnabled(False)
         self.vision_confirm_button.clicked.connect(
             lambda: self._save_selected_vision_decision("CONFIRMED")
         )
         self.vision_dismiss_button = QPushButton("Dismiss observation")
+        set_button_icon(self.vision_dismiss_button, "x")
         self.vision_dismiss_button.setObjectName("secondary")
         self.vision_dismiss_button.setEnabled(False)
         self.vision_dismiss_button.clicked.connect(
             lambda: self._save_selected_vision_decision("DISMISSED")
         )
         self.vision_reopen_button = QPushButton("Reopen")
+        set_button_icon(self.vision_reopen_button, "rotate-ccw")
         self.vision_reopen_button.setObjectName("secondary")
         self.vision_reopen_button.setEnabled(False)
         self.vision_reopen_button.clicked.connect(
@@ -1375,24 +1476,28 @@ class NewInspectionPage(QWidget):
         review_note.setWordWrap(True)
         vision_panel_layout.addWidget(review_note)
         vision_layout.addWidget(vision_panel, 1)
-        self.feature_tabs.addTab(vision_page, "06  Visual AI")
+        tab = self.feature_tabs.addTab(vision_page, "06  Visual AI")
+        self.feature_tabs.setTabIcon(tab, app_icon("brain-circuit", 18))
 
         # 7. Reports are kept on their own page, away from inspection actions.
         reports_page, reports_layout = feature_page(
             "Export reports", "Create a report from results already saved for this inspection."
         )
         self.export_pdf_button = QPushButton("Export PDF report")
+        set_button_icon(self.export_pdf_button, "file-text")
         self.export_pdf_button.setObjectName("secondary")
         self.export_pdf_button.setEnabled(False)
         self.export_pdf_button.clicked.connect(lambda: self.export_active_report("pdf"))
         self.export_json_button = QPushButton("Export JSON report")
+        set_button_icon(self.export_json_button, "braces")
         self.export_json_button.setObjectName("secondary")
         self.export_json_button.setEnabled(False)
         self.export_json_button.clicked.connect(lambda: self.export_active_report("json"))
         add_feature_action(reports_layout, self.export_pdf_button, "A photo-first report with a plain-language summary.")
         add_feature_action(reports_layout, self.export_json_button, "A detailed machine-readable inspection record.")
         reports_layout.addStretch(1)
-        self.feature_tabs.addTab(reports_page, "07  Reports")
+        tab = self.feature_tabs.addTab(reports_page, "07  Reports")
+        self.feature_tabs.setTabIcon(tab, app_icon("file-text", 18))
 
         root.addWidget(self.feature_tabs, 1)
 
@@ -2518,11 +2623,11 @@ class NewInspectionPage(QWidget):
 
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
-        (0, "⌂", "Overview"),
-        (1, "▦", "New inspection"),
-        (2, "▤", "History"),
-        (3, "⚙", "Settings"),
-        (4, "ⓘ", "About"),
+        (0, "house", "Overview"),
+        (1, "scan-line", "New inspection"),
+        (2, "clock-arrow-up", "History"),
+        (3, "settings", "Settings"),
+        (4, "info", "About"),
     ]
 
     def __init__(self) -> None:
@@ -2623,13 +2728,15 @@ class MainWindow(QMainWindow):
         topbar_layout.setContentsMargins(12, 0, 18, 0)
         topbar_layout.setSpacing(8)
 
-        self.back_button = QPushButton("←")
+        self.back_button = QPushButton()
+        set_button_icon(self.back_button, "arrow-left")
         self.back_button.setObjectName("topbar_icon")
         self.back_button.setToolTip("Back to the previous workspace")
         self.back_button.clicked.connect(self.go_back)
         topbar_layout.addWidget(self.back_button)
 
-        self.menu_button = QPushButton("☰")
+        self.menu_button = QPushButton()
+        set_button_icon(self.menu_button, "menu")
         self.menu_button.setObjectName("topbar_icon")
         self.menu_button.setToolTip("Expand or collapse navigation")
         self.menu_button.clicked.connect(self.toggle_sidebar)
@@ -2660,6 +2767,9 @@ class MainWindow(QMainWindow):
         self.global_search = QLineEdit()
         self.global_search.setObjectName("global_search")
         self.global_search.setPlaceholderText("Search inspections, names or dates…")
+        self.global_search.addAction(
+            app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
+        )
         self.global_search.setClearButtonEnabled(True)
         self.global_search.setMaximumWidth(380)
         self.global_search.returnPressed.connect(self.search_saved_inspections)
@@ -2699,7 +2809,8 @@ class MainWindow(QMainWindow):
         self.navigate_to(1)
 
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
-        button = QPushButton(icon)
+        button = QPushButton()
+        set_button_icon(button, icon, 20)
         button.setObjectName("nav_icon_button")
         button.setFixedSize(40, 40)
         button.setToolTip(label)
@@ -2719,7 +2830,7 @@ class MainWindow(QMainWindow):
             _page_index, icon, label = self.NAV_ITEMS[index]
             if self.sidebar_expanded:
                 button.setObjectName("nav_text_button")
-                button.setText(f"{icon}   {label}")
+                button.setText(label)
                 button.setToolTip("")
                 button.setFixedSize(182, 42)
                 button.setStyleSheet(
@@ -2727,7 +2838,7 @@ class MainWindow(QMainWindow):
                 )
             else:
                 button.setObjectName("nav_icon_button")
-                button.setText(icon)
+                button.setText("")
                 button.setToolTip(label)
                 button.setFixedSize(40, 40)
                 button.setStyleSheet("")
