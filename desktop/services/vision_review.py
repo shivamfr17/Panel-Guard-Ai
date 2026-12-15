@@ -233,21 +233,93 @@ def _reconcile_observations(
     return reconciled
 
 
+def vision_observation_identity(observation: dict[str, Any], index: int) -> tuple[str, str]:
+    """Return a stable identity for the visible evidence, including its occurrence index."""
+    evidence = {
+        key: str(observation.get(key) or "")
+        for key in (
+            "category", "observation", "visual_evidence", "visibility",
+            "visible_text", "follow_up", "ocr_relation", "reference_relation",
+        )
+    }
+    evidence["index"] = int(index)
+    fingerprint = hashlib.sha256(
+        json.dumps(evidence, sort_keys=True, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    ).hexdigest()
+    return "VLM-" + fingerprint[:16].upper(), fingerprint
+
+
+def apply_vision_review_decisions(
+    payload: dict[str, Any],
+    decisions: list[dict[str, Any]],
+) -> dict[str, Any]:
+    """Attach only decisions whose evidence fingerprint still matches the observation."""
+    result = dict(payload)
+    lookup = {
+        (str(row.get("observation_id")), str(row.get("observation_fingerprint"))): row
+        for row in decisions
+        if isinstance(row, dict)
+    }
+    observations = []
+    confirmed = dismissed = open_count = 0
+    for index, source in enumerate(payload.get("observations") or []):
+        if not isinstance(source, dict):
+            continue
+        row = dict(source)
+        observation_id, fingerprint = vision_observation_identity(row, index)
+        row["id"] = observation_id
+        row["fingerprint"] = fingerprint
+        saved = lookup.get((observation_id, fingerprint))
+        if saved:
+            status = str(saved.get("status") or "OPEN").upper()
+            row["review_status"] = status if status in {"OPEN", "CONFIRMED", "DISMISSED"} else "OPEN"
+            row["reviewer"] = str(saved.get("reviewer") or "")
+            row["review_note"] = str(saved.get("note") or "")
+            row["reviewed_at"] = saved.get("reviewed_at")
+        else:
+            row["review_status"] = "OPEN"
+            row["reviewer"] = ""
+            row["review_note"] = ""
+            row["reviewed_at"] = None
+        if row["review_status"] == "CONFIRMED":
+            confirmed += 1
+        elif row["review_status"] == "DISMISSED":
+            dismissed += 1
+        else:
+            open_count += 1
+        observations.append(row)
+
+    total = len(observations)
+    result["observations"] = observations
+    result["human_review_summary"] = {
+        "total": total,
+        "confirmed": confirmed,
+        "dismissed": dismissed,
+        "open": open_count,
+        "completion_percent": round((confirmed + dismissed) * 100 / total) if total else 100,
+    }
+    return result
+
+
 def render_vision_review_html(payload: dict[str, Any]) -> str:
     """Render escaped, evidence-focused local model output for the Qt results panel."""
     summary = escape(str(payload.get("summary") or "No summary returned."))
     observations = payload.get("observations") or []
+    progress = payload.get("human_review_summary") or {}
     html = [
         "<html><body style='font-family:Segoe UI;color:#DCE2E5;background:#202529;'>",
         "<h2 style='color:#A9D76A;'>Qwen3-VL visual review</h2>",
         "<p>", summary, "</p>",
         "<p><b>Local model suggestions only.</b> Confirm every observation on the original photograph.</p>",
+        "<p>Human review: " + escape(str(progress.get("confirmed", 0))) + " confirmed · "
+        + escape(str(progress.get("dismissed", 0))) + " dismissed · "
+        + escape(str(progress.get("open", len(observations)))) + " open.</p>",
     ]
     if observations:
         html.append(
             "<table width='100%' cellspacing='0' cellpadding='6' "
             "style='border-collapse:collapse;border:1px solid #465157;'>"
-            "<tr><th>Observation</th><th>Visible evidence</th><th>Text cross-check</th><th>Follow-up</th></tr>"
+            "<tr><th>Observation / human decision</th><th>Visible evidence</th><th>Text cross-check</th><th>Follow-up / note</th></tr>"
         )
         for item in observations:
             text = str(item.get("visible_text") or "")
@@ -260,11 +332,17 @@ def render_vision_review_html(payload: dict[str, Any]) -> str:
             html.append(
                 "<tr><td><b>" + escape(str(item.get("category", "")).upper()) + "</b><br>"
                 + escape(str(item.get("observation", ""))) + "<br><i>"
-                + escape(str(item.get("visibility", ""))) + "</i></td><td>"
-                + escape(str(item.get("visual_evidence", "")))
+                + escape(str(item.get("visibility", ""))) + "</i><br><b>Decision: "
+                + escape(str(item.get("review_status", "OPEN"))) + "</b>"
+                + (("<br><i>Reviewer: " + escape(str(item.get("reviewer"))) + "</i>")
+                   if item.get("reviewer") else "")
+                + "</td><td>" + escape(str(item.get("visual_evidence", "")))
                 + (("<br><b>Visible text:</b> " + escape(text)) if text else "")
                 + "</td><td>" + reconciliation + "</td><td>"
-                + escape(str(item.get("follow_up", ""))) + "</td></tr>"
+                + escape(str(item.get("follow_up", "")))
+                + (("<br><b>Reviewer note:</b> " + escape(str(item.get("review_note"))))
+                   if item.get("review_note") else "")
+                + "</td></tr>"
             )
         html.append("</table>")
     else:
