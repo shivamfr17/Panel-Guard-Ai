@@ -7,6 +7,50 @@ function Write-Step([string]$Message) {
     Write-Host "== $Message ==" -ForegroundColor Cyan
 }
 
+function Invoke-StartupSelfCheck([string]$ExecutablePath, [string]$Label) {
+    $token = [guid]::NewGuid().ToString("N")
+    $stdoutPath = Join-Path $env:TEMP "PanelGuardAI-$token.stdout.log"
+    $stderrPath = Join-Path $env:TEMP "PanelGuardAI-$token.stderr.log"
+    $workingDirectory = Split-Path -Parent $ExecutablePath
+
+    # A PyInstaller --windowed executable is a GUI-subsystem process. Use
+    # Start-Process -Wait -PassThru so this script cannot uninstall/copy files
+    # while the application is still loading, and inspect its actual output.
+    $process = Start-Process -FilePath $ExecutablePath -ArgumentList @("--self-check") -WorkingDirectory $workingDirectory -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+
+    $stdout = if (Test-Path -LiteralPath $stdoutPath) {
+        Get-Content -LiteralPath $stdoutPath -Raw
+    } else {
+        ""
+    }
+    $stderr = if (Test-Path -LiteralPath $stderrPath) {
+        Get-Content -LiteralPath $stderrPath -Raw
+    } else {
+        ""
+    }
+
+    if ($process.ExitCode -ne 0) {
+        $details = $Label + " startup self-check exited with code " + $process.ExitCode + [Environment]::NewLine + "STDOUT:" + [Environment]::NewLine + $stdout + [Environment]::NewLine + "STDERR:" + [Environment]::NewLine + $stderr
+        throw $details
+    }
+    if ($stderr -match "(?i)Traceback|ImportError|ModuleNotFoundError|DLL load failed|Exception:") {
+        throw ($Label + " startup self-check wrote an error to stderr:" + [Environment]::NewLine + $stderr)
+    }
+    try {
+        $report = $stdout | ConvertFrom-Json -ErrorAction Stop
+    } catch {
+        $details = $Label + " startup self-check did not return valid diagnostic JSON. Exit code: " + $process.ExitCode + [Environment]::NewLine + "STDOUT:" + [Environment]::NewLine + $stdout + [Environment]::NewLine + "STDERR:" + [Environment]::NewLine + $stderr
+        throw $details
+    }
+    if ($report.ok -ne $true) {
+        throw ($Label + " startup self-check reported failure:" + [Environment]::NewLine + $stdout + [Environment]::NewLine + $stderr)
+    }
+
+    Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+    Write-Host ($Label + " startup self-check passed.") -ForegroundColor Green
+    return $report
+}
+
 function Find-Iscc {
     $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
     if ($command) { return $command.Source }
@@ -68,10 +112,7 @@ if (-not (Test-Path "dist\PanelGuardAI\PanelGuardAI.exe")) {
 
 Write-Step "Running packaged application startup self-check"
 $packagedExe = (Resolve-Path "dist\PanelGuardAI\PanelGuardAI.exe").Path
-& $packagedExe --self-check
-if ($LASTEXITCODE -ne 0) {
-    throw "Packaged application self-check failed. Review the diagnostic JSON above."
-}
+$null = Invoke-StartupSelfCheck -ExecutablePath $packagedExe -Label "Packaged application"
 
 Write-Step "Staging optional Tesseract OCR runtime"
 $tesseractSource = $env:PANEL_GUARD_TESSERACT_DIR
@@ -143,14 +184,18 @@ if (-not (Test-Path -LiteralPath $installedExe -PathType Leaf)) {
     }
     throw "Installer returned success but PanelGuardAI.exe is missing from the documented default install location."
 }
-& $installedExe --self-check
-if ($LASTEXITCODE -ne 0) { throw "Installed application startup self-check failed." }
+$null = Invoke-StartupSelfCheck -ExecutablePath $installedExe -Label "Installed application"
 $uninstaller = Join-Path $testInstallRoot "unins000.exe"
 if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) {
     throw "Inno Setup uninstaller was not created."
 }
-& $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
-if ($LASTEXITCODE -ne 0) { throw "Silent uninstall test failed with exit code $LASTEXITCODE." }
+$uninstallProcess = Start-Process -FilePath $uninstaller -ArgumentList @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART") -Wait -PassThru
+if ($uninstallProcess.ExitCode -ne 0) {
+    throw "Silent uninstall test failed with exit code $($uninstallProcess.ExitCode)."
+}
+if (Test-Path -LiteralPath $installedExe) {
+    throw "Silent uninstall returned success but the application executable still exists: $installedExe"
+}
 $userDatabase = Join-Path $env:LOCALAPPDATA "Panel Guard AI\panel_guard.sqlite3"
 if (-not (Test-Path -LiteralPath $userDatabase -PathType Leaf)) {
     throw "User inspection database was not preserved after uninstall."
