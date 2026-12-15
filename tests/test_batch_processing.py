@@ -103,6 +103,7 @@ def test_full_batch_runs_ocr_reference_and_qc_and_writes_manifest(tmp_path):
     assert batch["summary"]["total"] == 2
     assert batch["summary"]["ocr_success_count"] == 2
     assert batch["summary"]["comparison_success_count"] == 2
+    assert batch["summary"]["comparison_attempted_count"] == 2
     assert batch["summary"]["qc_success_count"] == 2
     assert len(compare_calls) == len(qc_calls) == 2
     assert Path(batch["manifest_path"]).is_file()
@@ -141,6 +142,7 @@ def test_full_batch_isolates_ocr_and_reference_failures_and_still_runs_qc(tmp_pa
 
     assert batch["summary"]["ocr_success_count"] == 2
     assert batch["summary"]["comparison_success_count"] == 1
+    assert batch["summary"]["comparison_attempted_count"] == 2
     assert batch["summary"]["qc_success_count"] == 2
     assert [row[0] for row in qc_calls] == ["good_ocr.json", "reference_error_ocr.json"]
     assert {error["stage"] for error in batch["errors"]} == {"OCR", "REFERENCE"}
@@ -169,6 +171,7 @@ def test_full_batch_without_reference_still_runs_qc_and_removes_stale_comparison
     )
 
     assert batch["summary"]["ocr_success_count"] == 1
+    assert batch["summary"]["comparison_attempted_count"] == 0
     assert batch["summary"]["comparison_skipped_count"] == 1
     assert batch["summary"]["qc_success_count"] == 1
     assert qc_arguments == [None]
