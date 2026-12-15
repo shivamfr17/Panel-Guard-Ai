@@ -1129,7 +1129,7 @@ class NewInspectionPage(QWidget):
                             list_vision_observation_reviews(inspection_id, resolved.name),
                         )
                     )
-            except (OSError, ValueError) as exc:
+            except (OSError, ValueError, sqlite3.Error) as exc:
                 warnings.append(f"Visual review for {resolved.name} could not be loaded: {exc}")
 
             try:
