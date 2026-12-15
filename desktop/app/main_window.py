@@ -2605,11 +2605,11 @@ class NewInspectionPage(QWidget):
 
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
-        (0, "⌂", "Overview"),
-        (1, "▦", "New inspection"),
-        (2, "▤", "History"),
-        (3, "⚙", "Settings"),
-        (4, "ⓘ", "About"),
+        (0, "house", "Overview"),
+        (1, "scan-line", "New inspection"),
+        (2, "clock-arrow-up", "History"),
+        (3, "settings", "Settings"),
+        (4, "info", "About"),
     ]
 
     def __init__(self) -> None:
@@ -2710,13 +2710,15 @@ class MainWindow(QMainWindow):
         topbar_layout.setContentsMargins(12, 0, 18, 0)
         topbar_layout.setSpacing(8)
 
-        self.back_button = QPushButton("←")
+        self.back_button = QPushButton()
+        set_button_icon(self.back_button, "arrow-left")
         self.back_button.setObjectName("topbar_icon")
         self.back_button.setToolTip("Back to the previous workspace")
         self.back_button.clicked.connect(self.go_back)
         topbar_layout.addWidget(self.back_button)
 
-        self.menu_button = QPushButton("☰")
+        self.menu_button = QPushButton()
+        set_button_icon(self.menu_button, "menu")
         self.menu_button.setObjectName("topbar_icon")
         self.menu_button.setToolTip("Expand or collapse navigation")
         self.menu_button.clicked.connect(self.toggle_sidebar)
@@ -2747,6 +2749,9 @@ class MainWindow(QMainWindow):
         self.global_search = QLineEdit()
         self.global_search.setObjectName("global_search")
         self.global_search.setPlaceholderText("Search inspections, names or dates…")
+        self.global_search.addAction(
+            app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
+        )
         self.global_search.setClearButtonEnabled(True)
         self.global_search.setMaximumWidth(380)
         self.global_search.returnPressed.connect(self.search_saved_inspections)
@@ -2786,7 +2791,8 @@ class MainWindow(QMainWindow):
         self.navigate_to(1)
 
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
-        button = QPushButton(icon)
+        button = QPushButton()
+        set_button_icon(button, icon, 20)
         button.setObjectName("nav_icon_button")
         button.setFixedSize(40, 40)
         button.setToolTip(label)
@@ -2806,7 +2812,7 @@ class MainWindow(QMainWindow):
             _page_index, icon, label = self.NAV_ITEMS[index]
             if self.sidebar_expanded:
                 button.setObjectName("nav_text_button")
-                button.setText(f"{icon}   {label}")
+                button.setText(label)
                 button.setToolTip("")
                 button.setFixedSize(182, 42)
                 button.setStyleSheet(
@@ -2814,7 +2820,7 @@ class MainWindow(QMainWindow):
                 )
             else:
                 button.setObjectName("nav_icon_button")
-                button.setText(icon)
+                button.setText("")
                 button.setToolTip(label)
                 button.setFixedSize(40, 40)
                 button.setStyleSheet("")
