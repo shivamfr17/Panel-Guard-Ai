@@ -249,8 +249,6 @@ def _is_empty_existing_database(path: Path) -> bool:
         if Path(str(path) + "-wal").exists() or Path(str(path) + "-shm").exists():
             return False
         return True
-        finally:
-            connection.close()
     except sqlite3.Error:
         return False
 
