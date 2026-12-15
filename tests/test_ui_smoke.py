@@ -37,6 +37,20 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert "font-size: 22pt" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
         assert window.new_inspection_page.result_tabs.count() == 5
+        from PySide6.QtWidgets import QScrollArea
+        assert isinstance(window.new_inspection_page.findChild(QScrollArea, "inspection_tools_scroll"), QScrollArea)
+        for tool_button in (
+            window.new_inspection_page.ocr_button,
+            window.new_inspection_page.full_batch_button,
+            window.new_inspection_page.reference_button,
+            window.new_inspection_page.compare_button,
+            window.new_inspection_page.qc_button,
+            window.new_inspection_page.component_button,
+            window.new_inspection_page.vision_button,
+            window.new_inspection_page.export_pdf_button,
+            window.new_inspection_page.export_json_button,
+        ):
+            assert tool_button.minimumHeight() >= 38
         assert [
             window.new_inspection_page.result_tabs.tabText(i) for i in range(5)
         ] == ["Text read", "Reference check", "Component suggestions", "Visual AI review", "QC review"]
