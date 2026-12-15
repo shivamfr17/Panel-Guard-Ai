@@ -129,7 +129,7 @@ To bundle a compatible Tesseract distribution in a local build, set `PANEL_GUARD
 
 ### Download the CI build
 
-A Windows 0.1.1 CI testing installer was built successfully on 15 December 2026. Download the `PanelGuardAI-Windows-Installer` artifact from [the successful installer workflow run](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/49474823886). The artifact is approximately 203 MiB and is retained by GitHub for 30 days. Open the run, scroll to **Artifacts**, and download the ZIP. This artifact predates the latest focused-page UI commits, so use it only for packaging checks; it is not the latest app build, a permanent public GitHub Release or a website download. Follow the [Windows installer acceptance checklist](docs/WINDOWS_INSTALLER_TESTING.md) before treating it as ready for public release.
+A Windows 0.1.1 CI testing installer containing the focused inspection-page UI was built successfully on 15 December 2026. Download the `PanelGuardAI-Windows-Installer` artifact from [the successful installer workflow run](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/49488054600). The artifact is approximately 203 MiB and is retained by GitHub for 30 days. Open the run, scroll to **Artifacts**, and download the ZIP. The build and artifact upload both passed. This is a CI testing artifact, not yet a permanent public GitHub Release or website download; install and test it on a clean Windows machine before public release. Follow the [Windows installer acceptance checklist](docs/WINDOWS_INSTALLER_TESTING.md) before treating it as ready for public release.
 
 ### Packaging boundary and validation status
 
