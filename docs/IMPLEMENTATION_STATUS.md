@@ -51,6 +51,8 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 - [x] Verify saved reference filenames, file hashes and label counts before trusting a stored reference.
 - [x] Include portable reference provenance (original filename, unique-label count and SHA-256 digest) in PDF/JSON reports.
 - [x] Save reference-comparison outputs separately per source photograph.
+- [x] Generate colour-coded comparison overlays: green for matched OCR lines, red for extra OCR lines not in the reference, and orange for uncertain OCR readings; show the overlay in the desktop preview and PDF report.
+- [x] Simplify the in-app reference result with a plain-language summary, colour legend and clear next steps.
 - [x] Add deterministic QC review rules for low OCR scores, repeated OCR lines, expected reference labels not found and unmatched OCR lines; persist per-photo findings and show them in a dedicated review tab.
 - [x] Add per-finding OPEN/REVIEWED decisions, optional reviewer notes, review timestamps and evidence fingerprints; persist decisions in SQLite and include review progress in exported reports.
 
