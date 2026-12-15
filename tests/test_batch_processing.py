@@ -213,7 +213,7 @@ def test_full_batch_creates_colour_coded_photo_overlay(tmp_path):
     photo = tmp_path / "panel.jpg"
     Image.new("RGB", (120, 80), "white").save(photo)
     reference = tmp_path / "reference.csv"
-    reference.write_text("expected_label\\nW101\\n", encoding="utf-8")
+    reference.write_text("expected_label\nW101\n", encoding="utf-8")
 
     def fake_ocr(image_path, output_dir):
         output = Path(output_dir) / "panel_ocr.json"
@@ -224,7 +224,7 @@ def test_full_batch_creates_colour_coded_photo_overlay(tmp_path):
             '"box":{"x":10,"y":45,"width":20,"height":12}}]}',
             encoding="utf-8",
         )
-        return {"json_path": output, "text": "W101\\nK1", "word_count": 2}
+        return {"json_path": output, "text": "W101\nK1", "word_count": 2}
 
     def fake_compare(_ocr_path, _reference_path):
         return {
