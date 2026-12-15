@@ -7,24 +7,25 @@ from typing import Any
 
 
 STYLES = """
-body { font-family: 'Segoe UI', Arial, sans-serif; color: #26394B; font-size: 11.5pt; line-height: 1.55; margin: 10px; }
-h2 { color: #172B45; font-size: 19pt; line-height: 1.3; margin: 4px 0 8px 0; }
-h3 { color: #203B55; font-size: 13pt; margin: 12px 0 6px; }
-p { margin: 5px 0 10px 0; }
-.muted { color: #687789; }
-.note { background: #F2F6FA; border-left: 4px solid #5C83A8; padding: 9px 11px; margin: 10px 0; }
-.warning { background: #FFF7E8; border-left: 4px solid #D69B35; padding: 9px 11px; margin: 10px 0; }
-.metric { background: #F3F6F9; border: 1px solid #E1E6EC; padding: 8px 9px; }
-.metric-value { color: #172B45; font-size: 19pt; font-weight: bold; }
-.metric-label { color: #687789; font-size: 9.5pt; }
-table { border-collapse: collapse; width: 100%; margin-top: 8px; }
-th { background: #EAF0F5; color: #30465C; font-weight: bold; text-align: left; }
-th, td { border-bottom: 1px solid #E1E6EC; padding: 7px 8px; vertical-align: top; }
+/* These HTML fragments are rendered inside the application's dark QTextEdit panes. */
+body { font-family: 'Segoe UI', Arial, sans-serif; color: #E8EDF3; background-color: #303030; font-size: 11.5pt; line-height: 1.55; margin: 10px; }
+h2 { color: #FFFFFF; font-size: 19pt; line-height: 1.3; margin: 4px 0 8px 0; }
+h3 { color: #DCE7F5; font-size: 13pt; margin: 12px 0 6px; }
+p { color: #E1E7ED; margin: 5px 0 10px 0; }
+.muted { color: #BBC6D2; }
+.note { color: #E5EFFB; background: #29394B; border-left: 4px solid #78AEEB; padding: 9px 11px; margin: 10px 0; }
+.warning { color: #FFF0D0; background: #453821; border-left: 4px solid #E5B354; padding: 9px 11px; margin: 10px 0; }
+.metric { color: #F2F5F8; background: #3B424B; border: 1px solid #596471; padding: 8px 9px; }
+.metric-value { color: #FFFFFF; font-size: 19pt; font-weight: bold; }
+.metric-label { color: #C4CFDB; font-size: 9.5pt; }
+table { color: #E8EDF3; background-color: #343B44; border-collapse: collapse; width: 100%; margin-top: 8px; }
+th { background: #46515D; color: #FFFFFF; font-weight: bold; text-align: left; }
+th, td { color: #E8EDF3; border-bottom: 1px solid #59636F; padding: 7px 8px; vertical-align: top; }
 td, th, p, li, .note, .warning { word-wrap: break-word; }
-.good { color: #176B48; font-weight: bold; }
-.review { color: #9A6410; font-weight: bold; }
-.bad { color: #A33B35; font-weight: bold; }
-.small { color: #687789; font-size: 10pt; }
+.good { color: #82D6A8; font-weight: bold; }
+.review { color: #F0C36D; font-weight: bold; }
+.bad { color: #FF918A; font-weight: bold; }
+.small { color: #BBC6D2; font-size: 10pt; }
 """
 
 
