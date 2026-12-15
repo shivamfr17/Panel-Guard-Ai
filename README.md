@@ -106,3 +106,33 @@ The first conservative comparison service accepts CSV and XLSX reference lists a
 ## Current implementation status
 
 See [docs/IMPLEMENTATION_STATUS.md](docs/IMPLEMENTATION_STATUS.md) and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## Windows installer build (new)
+
+The repository now includes a Windows packaging pipeline:
+
+- `packaging/build_windows.ps1` builds the PySide6 desktop app with PyInstaller.
+- `packaging/PanelGuardAI.iss` creates a per-user Windows installer using Inno Setup 6.
+- `.github/workflows/windows-installer.yml` builds the installer on a Windows GitHub Actions runner and uploads it as a 30-day workflow artifact.
+- The CI build stages Tesseract and its English language data inside the application bundle, so the installer does not ask end users to install Python, pip packages or Tesseract separately.
+- The installer creates Start Menu shortcuts, an optional desktop shortcut, and an uninstaller. It installs under the current user's Local AppData and does not require administrator privileges.
+
+### Build locally on Windows
+
+Install 64-bit Python 3.11 and Inno Setup 6, then run:
+
+```powershell
+.\packaging\build_windows.ps1
+```
+
+To bundle a compatible Tesseract distribution in a local build, set `PANEL_GUARD_TESSERACT_DIR` to a folder containing `tesseract.exe` and `tessdata\eng.traineddata` before running the build script.
+
+### Download the CI build
+
+Open the repository's **Actions → Build Windows installer** workflow, select a successful run, and download the `PanelGuardAI-Windows-Installer` artifact. This is a testing artifact, not yet a public GitHub Release or website download.
+
+### Packaging boundary and validation status
+
+The installer bundles the desktop runtime, Python dependencies, Qt runtime and Tesseract OCR. Large optional AI model runtimes and weights (Ollama/Qwen3-VL, PyTorch/YOLO and Grounding DINO) are deliberately not bundled; they remain optional because of their size, hardware needs and separate license terms.
+
+The first CI build is a packaging milestone, not a claim of production certification. Before publishing a public release, install it on a clean Windows 10/11 machine with no Python, run the core inspection workflow, OCR, SQLite persistence and PDF/JSON export, then verify upgrade and uninstall behavior.
