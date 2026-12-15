@@ -257,3 +257,33 @@ def test_restore_rejects_newer_database_schema(tmp_path, monkeypatch):
 def test_backup_rejects_nonportable_windows_paths(member_name):
     with pytest.raises(ValueError, match="not portable to Windows"):
         backup_restore._relative_member_name(member_name)
+
+
+def test_restore_refuses_unknown_database_tables_with_existing_rows(tmp_path, monkeypatch):
+    _source_profile(tmp_path, monkeypatch)
+    backup_path = backup_restore.create_backup(tmp_path / "backup.zip")
+
+    target_root = tmp_path / "target-profile"
+    target_inspections = target_root / "inspections"
+    target_inspections.mkdir(parents=True)
+    target_database = target_root / "panel_guard.sqlite3"
+    _make_database(target_database)
+    connection = sqlite3.connect(target_database)
+    try:
+        connection.execute("CREATE TABLE custom_user_notes (note TEXT NOT NULL)")
+        connection.execute("INSERT INTO custom_user_notes VALUES ('keep this record')")
+        connection.commit()
+    finally:
+        connection.close()
+    monkeypatch.setattr(backup_restore, "database_path", lambda: target_database)
+    monkeypatch.setattr(backup_restore, "inspection_root", lambda: target_inspections)
+
+    with pytest.raises(ValueError, match="will not overwrite existing inspection data"):
+        backup_restore.restore_backup(backup_path)
+
+    connection = sqlite3.connect(target_database)
+    try:
+        row = connection.execute("SELECT note FROM custom_user_notes").fetchone()
+    finally:
+        connection.close()
+    assert row == ("keep this record",)
