@@ -22,7 +22,7 @@ def test_comparison_overlay_uses_green_red_and_orange_for_each_ocr_line(tmp_path
     }), encoding="utf-8")
     report = {
         "results": [
-            {"expected_label": "W101", "status": "MATCHED"},
+            {"expected_label": "W101", "status": "MATCHED", "ocr_lines": ["W101"]},
             {"expected_label": "W102", "status": "NOT_FOUND_IN_OCR_REVIEW"},
         ]
     }
