@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Callable, Iterable
 
 from desktop.services.ocr_service import run_tesseract_ocr
+from desktop.services.comparison_overlay import create_comparison_overlay
 
 
 def _file_sha256(path: Path) -> str:
@@ -101,6 +102,7 @@ def run_batch_inspection(
             "image_name": image_path.name,
             "ocr": None,
             "comparison": None,
+            "comparison_overlay": None,
             "qc": None,
             "stage_errors": [],
         }
@@ -137,6 +139,16 @@ def run_batch_inspection(
                     "report": report,
                     "path": str(saved_comparison),
                 }
+                try:
+                    overlay_path = create_comparison_overlay(
+                        image_path, ocr_json, report,
+                        destination / f"{stem}_comparison_overlay.png",
+                    )
+                    item["comparison_overlay"] = str(overlay_path)
+                except (OSError, RuntimeError, ValueError) as exc:
+                    error = {"stage": "OVERLAY", "error": f"{type(exc).__name__}: {exc}"}
+                    item["stage_errors"].append(error)
+                    errors.append({"image_path": str(image_path), **error})
                 comparison_count += 1
             except Exception as exc:
                 comparison_path.unlink(missing_ok=True)
