@@ -1182,7 +1182,8 @@ class NewInspectionPage(QWidget):
         self.file_list = QListWidget()
         self.file_list.setMinimumWidth(0)
         self.file_list.currentItemChanged.connect(self.show_preview)
-        self.add_button = QPushButton("＋   Add photographs")
+        self.add_button = QPushButton("Add photographs")
+        set_button_icon(self.add_button, "image-plus")
         self.add_button.clicked.connect(self.add_photographs)
         photo_layout.addWidget(self.file_list, 1)
         photo_layout.addWidget(self.add_button)
@@ -1201,10 +1202,12 @@ class NewInspectionPage(QWidget):
         preview_layout.addWidget(self.selected_label)
         preview_modes = QHBoxLayout()
         self.original_preview_button = QPushButton("Original")
+        set_button_icon(self.original_preview_button, "image")
         self.original_preview_button.setObjectName("secondary")
         self.original_preview_button.setCheckable(True)
         self.original_preview_button.clicked.connect(lambda: self._set_preview_mode("original"))
         self.marked_preview_button = QPushButton("Marked result")
+        set_button_icon(self.marked_preview_button, "scan-line")
         self.marked_preview_button.setObjectName("secondary")
         self.marked_preview_button.setCheckable(True)
         self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
@@ -1226,21 +1229,25 @@ class NewInspectionPage(QWidget):
         photo_workspace.setStretchFactor(1, 3)
         photo_workspace.setSizes([260, 760])
         photos_layout.addWidget(photo_workspace, 1)
-        self.feature_tabs.addTab(photos_page, "01  Photos")
+        tab = self.feature_tabs.addTab(photos_page, "01  Photos")
+        self.feature_tabs.setTabIcon(tab, app_icon("image", 18))
 
         # 2. OCR: one task, one result area.
         ocr_page, ocr_layout = feature_page(
             "Read text (OCR)", "Extract visible text from the selected photograph, or process every photograph."
         )
         self.ocr_button = QPushButton("Read selected photo")
+        set_button_icon(self.ocr_button, "scan-text")
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
         self.batch_ocr_button = QPushButton("Read all photos")
+        set_button_icon(self.batch_ocr_button, "images")
         self.batch_ocr_button.setObjectName("secondary")
         self.batch_ocr_button.setToolTip("Run OCR on every imported photograph.")
         self.batch_ocr_button.setEnabled(False)
         self.batch_ocr_button.clicked.connect(self.run_batch_ocr)
         self.full_batch_button = QPushButton("Process entire inspection")
+        set_button_icon(self.full_batch_button, "clipboard-check")
         self.full_batch_button.setToolTip("Run OCR, reference comparison when configured, and QC across every photo.")
         self.full_batch_button.clicked.connect(self.run_full_batch_inspection)
         self.full_batch_button.setEnabled(False)
@@ -1255,16 +1262,19 @@ class NewInspectionPage(QWidget):
         ocr_results_panel, ocr_results_layout = make_panel("Extracted text", "Results for the selected photograph.")
         ocr_results_layout.addWidget(self.results)
         ocr_layout.addWidget(ocr_results_panel, 1)
-        self.feature_tabs.addTab(ocr_page, "02  OCR")
+        tab = self.feature_tabs.addTab(ocr_page, "02  OCR")
+        self.feature_tabs.setTabIcon(tab, app_icon("scan-text", 18))
 
         # 3. Reference comparison.
         reference_page, reference_layout = feature_page(
             "Reference comparison", "Compare OCR text with your approved CSV or Excel label list."
         )
         self.reference_button = QPushButton("Choose CSV / Excel reference")
+        set_button_icon(self.reference_button, "file-spreadsheet")
         self.reference_button.setObjectName("secondary")
         self.reference_button.clicked.connect(self.choose_reference)
         self.compare_button = QPushButton("Compare selected photo")
+        set_button_icon(self.compare_button, "file-search")
         self.compare_button.setObjectName("secondary")
         self.compare_button.clicked.connect(self.compare_reference)
         self.compare_button.setEnabled(False)
@@ -1278,13 +1288,15 @@ class NewInspectionPage(QWidget):
         ref_results_panel, ref_results_layout = make_panel("Comparison result", "Matched, unmatched and uncertain labels.")
         ref_results_layout.addWidget(self.comparison_results)
         reference_layout.addWidget(ref_results_panel, 1)
-        self.feature_tabs.addTab(reference_page, "03  Reference")
+        tab = self.feature_tabs.addTab(reference_page, "03  Reference")
+        self.feature_tabs.setTabIcon(tab, app_icon("file-spreadsheet", 18))
 
         # 4. QC review.
         review_page, review_layout = feature_page(
             "Quality review", "Review automated prompts. A prompt is not a confirmed defect."
         )
         self.qc_button = QPushButton("Run quality review")
+        set_button_icon(self.qc_button, "clipboard-check")
         self.qc_button.setObjectName("secondary")
         self.qc_button.setToolTip("Apply transparent review rules to saved OCR and reference results.")
         self.qc_button.clicked.connect(self.run_qc_review)
@@ -1334,10 +1346,12 @@ class NewInspectionPage(QWidget):
         qc_layout.addWidget(self.qc_note_input)
         review_actions = QHBoxLayout()
         self.qc_mark_reviewed_button = QPushButton("Mark as reviewed")
+        set_button_icon(self.qc_mark_reviewed_button, "check")
         self.qc_mark_reviewed_button.setObjectName("secondary")
         self.qc_mark_reviewed_button.setEnabled(False)
         self.qc_mark_reviewed_button.clicked.connect(lambda: self._save_selected_qc_decision("REVIEWED"))
         self.qc_reopen_button = QPushButton("Reopen finding")
+        set_button_icon(self.qc_reopen_button, "rotate-ccw")
         self.qc_reopen_button.setObjectName("secondary")
         self.qc_reopen_button.setEnabled(False)
         self.qc_reopen_button.clicked.connect(lambda: self._save_selected_qc_decision("OPEN"))
@@ -1348,13 +1362,15 @@ class NewInspectionPage(QWidget):
         review_panel, review_panel_layout = make_panel("Findings", "Select a finding to record a review decision.")
         review_panel_layout.addWidget(self.qc_review_widget, 1)
         review_layout.addWidget(review_panel, 1)
-        self.feature_tabs.addTab(review_page, "04  Review")
+        tab = self.feature_tabs.addTab(review_page, "04  Review")
+        self.feature_tabs.setTabIcon(tab, app_icon("clipboard-check", 18))
 
         # 5. Optional component proposal.
         component_page, component_layout = feature_page(
             "Component detection", "Run the cabinet-trained YOLO detector first, with optional Grounding DINO fallback."
         )
         self.component_button = QPushButton("Detect components (YOLO first)")
+        set_button_icon(self.component_button, "boxes")
         self.component_button.setObjectName("subtle")
         self.component_button.clicked.connect(self.run_component_scan)
         self.component_button.setEnabled(False)
@@ -1367,13 +1383,15 @@ class NewInspectionPage(QWidget):
         component_panel, component_panel_layout = make_panel("Suggested regions", "Candidate boxes are not confirmed detections.")
         component_panel_layout.addWidget(self.component_results)
         component_layout.addWidget(component_panel, 1)
-        self.feature_tabs.addTab(component_page, "05  Components")
+        tab = self.feature_tabs.addTab(component_page, "05  Components")
+        self.feature_tabs.setTabIcon(tab, app_icon("boxes", 18))
 
         # 6. Optional visual AI review.
         vision_page, vision_layout = feature_page(
             "Visual AI review", "Use the locally installed vision model to describe visible evidence in one photograph."
         )
         self.vision_button = QPushButton("Review selected photo with Qwen3-VL")
+        set_button_icon(self.vision_button, "brain-circuit")
         self.vision_button.setObjectName("subtle")
         self.vision_button.setToolTip("Uses the local Ollama service only. No cloud inference or automatic model download.")
         self.vision_button.clicked.connect(self.run_vision_review)
@@ -1408,18 +1426,21 @@ class NewInspectionPage(QWidget):
         vision_panel_layout.addWidget(self.vision_note_input)
         vision_review_actions = QHBoxLayout()
         self.vision_confirm_button = QPushButton("Confirm visible observation")
+        set_button_icon(self.vision_confirm_button, "check")
         self.vision_confirm_button.setObjectName("secondary")
         self.vision_confirm_button.setEnabled(False)
         self.vision_confirm_button.clicked.connect(
             lambda: self._save_selected_vision_decision("CONFIRMED")
         )
         self.vision_dismiss_button = QPushButton("Dismiss observation")
+        set_button_icon(self.vision_dismiss_button, "x")
         self.vision_dismiss_button.setObjectName("secondary")
         self.vision_dismiss_button.setEnabled(False)
         self.vision_dismiss_button.clicked.connect(
             lambda: self._save_selected_vision_decision("DISMISSED")
         )
         self.vision_reopen_button = QPushButton("Reopen")
+        set_button_icon(self.vision_reopen_button, "rotate-ccw")
         self.vision_reopen_button.setObjectName("secondary")
         self.vision_reopen_button.setEnabled(False)
         self.vision_reopen_button.clicked.connect(
@@ -1437,24 +1458,28 @@ class NewInspectionPage(QWidget):
         review_note.setWordWrap(True)
         vision_panel_layout.addWidget(review_note)
         vision_layout.addWidget(vision_panel, 1)
-        self.feature_tabs.addTab(vision_page, "06  Visual AI")
+        tab = self.feature_tabs.addTab(vision_page, "06  Visual AI")
+        self.feature_tabs.setTabIcon(tab, app_icon("brain-circuit", 18))
 
         # 7. Reports are kept on their own page, away from inspection actions.
         reports_page, reports_layout = feature_page(
             "Export reports", "Create a report from results already saved for this inspection."
         )
         self.export_pdf_button = QPushButton("Export PDF report")
+        set_button_icon(self.export_pdf_button, "file-text")
         self.export_pdf_button.setObjectName("secondary")
         self.export_pdf_button.setEnabled(False)
         self.export_pdf_button.clicked.connect(lambda: self.export_active_report("pdf"))
         self.export_json_button = QPushButton("Export JSON report")
+        set_button_icon(self.export_json_button, "braces")
         self.export_json_button.setObjectName("secondary")
         self.export_json_button.setEnabled(False)
         self.export_json_button.clicked.connect(lambda: self.export_active_report("json"))
         add_feature_action(reports_layout, self.export_pdf_button, "A photo-first report with a plain-language summary.")
         add_feature_action(reports_layout, self.export_json_button, "A detailed machine-readable inspection record.")
         reports_layout.addStretch(1)
-        self.feature_tabs.addTab(reports_page, "07  Reports")
+        tab = self.feature_tabs.addTab(reports_page, "07  Reports")
+        self.feature_tabs.setTabIcon(tab, app_icon("file-text", 18))
 
         root.addWidget(self.feature_tabs, 1)
 
