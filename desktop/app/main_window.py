@@ -47,7 +47,10 @@ from desktop.services.open_vocabulary_detector import (
 )
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.batch_processing import run_batch_ocr, run_batch_inspection
-from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
+from desktop.services.reference_compare import (
+    compare_ocr_to_reference, save_comparison_report, load_reference_labels,
+)
+from desktop.services.reference_document import import_reference_document
 from desktop.services.result_presentation import (
     render_component_result_html,
     render_comparison_result_html,
@@ -630,6 +633,7 @@ class NewInspectionPage(QWidget):
         self.inspection_folder = None
         self.current_inspection_title = ""
         self.reference_path = None
+        self._pending_reference_source = None
         self.ocr_results_by_image = {}
         self.ocr_text_by_image = {}
         self.ocr_html_by_image = {}
@@ -962,6 +966,16 @@ class NewInspectionPage(QWidget):
                 )
                 self.current_inspection_title = title
                 self.title_input.setText(title)
+                if self._pending_reference_source is not None:
+                    try:
+                        self._attach_reference_to_workspace()
+                    except (OSError, RuntimeError, ValueError) as exc:
+                        self.reference_path = None
+                        self.reference_label.setText("Reference could not be saved")
+                        QMessageBox.warning(
+                            self, "Reference was not saved",
+                            f"The photographs were imported, but the reference could not be copied into this inspection. Choose it again.\\n\\n{exc}",
+                        )
             except sqlite3.Error as exc:
                 QMessageBox.critical(
                     self, "Could not create inspection",
@@ -1548,14 +1562,39 @@ class NewInspectionPage(QWidget):
             task, self.component_button, "Scanning…", "Suggest components", on_success, on_failure,
         )
 
+    def _attach_reference_to_workspace(self) -> None:
+        if self.inspection_folder is None or self._pending_reference_source is None:
+            return
+        saved_path, metadata = import_reference_document(
+            self._pending_reference_source, self.inspection_folder
+        )
+        self.reference_path = saved_path
+        self._pending_reference_source = None
+        self.reference_label.setText(
+            f"Reference: {saved_path.name} · {metadata['label_count']} labels saved"
+        )
+
     def choose_reference(self) -> None:
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose reference file", "", "Reference files (*.csv *.xlsx)"
         )
         if not path:
             return
-        self.reference_path = path
-        self.reference_label.setText(f"Reference: {Path(path).name}")
+        try:
+            labels = load_reference_labels(path)
+            if self.inspection_folder is not None:
+                saved_path, metadata = import_reference_document(path, self.inspection_folder)
+                self.reference_path = saved_path
+                self._pending_reference_source = None
+                label_count = metadata["label_count"]
+            else:
+                self.reference_path = path
+                self._pending_reference_source = path
+                label_count = len(labels)
+        except (OSError, RuntimeError, ValueError) as exc:
+            QMessageBox.warning(self, "Reference file is not ready", str(exc))
+            return
+
         self.comparison_output_by_image.clear()
         for index in range(self.file_list.count()):
             photo_item = self.file_list.item(index)
@@ -1564,11 +1603,16 @@ class NewInspectionPage(QWidget):
             self._invalidate_vision_review(photo_key)
         current_key = self._current_image_key()
         self.compare_button.setEnabled(current_key in self.ocr_results_by_image)
+        self.reference_label.setText(
+            f"Reference: {Path(path).name} · {label_count} labels"
+            + (" · saved in workspace" if self.inspection_folder is not None else " · will save with first photo")
+        )
         self.info_label.setText(
-            f"Reference selected: {Path(path).name}. Run text reading before comparing."
+            f"Reference selected and validated: {Path(path).name}. "
+            "A verified copy is kept with this inspection."
         )
         self.comparison_results.setPlainText(
-            "Reference selected. Read text from a photo, then choose Compare labels."
+            "Reference saved. Read text from a photo, then choose Compare labels."
         )
         self._display_qc_review(current_key, None)
         self._update_photo_state()
