@@ -67,7 +67,8 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 ## Milestone 5 — Records and reporting
 
 - [x] Initial SQLite schema with inspection and photo records.
-- [x] Inspection history page reads saved local records.\n- [x] Open/resume saved inspections from History, restoring imported photos, OCR, reference comparisons, component suggestions, visual reviews and QC decisions without rerunning models.
+- [x] Inspection history page reads saved local records.
+- [x] Open/resume saved inspections from History, restoring imported photos, OCR, reference comparisons, component suggestions, visual reviews and QC decisions without rerunning models.
 - [x] Add SQLite schema versioning with an idempotent v1-to-v2 migration; existing inspection and photo records are preserved.
 - [x] PDF and JSON inspection report generation with source photographs, saved OCR/reference/component/QC/Qwen3-VL results, report warnings and safety limitations.
 
@@ -81,7 +82,9 @@ Zero-cost policy: all required software and services must remain free; see [ZERO
 ## Milestone 7 — Packaging and quality
 
 - [x] Cross-platform hardware information detection (RAM, OS, CPU count and graphics adapters), with CPU fallback.
-- [x] Settings page hardware diagnostics with no fixed RAM/GPU pass-fail gate; optional runtime checks report VRAM and Grounding DINO setup readiness.\n- [x] Reorganize desktop navigation into Overview, New inspection, History, Settings and About.\n- [x] Group inspection tasks into a three-step workflow and add searchable inspection history.
+- [x] Settings page hardware diagnostics with no fixed RAM/GPU pass-fail gate; optional runtime checks report VRAM and Grounding DINO setup readiness.
+- [x] Reorganize desktop navigation into Overview, New inspection, History, Settings and About.
+- [x] Group inspection tasks into a three-step workflow and add searchable inspection history.
 - [x] Run automated tests and Python compile checks on Windows and Linux in GitHub Actions.
 - [ ] Verify detection on Windows 10/11 systems with Intel/AMD integrated and NVIDIA/AMD dedicated graphics; add representative Linux/macOS UI tests.
 - [ ] Benchmark selected models and confirm CPU/GPU execution compatibility and VRAM requirements.
