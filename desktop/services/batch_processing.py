@@ -49,6 +49,7 @@ def run_batch_inspection(
     ocr_runner: Callable[[str | Path, str | Path], dict] | None = None,
     comparison_runner: Callable[[str | Path, str | Path], dict] | None = None,
     qc_runner: Callable[[str | Path, str | Path | None], dict] | None = None,
+    progress_callback: Callable[[str, int, int, str], None] | None = None,
 ) -> dict:
     """Run OCR, optional reference comparison, and QC for every photo.
 
@@ -84,7 +85,7 @@ def run_batch_inspection(
     errors: list[dict[str, str]] = []
     ocr_count = comparison_count = qc_count = 0
 
-    for image_path in paths:
+    for index, image_path in enumerate(paths, start=1):
         item = {
             "image_path": str(image_path),
             "image_name": image_path.name,
@@ -93,6 +94,8 @@ def run_batch_inspection(
             "qc": None,
             "stage_errors": [],
         }
+        if progress_callback:
+            progress_callback("OCR", index, len(paths), image_path.name)
         try:
             ocr_result = ocr(image_path, destination)
             ocr_json = Path(ocr_result["json_path"])
@@ -116,6 +119,8 @@ def run_batch_inspection(
             comparison_path.unlink(missing_ok=True)
         else:
             try:
+                if progress_callback:
+                    progress_callback("Reference", index, len(paths), image_path.name)
                 report = compare(ocr_json, reference)
                 saved_comparison = save_comparison_report(report, destination)
                 item["comparison"] = {
@@ -134,6 +139,8 @@ def run_batch_inspection(
             if item["comparison"] is not None else None
         )
         try:
+            if progress_callback:
+                progress_callback("QC", index, len(paths), image_path.name)
             review = review_qc(ocr_json, usable_comparison)
             saved_qc = save_qc_review(review, qc_path)
             item["qc"] = {"review": review, "path": str(saved_qc)}
