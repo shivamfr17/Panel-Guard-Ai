@@ -17,6 +17,7 @@ from desktop.services.sqlite_store import (
     list_qc_finding_reviews,
 )
 from desktop.services.qc_review import apply_qc_review_decisions
+from desktop.services.reference_document import load_reference_document
 
 
 REPORT_LIMITATIONS = [
@@ -138,6 +139,13 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
 
     folder = Path(str(inspection["folder_path"]))
     results_dir = folder / "results"
+    reference_document_data = None
+    try:
+        saved_reference = load_reference_document(folder)
+        if saved_reference is not None:
+            _reference_path, reference_document_data = saved_reference
+    except (OSError, ValueError) as exc:
+        warnings.append(f"Saved reference document could not be verified: {exc}")
     batch_manifest = _read_json(
         results_dir / "batch_inspection_summary.json", warnings, "Batch inspection summary"
     )
@@ -277,6 +285,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
             ),
             "qc_findings_by_code": dict(sorted(qc_findings_by_code.items())),
         },
+        "reference_document": reference_document_data,
         "batch_processing": (
             {
                 "summary": {
@@ -509,6 +518,17 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         "<h2>Inspection report: " + title + "</h2>",
         "<p class='muted'>Generated " + generated + " · Status: " +
         escape(str(inspection.get("status") or "UNKNOWN")) + "</p>",
+    ]
+    reference_document = report.get("reference_document")
+    if reference_document:
+        html.append(
+            "<p class='muted'><b>Reference document:</b> " +
+            escape(str(reference_document.get("original_filename") or reference_document.get("stored_filename") or "Saved reference")) +
+            " · " + str(int(reference_document.get("label_count", 0) or 0)) +
+            " labels · SHA-256 " + escape(str(reference_document.get("sha256") or "")) +
+            "</p>"
+        )
+    html.extend([
         "<div class='summary'><b>Inspection summary</b><br>",
         f"Photographs: {int(summary.get('photograph_count', 0) or 0)} · ",
         f"OCR completed: {int(summary.get('ocr_completed_count', 0) or 0)} · ",
@@ -524,7 +544,7 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         f"Reviewed: {int(summary.get('qc_reviewed_findings', 0) or 0)} · ",
         f"Open: {int(summary.get('qc_open_findings', 0) or 0)}",
         "</div>",
-    ]
+    ])
 
     batch_processing = report.get("batch_processing")
     if batch_processing:
