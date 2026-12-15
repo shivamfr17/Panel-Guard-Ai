@@ -4,7 +4,7 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 
 ## Main navigation
 
-- **Overview** — see inspection and photo counts, recent saved inspections and quick actions.
+- **Overview** — see inspection and photo counts, recent saved inspections and quick actions. Double-click a recent inspection row to resume it.
 - **New inspection** — add photos, preview the selected image, run OCR, compare a CSV/Excel reference, optionally suggest components and run local Qwen3-VL visual review.
 - **History** — search saved inspection workspaces by name, status or date. Select a row and choose **Open inspection** to resume it, **Rename selected** to change its name, or export a PDF/JSON report.
 - **Settings** — check CPU, memory, graphics adapter, CUDA/PyTorch, Tesseract and optional model readiness.
@@ -24,7 +24,7 @@ Panel Guard AI uses a compact desktop control-center layout. The left sidebar sw
 
 ## Resume a saved inspection
 
-1. Open **History** and select the inspection you want to continue.
+1. Open **History** and select the inspection you want to continue, or double-click it in **Overview → Recent inspections**.
 2. Choose **Open inspection**. Panel Guard AI restores the workspace's saved photographs and any available OCR, reference comparison, component suggestions, Qwen3-VL review and QC review decisions. The approved saved reference is integrity-checked before it is made available again.
 3. Select a photograph to inspect its restored results, or add more photographs to the same workspace and continue processing.
 
