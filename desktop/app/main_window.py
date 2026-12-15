@@ -1569,6 +1569,12 @@ class NewInspectionPage(QWidget):
                 image_key = str(item["image_path"])
                 ocr_result = item.get("ocr")
                 if ocr_result is None:
+                    self._invalidate_vision_review(image_key)
+                    self.ocr_results_by_image.pop(image_key, None)
+                    self.ocr_text_by_image.pop(image_key, None)
+                    self.ocr_html_by_image.pop(image_key, None)
+                    self.comparison_output_by_image.pop(image_key, None)
+                    self.qc_review_payload_by_image.pop(image_key, None)
                     continue
                 self._invalidate_vision_review(image_key)
                 self.qc_review_payload_by_image.pop(image_key, None)
