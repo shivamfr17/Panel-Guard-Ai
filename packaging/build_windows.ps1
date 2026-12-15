@@ -111,10 +111,14 @@ if (-not (Test-Path -LiteralPath $uninstaller -PathType Leaf)) {
 }
 & $uninstaller /VERYSILENT /SUPPRESSMSGBOXES /NORESTART
 if ($LASTEXITCODE -ne 0) { throw "Silent uninstall test failed with exit code $LASTEXITCODE." }
+$userDatabase = Join-Path $env:LOCALAPPDATA "Panel Guard AI\panel_guard.sqlite3"
+if (-not (Test-Path -LiteralPath $userDatabase -PathType Leaf)) {
+    throw "User inspection database was not preserved after uninstall."
+}
 if (Test-Path -LiteralPath $testInstallRoot) {
     Remove-Item -LiteralPath $testInstallRoot -Recurse -Force -ErrorAction SilentlyContinue
 }
-Write-Host "Packaged startup, silent install, installed startup and uninstall checks passed." -ForegroundColor Green
+Write-Host "Packaged startup, silent install, installed startup, data preservation and uninstall checks passed." -ForegroundColor Green
 
 $installer = Get-Item "release\PanelGuardAI-Setup-0.1.1.exe"
 $hash = (Get-FileHash -LiteralPath $installer.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
