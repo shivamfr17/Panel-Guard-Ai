@@ -64,3 +64,14 @@ def test_component_result_explains_when_no_suggestions_are_returned():
     assert "No component regions were suggested" in html
     assert "does not prove that components are absent" in html
     assert "Not a safety test" in html
+
+
+
+def test_component_result_names_detection_source_and_uses_yolo_class_label():
+    html = render_component_result_html(
+        [{"display_name": "Contactor", "class_name": "contactor", "confidence": 0.91}],
+        detector_name="YOLO",
+    )
+    assert "Detection source: YOLO" in html
+    assert "Contactor" in html
+    assert "contactor" in html
