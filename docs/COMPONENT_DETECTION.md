@@ -21,7 +21,9 @@ PLC, PLC I/O module, switch-mode power supply, control transformer and HMI.
 Terminal block, PE terminal block, neutral terminal block, distribution block, busbar and DIN rail.
 
 ### Wiring and cable management
-Wire/conductor, wire marker/ferrule label, cable duct, cable gland, cable connector and earth bar.
+Wire/conductor, cut or severed wire, damaged insulation, exposed conductor, possible heat/burn mark, wire marker/ferrule label, cable duct, cable gland, cable connector and earth bar.
+
+Wire-condition labels describe visible appearance only. A photograph cannot prove electrical continuity, whether a conductor is electrically disconnected, or whether insulation is safe. They must always be treated as prompts for qualified human inspection.
 
 ### Panel controls and indication
 Push button, emergency-stop button, selector switch, pilot/indicator lamp, panel meter and current transformer.
@@ -64,4 +66,4 @@ Do not train or report a class as supported if it has too few diverse labelled e
 
 ## Current implementation status
 
-The canonical class catalog and a local Ultralytics inference adapter are scaffolded. The adapter requires a trained models/panel_components.pt file or a path supplied by PANEL_GUARD_YOLO_MODEL. No trained weights or cabinet-photo dataset are included yet, and no component detection accuracy is claimed.
+The canonical 51-class catalog, local Ultralytics inference adapter and desktop YOLO-first scan pipeline are implemented. The Components screen runs the trained YOLO checkpoint first and falls back to optional Grounding DINO only when YOLO is unavailable or cannot run. YOLO class IDs are checked against the canonical class order before inference to prevent incorrectly labelled boxes. The adapter requires trained models/panel_components.pt weights or a path supplied by PANEL_GUARD_YOLO_MODEL. No trained weights or cabinet-photo dataset are included yet, and no component or wire-condition detection accuracy is claimed.
