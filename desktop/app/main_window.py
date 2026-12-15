@@ -1360,10 +1360,11 @@ class NewInspectionPage(QWidget):
             total = int(summary.get("total", len(image_paths)))
             ocr_ok = int(summary.get("ocr_success_count", 0))
             compare_ok = int(summary.get("comparison_success_count", 0))
+            compare_total = int(summary.get("comparison_attempted_count", 0))
             qc_ok = int(summary.get("qc_success_count", 0))
             self.info_label.setText(
                 f"Full inspection finished · OCR {ocr_ok}/{total} · "
-                f"reference checks {compare_ok}/{total if reference_path else 0} · "
+                f"reference checks {compare_ok}/{compare_total} · "
                 f"QC {qc_ok}/{total}. Summary saved as batch_inspection_summary.json. "
                 "Verify every prompt against the original photographs."
             )
