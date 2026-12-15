@@ -97,11 +97,27 @@ if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 Write-Step "Testing silent install, installed startup and uninstall"
 $installerPath = (Resolve-Path "release\PanelGuardAI-Setup-0.1.1.exe").Path
 $testInstallRoot = Join-Path $env:TEMP ("PanelGuardAI-Install-Test-" + [guid]::NewGuid().ToString("N"))
-& $installerPath /VERYSILENT /SUPPRESSMSGBOXES /NORESTART "/DIR=$testInstallRoot"
-if ($LASTEXITCODE -ne 0) { throw "Silent installer test failed with exit code $LASTEXITCODE." }
+$installLog = Join-Path $env:TEMP ("PanelGuardAI-Install-Test-" + [guid]::NewGuid().ToString("N") + ".log")
+# Inno Setup parses /DIR as a quoted command-line value. Keep the full path
+# together as one argument, including quotes, so paths containing spaces work.
+$installDirArgument = "/DIR=`"$testInstallRoot`""
+$installLogArgument = "/LOG=`"$installLog`""
+& $installerPath /VERYSILENT /SUPPRESSMSGBOXES /NORESTART $installDirArgument $installLogArgument
+if ($LASTEXITCODE -ne 0) { throw "Silent installer test failed with exit code $LASTEXITCODE. Installer log: $installLog" }
 $installedExe = Join-Path $testInstallRoot "PanelGuardAI.exe"
 if (-not (Test-Path -LiteralPath $installedExe -PathType Leaf)) {
-    throw "Installer completed but the application executable is missing."
+    Write-Host "Expected executable was not found at: $installedExe" -ForegroundColor Red
+    if (Test-Path -LiteralPath $installLog) {
+        Write-Host "Installer log tail:" -ForegroundColor Yellow
+        Get-Content -LiteralPath $installLog -Tail 80
+    }
+    if (Test-Path -LiteralPath $testInstallRoot) {
+        Write-Host "Files found in test install directory:" -ForegroundColor Yellow
+        Get-ChildItem -LiteralPath $testInstallRoot -Force -Recurse |
+            Select-Object -First 80 -ExpandProperty FullName |
+            Write-Host
+    }
+    throw "Installer completed but the application executable is missing. Review the installer log above."
 }
 & $installedExe --self-check
 if ($LASTEXITCODE -ne 0) { throw "Installed application startup self-check failed." }
