@@ -135,4 +135,13 @@ The latest verified Windows build completed successfully on 15 December 2026. Do
 
 The installer bundles the desktop runtime, Python dependencies, Qt runtime and Tesseract OCR. Large optional AI model runtimes and weights (Ollama/Qwen3-VL, PyTorch/YOLO and Grounding DINO) are deliberately not bundled; they remain optional because of their size, hardware needs and separate license terms.
 
+The build also creates a SHA-256 checksum file beside the installer and uploads both files in the same artifact. After extracting the ZIP, verify the installer in PowerShell from that folder with:
+
+```powershell
+Get-FileHash .\\PanelGuardAI-Setup-0.1.1.exe -Algorithm SHA256
+Get-Content .\\PanelGuardAI-Setup-0.1.1.exe.sha256
+```
+
+The two hash values must match. This detects accidental corruption; it does not by itself prove who produced the installer.
+
 The CI build and artifact upload both passed. The installer has not yet been manually installed and exercised on a clean Windows 10/11 machine, so this is a successful packaging build—not a claim of production certification. Before publishing a public release, install it on a clean Windows 10/11 machine with no Python, run the core inspection workflow, OCR, SQLite persistence and PDF/JSON export, then verify upgrade and uninstall behavior.
