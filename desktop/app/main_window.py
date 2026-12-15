@@ -2,10 +2,13 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
+from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QUrl, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QDesktopServices, QPixmap
+from PySide6.QtCore import QByteArray, QEvent, QObject, QSize, QUrl, Qt, QThread, Signal, Slot
+from PySide6.QtGui import QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -84,6 +87,42 @@ from desktop.services.vision_review import (
     vision_review_file_path,
 )
 from desktop.services.backup_restore import create_backup, restore_backup
+
+
+@lru_cache(maxsize=96)
+def icon_pixmap(name: str, size: int = 20) -> QPixmap:
+    """Render a bundled SVG icon once and reuse its crisp transparent pixmap."""
+    if not name or "/" in name or "\\" in name:
+        raise ValueError(f"Invalid icon name: {name!r}")
+    if getattr(sys, "frozen", False):
+        resource_root = Path(sys._MEIPASS)
+    else:
+        resource_root = Path(__file__).resolve().parents[2]
+    icon_path = resource_root / "desktop" / "resources" / "icons" / f"{name}.svg"
+    if not icon_path.is_file():
+        raise FileNotFoundError(f"Bundled interface icon is missing: {icon_path}")
+
+    renderer = QSvgRenderer(QByteArray(icon_path.read_bytes()))
+    if not renderer.isValid():
+        raise ValueError(f"Invalid SVG interface icon: {icon_path}")
+
+    pixmap = QPixmap(size, size)
+    pixmap.fill(Qt.GlobalColor.transparent)
+    painter = QPainter(pixmap)
+    painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+    painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
+    renderer.render(painter)
+    painter.end()
+    return pixmap
+
+
+def app_icon(name: str, size: int = 20) -> QIcon:
+    return QIcon(icon_pixmap(name, size))
+
+
+def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
+    button.setIcon(app_icon(name, size))
+    button.setIconSize(QSize(size, size))
 
 
 APP_STYLE = """
@@ -248,7 +287,7 @@ class MetricCard(QFrame):
 
 class DashboardLinkCard(QFrame):
     def __init__(
-        self, icon: str, title: str, description: str,
+        self, icon_name: str, title: str, description: str,
         action_label: str, callback=None, *, coming_soon: bool = False,
     ) -> None:
         super().__init__()
@@ -259,13 +298,19 @@ class DashboardLinkCard(QFrame):
         layout.setSpacing(5)
 
         top = QHBoxLayout()
-        icon_label = QLabel(icon)
+        icon_label = QLabel()
         icon_label.setObjectName("link_icon")
+        icon_label.setFixedSize(38, 38)
+        icon_label.setPixmap(icon_pixmap(icon_name, 34))
+        icon_label.setScaledContents(False)
         top.addWidget(icon_label)
         top.addStretch(1)
-        arrow = QLabel("↗" if callback else "•")
-        arrow.setStyleSheet("color: #E6EDFA; font-size: 12pt;")
-        top.addWidget(arrow)
+        indicator = QLabel()
+        indicator.setFixedSize(18, 18)
+        indicator_name = "external-link" if callable(callback) else "clock-arrow-up"
+        indicator.setPixmap(icon_pixmap(indicator_name, 16))
+        indicator.setToolTip("Opens an external page" if callable(callback) else "Planned for a future release")
+        top.addWidget(indicator)
         layout.addLayout(top)
 
         title_label = QLabel(title)
@@ -281,6 +326,10 @@ class DashboardLinkCard(QFrame):
         action = QPushButton("Coming soon" if coming_soon else action_label)
         action.setObjectName("home_card_action")
         action.setEnabled(not coming_soon and callable(callback))
+        if coming_soon:
+            set_button_icon(action, "clock-arrow-up", 14)
+        else:
+            set_button_icon(action, "external-link", 14)
         if callable(callback) and not coming_soon:
             action.clicked.connect(callback)
         layout.addWidget(action)
