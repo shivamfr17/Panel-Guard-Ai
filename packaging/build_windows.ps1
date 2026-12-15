@@ -1,0 +1,94 @@
+$ErrorActionPreference = "Stop"
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
+Set-Location $ProjectRoot
+
+function Write-Step([string]$Message) {
+    Write-Host ""
+    Write-Host "== $Message ==" -ForegroundColor Cyan
+}
+
+function Find-Iscc {
+    $command = Get-Command ISCC.exe -ErrorAction SilentlyContinue
+    if ($command) { return $command.Source }
+    $candidates = @(
+        "\${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+        "$env:ProgramFiles\Inno Setup 6\ISCC.exe"
+    )
+    foreach ($candidate in $candidates) {
+        if (Test-Path -LiteralPath $candidate -PathType Leaf) { return $candidate }
+    }
+    return $null
+}
+
+Write-Host "PANEL GUARD AI - WINDOWS RELEASE BUILDER" -ForegroundColor Green
+Write-Host "This script builds on Windows. It does not modify source files."
+
+Write-Step "Checking build prerequisites"
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) {
+    throw "Python 3.11+ is required on the build computer. Install it before running this script."
+}
+$pythonVersion = (& python --version 2>&1) -join " "
+if ($pythonVersion -notmatch "Python 3\.(11|12|13|14)") {
+    throw "Use a supported 64-bit Python 3.11-3.14 build environment. Detected: $pythonVersion"
+}
+$architecture = (& python -c "import struct; print(struct.calcsize('P') * 8)").Trim()
+if ($architecture -ne "64") { throw "Build must use 64-bit Python." }
+
+$iscc = Find-Iscc
+if (-not $iscc) {
+    throw "Inno Setup 6 compiler (ISCC.exe) is required. Install the free Inno Setup 6 application and rerun."
+}
+
+Write-Step "Installing application and build dependencies"
+& python -m pip install --upgrade pip
+if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
+& python -m pip install -r requirements.txt -r requirements-build.txt
+if ($LASTEXITCODE -ne 0) { throw "Dependency installation failed." }
+
+Write-Step "Building standalone application folder"
+if (Test-Path "build") { Remove-Item "build" -Recurse -Force }
+if (Test-Path "dist\PanelGuardAI") { Remove-Item "dist\PanelGuardAI" -Recurse -Force }
+
+$pyInstallerArgs = @(
+    "--noconfirm", "--clean", "--windowed", "--onedir",
+    "--name", "PanelGuardAI",
+    "--collect-all", "PySide6",
+    "--collect-all", "PIL",
+    "--collect-all", "openpyxl",
+    "--hidden-import", "pytesseract",
+    "--hidden-import", "et_xmlfile",
+    "desktop\app\__main__.py"
+)
+& python -m PyInstaller @pyInstallerArgs
+
+if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed. Review the build output above." }
+if (-not (Test-Path "dist\PanelGuardAI\PanelGuardAI.exe")) {
+    throw "Expected application executable was not produced."
+}
+
+Write-Step "Staging optional Tesseract OCR runtime"
+$tesseractSource = $env:PANEL_GUARD_TESSERACT_DIR
+if ($tesseractSource) {
+    $tesseractExe = Join-Path $tesseractSource "tesseract.exe"
+    $tessdata = Join-Path $tesseractSource "tessdata\eng.traineddata"
+    if (-not (Test-Path $tesseractExe) -or -not (Test-Path $tessdata)) {
+        throw "PANEL_GUARD_TESSERACT_DIR must contain tesseract.exe and tessdata\eng.traineddata."
+    }
+    $target = "dist\PanelGuardAI\tesseract"
+    New-Item -ItemType Directory -Force -Path $target | Out-Null
+    Copy-Item -Path (Join-Path $tesseractSource "*") -Destination $target -Recurse -Force
+    Write-Host "Bundled Tesseract from: $tesseractSource" -ForegroundColor Green
+} else {
+    Write-Warning "Tesseract was not bundled. The desktop app will launch, but OCR requires a separately available Tesseract installation. Set PANEL_GUARD_TESSERACT_DIR to bundle a licensed distribution."
+}
+
+Write-Step "Creating the single-file Windows installer"
+New-Item -ItemType Directory -Force -Path "release" | Out-Null
+& $iscc "/DAppVersion=0.1.0" "packaging\PanelGuardAI.iss"
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
+
+$installer = Get-Item "release\PanelGuardAI-Setup-0.1.0.exe"
+Write-Host ""
+Write-Host "BUILD COMPLETE" -ForegroundColor Green
+Write-Host "Installer: $($installer.FullName)"
+Write-Host ("Size: {0:N1} MB" -f ($installer.Length / 1MB))
