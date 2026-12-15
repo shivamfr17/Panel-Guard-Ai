@@ -1,0 +1,56 @@
+name: Bug report
+description: Report a reproducible Panel Guard AI problem
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Remove confidential customer information, cabinet labels and serial numbers from screenshots or photographs before attaching them.
+  - type: input
+    id: version
+    attributes:
+      label: Panel Guard AI version/build
+      placeholder: "0.1.1 installer or source commit"
+    validations:
+      required: true
+  - type: input
+    id: windows
+    attributes:
+      label: Windows version/build
+      placeholder: "Windows 10/11; include winver build"
+    validations:
+      required: true
+  - type: textarea
+    id: hardware
+    attributes:
+      label: Hardware
+      description: CPU, RAM, graphics adapter and display scaling (if UI-related).
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: "1. Open… 2. Select… 3. Click…"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior / error
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots and logs
+      description: Attach files only after removing confidential information.
+    validations:
+      required: false

@@ -10,6 +10,14 @@ Panel Guard AI uses a focused workspace: each inspection task has its own page. 
 - **Settings** — check the computer's hardware and local OCR/AI runtime readiness.
 - **About** — read the application's purpose and safety limitations.
 
+## Display, scrolling and keyboard behavior
+
+- The desktop window supports a minimum size of 980 × 640 logical pixels. On smaller work areas, use the vertical page scrollbar to reach content below the fold.
+- Workspace pages fit the available window width; the main workspace does not use a page-wide horizontal scrollbar.
+- Long text wraps inside the result panes. Tables may have their own internal horizontal scrolling when a specific column set cannot fit.
+- Normal mouse-wheel scrolling moves the content. Ctrl+mouse-wheel is intentionally ignored so an accidental key combination cannot change the apparent UI scale.
+- If any control is clipped, record the screen resolution, Windows display scaling and active page/tab in a bug report.
+
 ## The inspection pages
 
 1. **Photos** — create/name the inspection, add photographs and select the image you want to work on. The preview offers Original and Marked result views when an annotation exists.
