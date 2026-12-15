@@ -1,0 +1,70 @@
+# Copy your labelled dataset into this folder structure:
+#
+# datasets/panel_components/
+#   images/train/
+#   images/val/
+#   labels/train/
+#   labels/val/
+#
+# Each image must have a matching YOLO-format .txt annotation file.
+# Bounding-box labels use class IDs in the exact order listed below.
+# Keep photographs of the same physical cabinet within only one split.
+# Do not use these labels to infer wire connectivity or electrical safety.
+
+path: ../datasets/panel_components
+train: images/train
+val: images/val
+
+nc: 51
+names:
+  - mcb
+  - mccb
+  - rcbo
+  - rcd
+  - isolator
+  - fuse_holder
+  - fuse
+  - motor_protection_breaker
+  - surge_protection_device
+  - changeover_switch
+  - contactor
+  - thermal_overload_relay
+  - control_relay
+  - interface_relay
+  - timer_relay
+  - safety_relay
+  - soft_starter
+  - variable_frequency_drive
+  - motor_starter
+  - plc
+  - plc_io_module
+  - switch_mode_power_supply
+  - control_transformer
+  - hmi
+  - terminal_block
+  - pe_terminal_block
+  - neutral_terminal_block
+  - distribution_block
+  - busbar
+  - din_rail
+  - wire
+  - cut_wire
+  - damaged_wire
+  - exposed_conductor
+  - burn_mark
+  - wire_marker
+  - cable_duct
+  - cable_gland
+  - cable_connector
+  - earth_bar
+  - push_button
+  - emergency_stop
+  - selector_switch
+  - pilot_indicator_lamp
+  - panel_meter
+  - current_transformer
+  - cabinet_fan
+  - cabinet_thermostat
+  - cabinet_heater
+  - door_interlock
+  - unknown_component
