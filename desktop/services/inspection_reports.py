@@ -138,6 +138,24 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
 
     folder = Path(str(inspection["folder_path"]))
     results_dir = folder / "results"
+    batch_manifest = _read_json(
+        results_dir / "batch_inspection_summary.json", warnings, "Batch inspection summary"
+    )
+    batch_photo_status: dict[str, dict[str, Any]] = {}
+    if batch_manifest:
+        for batch_photo in batch_manifest.get("photos", []):
+            if not isinstance(batch_photo, dict):
+                continue
+            stage_errors = batch_photo.get("stage_errors") or []
+            batch_photo_status[str(batch_photo.get("image_name") or "")] = {
+                "ocr_completed": bool(batch_photo.get("ocr_completed")),
+                "reference_completed": bool(batch_photo.get("reference_completed")),
+                "qc_completed": bool(batch_photo.get("qc_completed")),
+                "issue_stages": sorted({
+                    str(error.get("stage"))
+                    for error in stage_errors if isinstance(error, dict) and error.get("stage")
+                }),
+            }
 
     for row in photo_rows:
         original_path = Path(str(row["original_path"]))
@@ -220,6 +238,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
             "component_suggestions": component_data,
             "qc_review": qc_data,
             "vision_review": vision_payload,
+            "batch_processing": batch_photo_status.get(original_path.name),
             "ocr_annotated_image": annotated_path.name if annotated_path.is_file() else None,
             "component_overlay_image": overlay_path.name if overlay_path and overlay_path.is_file() else None,
             "_source_path": str(original_path),
@@ -258,6 +277,22 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
             ),
             "qc_findings_by_code": dict(sorted(qc_findings_by_code.items())),
         },
+        "batch_processing": (
+            {
+                "summary": {
+                    key: batch_manifest.get("summary", {}).get(key)
+                    for key in (
+                        "total", "ocr_success_count", "ocr_failure_count",
+                        "comparison_success_count", "comparison_skipped_count",
+                        "qc_success_count", "photo_with_stage_errors_count",
+                        "reference_name",
+                    )
+                    if key in (batch_manifest.get("summary") or {})
+                },
+                "photos": batch_photo_status,
+            }
+            if batch_manifest else None
+        ),
         "photos": photos,
         "warnings": warnings,
         "limitations": REPORT_LIMITATIONS,
@@ -490,6 +525,22 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         f"Open: {int(summary.get('qc_open_findings', 0) or 0)}",
         "</div>",
     ]
+
+    batch_processing = report.get("batch_processing")
+    if batch_processing:
+        batch_summary = batch_processing.get("summary") or {}
+        total = int(batch_summary.get("total", 0) or 0)
+        reference_total = max(
+            0, total - int(batch_summary.get("comparison_skipped_count", 0) or 0)
+        )
+        html.extend([
+            "<div class='summary'><b>Last full-batch processing run</b><br>",
+            f"OCR: {int(batch_summary.get('ocr_success_count', 0) or 0)}/{total} · ",
+            f"Reference: {int(batch_summary.get('comparison_success_count', 0) or 0)}/{reference_total} · ",
+            f"QC: {int(batch_summary.get('qc_success_count', 0) or 0)}/{total} · ",
+            f"Photos with issues: {int(batch_summary.get('photo_with_stage_errors_count', 0) or 0)}",
+            "</div>",
+        ])
 
     warnings = report.get("warnings") or []
     if warnings:
