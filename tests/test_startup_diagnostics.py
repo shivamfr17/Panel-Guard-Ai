@@ -5,6 +5,7 @@ def test_startup_self_check_initializes_local_database_and_reports_optional_ocr(
     tmp_path, monkeypatch
 ):
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     result = run_startup_self_check()
 
     assert result["application"] == "Panel Guard AI"
