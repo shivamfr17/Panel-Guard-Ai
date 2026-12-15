@@ -87,6 +87,16 @@ The `preview/index.html` page is a static browser interface preview only. OCR, l
 
 Follow the staged Windows guide in [docs/AI_MODEL_SETUP.md](docs/AI_MODEL_SETUP.md). Run the read-only preflight script with `.\\scripts\\check_ai_setup.ps1` from the repository root. It checks local prerequisites without installing or downloading anything.
 
+## Installed-app diagnostics
+
+The packaged Windows application supports a non-GUI startup check:
+
+```powershell
+PanelGuardAI.exe --self-check
+```
+
+It checks Qt runtime loading, writable per-user application storage and SQLite initialization. Tesseract is optional and is reported separately; this check does not validate AI model accuracy. The Windows release build also exercises silent install, installed startup and uninstall before uploading the installer.
+
 ## OCR quality benchmark
 
 An offline benchmark tool is included to evaluate Tesseract against manually transcribed cabinet photographs. Prepare a private JSONL ground-truth manifest and run:
