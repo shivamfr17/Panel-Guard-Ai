@@ -16,7 +16,7 @@ Panel Guard AI uses a focused workspace: each inspection task has its own page. 
 2. **OCR** — read text from the selected photo, read all photos, or run the complete inspection workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
 3. **Reference** — choose a CSV/Excel label list and compare the selected photo after OCR. Green means matched, red means OCR text not in the reference, and orange means uncertain OCR.
 4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
-5. **Components** — optionally request component-region suggestions. This needs separately installed Grounding DINO files; suggestions require human confirmation.
+5. **Components** — run the cabinet-trained YOLO detector first. If its checkpoint or runtime is unavailable, the app tries the optional Grounding DINO proposal model. Every box requires human confirmation. Wire-condition categories include cut wire, damaged insulation, exposed conductor and possible burn marks, but these need their own labelled training data before a cabinet-specific YOLO model can recognize them reliably.
 6. **Visual AI** — optionally ask the local Qwen3-VL model to describe visible evidence. This requires Ollama and the exact local `qwen3-vl:2b` model.
 7. **Reports** — export the current inspection as a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
 
