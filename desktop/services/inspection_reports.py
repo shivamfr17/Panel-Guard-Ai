@@ -491,7 +491,7 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
                      if item.get("reviewer") else "") +
                     "</td><td>" + escape(str(item.get("follow_up", ""))) +
                     (("<br><b>Note:</b> " + escape(str(item.get("review_note"))))
-                     if item.get("review_note") else "") + "</td></tr>
+                     if item.get("review_note") else "") + "</td></tr>"
                 )
             html.append("</table>")
         else:
