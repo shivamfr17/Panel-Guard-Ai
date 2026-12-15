@@ -15,8 +15,10 @@ from desktop.services.sqlite_store import (
     list_inspections,
     list_inspection_photos,
     list_qc_finding_reviews,
+    list_vision_observation_reviews,
 )
 from desktop.services.qc_review import apply_qc_review_decisions
+from desktop.services.vision_review import apply_vision_review_decisions
 from desktop.services.reference_document import load_reference_document
 
 
@@ -139,6 +141,10 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
     total_qc_reviewed = 0
     total_qc_open = 0
     qc_findings_by_code: dict[str, int] = {}
+    total_vision_observations = 0
+    total_vision_confirmed = 0
+    total_vision_dismissed = 0
+    total_vision_open = 0
 
     folder = Path(str(inspection["folder_path"]))
     results_dir = folder / "results"
@@ -219,6 +225,15 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
 
         if vision_payload is not None:
             vision_reviews_completed += 1
+            vision_decisions = list_vision_observation_reviews(
+                inspection_id, original_path.name
+            )
+            vision_payload = apply_vision_review_decisions(vision_payload, vision_decisions)
+            vision_summary = vision_payload.get("human_review_summary") or {}
+            total_vision_observations += int(vision_summary.get("total", 0) or 0)
+            total_vision_confirmed += int(vision_summary.get("confirmed", 0) or 0)
+            total_vision_dismissed += int(vision_summary.get("dismissed", 0) or 0)
+            total_vision_open += int(vision_summary.get("open", 0) or 0)
 
         qc_data = qc_payload
         if qc_data is not None:
@@ -281,6 +296,14 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
             "component_scans_completed": component_scans_completed,
             "component_suggestions": total_suggestions,
             "vision_reviews_completed": vision_reviews_completed,
+            "vision_observations": total_vision_observations,
+            "vision_observations_confirmed": total_vision_confirmed,
+            "vision_observations_dismissed": total_vision_dismissed,
+            "vision_observations_open": total_vision_open,
+            "vision_review_completion_percent": (
+                round((total_vision_confirmed + total_vision_dismissed) * 100 / total_vision_observations)
+                if total_vision_observations else 100
+            ),
             "qc_photos_reviewed": qc_photos_reviewed,
             "qc_review_findings": total_qc_findings,
             "qc_reviewed_findings": total_qc_reviewed,
@@ -448,7 +471,7 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
         )
         observations = vision.get("observations") or []
         if observations:
-            html.append("<table><tr><th>Observation / visibility</th><th>Visible evidence</th><th>OCR / reference cross-check</th><th>Follow-up</th></tr>")
+            html.append("<table><tr><th>Observation / visibility</th><th>Visible evidence</th><th>OCR / reference cross-check</th><th>Human decision</th><th>Follow-up / reviewer note</th></tr>")
             for item in observations:
                 relations = []
                 if item.get("ocr_relation") not in (None, "NOT_APPLICABLE"):
@@ -463,7 +486,12 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
                     (("<br><b>Visible text:</b> " + escape(str(item.get("visible_text"))))
                      if item.get("visible_text") else "") +
                     "</td><td>" + ("<br>".join(escape(value) for value in relations) or "Not a text label") +
-                    "</td><td>" + escape(str(item.get("follow_up", ""))) + "</td></tr>"
+                    "</td><td><b>" + escape(str(item.get("review_status", "OPEN"))) + "</b>" +
+                    (("<br><i>Reviewer: " + escape(str(item.get("reviewer"))) + "</i>")
+                     if item.get("reviewer") else "") +
+                    "</td><td>" + escape(str(item.get("follow_up", ""))) +
+                    (("<br><b>Note:</b> " + escape(str(item.get("review_note"))))
+                     if item.get("review_note") else "") + "</td></tr>
                 )
             html.append("</table>")
         else:
