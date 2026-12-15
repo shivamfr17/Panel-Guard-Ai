@@ -1,8 +1,11 @@
 name: Build Windows installer
 
 on:
-  # Installer builds are manual until the desktop workflow and model packaging are accepted.
+  # Keep manual builds available and publish a fresh testing artifact for every main-branch update.
   workflow_dispatch:
+  push:
+    branches:
+      - main
 
 permissions:
   contents: read
