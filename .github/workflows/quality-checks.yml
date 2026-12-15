@@ -39,7 +39,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt pytest
       - name: Compile Python sources
-        run: python -m compileall -q desktop tests
+        run: python -m compileall -q desktop tests scripts
       - name: Validate PowerShell scripts (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
