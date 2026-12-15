@@ -107,13 +107,14 @@ def run_batch_inspection(
             "stage_errors": [],
         }
         stem = image_path.stem
+        ocr_json_path = destination / f"{stem}_ocr.json"
+        ocr_annotated_path = destination / f"{stem}_ocr_annotated.png"
         comparison_path = destination / f"{stem}_ocr_reference_comparison.json"
         overlay_path = destination / f"{stem}_comparison_overlay.png"
         qc_path = qc_review_file_path(image_path, destination)
-        # Old comparison imagery/results must not survive a new OCR attempt, including failures.
-        comparison_path.unlink(missing_ok=True)
-        overlay_path.unlink(missing_ok=True)
-        qc_path.unlink(missing_ok=True)
+        # Old derived files must not be mistaken for results of this run, even if OCR fails.
+        for stale_path in (ocr_json_path, ocr_annotated_path, comparison_path, overlay_path, qc_path):
+            stale_path.unlink(missing_ok=True)
         if progress_callback:
             progress_callback("OCR", index, len(paths), image_path.name)
         try:
