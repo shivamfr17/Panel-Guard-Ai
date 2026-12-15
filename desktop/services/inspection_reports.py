@@ -283,7 +283,7 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
                     key: batch_manifest.get("summary", {}).get(key)
                     for key in (
                         "total", "ocr_success_count", "ocr_failure_count",
-                        "comparison_success_count", "comparison_skipped_count",
+                        "comparison_success_count", "comparison_attempted_count", "comparison_skipped_count",
                         "qc_success_count", "photo_with_stage_errors_count",
                         "reference_name",
                     )
@@ -530,9 +530,7 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
     if batch_processing:
         batch_summary = batch_processing.get("summary") or {}
         total = int(batch_summary.get("total", 0) or 0)
-        reference_total = max(
-            0, total - int(batch_summary.get("comparison_skipped_count", 0) or 0)
-        )
+        reference_total = int(batch_summary.get("comparison_attempted_count", 0) or 0)
         html.extend([
             "<div class='summary'><b>Last full-batch processing run</b><br>",
             f"OCR: {int(batch_summary.get('ocr_success_count', 0) or 0)}/{total} · ",
