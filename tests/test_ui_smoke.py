@@ -17,7 +17,7 @@ def _build_window(monkeypatch, main_window):
     return main_window.MainWindow()
 
 
-def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
+def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, qapp):
     from desktop.app import main_window
 
     window = _build_window(monkeypatch, main_window)
@@ -36,43 +36,32 @@ def test_main_window_uses_compact_control_center_navigation(monkeypatch, qapp):
         assert "font-size: 10.5pt" in window.styleSheet()
         assert "font-size: 22pt" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
-        assert window.new_inspection_page.result_tabs.count() == 5
-        from PySide6.QtWidgets import QScrollArea
-        assert isinstance(window.new_inspection_page.findChild(QScrollArea, "inspection_tools_scroll"), QScrollArea)
-        for tool_button in (
-            window.new_inspection_page.ocr_button,
-            window.new_inspection_page.full_batch_button,
-            window.new_inspection_page.reference_button,
-            window.new_inspection_page.compare_button,
-            window.new_inspection_page.qc_button,
-            window.new_inspection_page.component_button,
-            window.new_inspection_page.vision_button,
-            window.new_inspection_page.export_pdf_button,
-            window.new_inspection_page.export_json_button,
-        ):
-            assert tool_button.minimumHeight() >= 38
-        assert [
-            window.new_inspection_page.result_tabs.tabText(i) for i in range(5)
-        ] == ["Text read", "Reference check", "Component suggestions", "Visual AI review", "QC review"]
-        assert window.new_inspection_page.file_list.count() == 0
-        assert not window.new_inspection_page.ocr_button.isEnabled()
-        assert not window.new_inspection_page.batch_ocr_button.isEnabled()
-        assert not window.new_inspection_page.full_batch_button.isEnabled()
-        assert not window.new_inspection_page.compare_button.isEnabled()
-        assert not window.new_inspection_page.qc_button.isEnabled()
-        assert not window.new_inspection_page.vision_button.isEnabled()
-        assert not window.new_inspection_page.qc_mark_reviewed_button.isEnabled()
-        assert not window.new_inspection_page.qc_reopen_button.isEnabled()
-        assert window.new_inspection_page.qc_review_table.columnCount() == 4
-        assert "Suggest components" in window.new_inspection_page.component_button.text()
-        assert "Qwen3-VL" in window.new_inspection_page.vision_button.text()
-        assert not window.new_inspection_page.export_pdf_button.isEnabled()
-        assert not window.new_inspection_page.export_json_button.isEnabled()
+
+        page = window.new_inspection_page
+        assert page.feature_tabs.count() == 7
+        assert [page.feature_tabs.tabText(i) for i in range(7)] == [
+            "01  Photos", "02  OCR", "03  Reference", "04  Review",
+            "05  Components", "06  Visual AI", "07  Reports",
+        ]
+        assert page.file_list.count() == 0
+        assert not page.ocr_button.isEnabled()
+        assert not page.batch_ocr_button.isEnabled()
+        assert not page.full_batch_button.isEnabled()
+        assert not page.compare_button.isEnabled()
+        assert not page.qc_button.isEnabled()
+        assert not page.vision_button.isEnabled()
+        assert not page.qc_mark_reviewed_button.isEnabled()
+        assert not page.qc_reopen_button.isEnabled()
+        assert page.qc_review_table.columnCount() == 4
+        assert "Suggest components" in page.component_button.text()
+        assert "Qwen3-VL" in page.vision_button.text()
+        assert not page.export_pdf_button.isEnabled()
+        assert not page.export_json_button.isEnabled()
+        assert page.original_preview_button.isCheckable()
+        assert page.marked_preview_button.isCheckable()
     finally:
         window.close()
         qapp.processEvents()
-
-
 
 def test_preview_can_switch_between_original_and_colour_coded_image(tmp_path, monkeypatch, qapp):
     from PIL import Image
