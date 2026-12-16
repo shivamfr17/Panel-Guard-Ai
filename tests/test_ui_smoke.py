@@ -71,7 +71,7 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
     window = _build_window(monkeypatch, main_window)
     try:
         assert window.sidebar.width() == 58
-        assert window.topbar_title.text() == "Overview"
+        assert window.topbar_title.text() == "Dashboard"
         assert window.global_search.placeholderText() == "Search inspections, names or dates…"
         assert all(button.toolTip() for button in window.nav_buttons.values())
         assert all(not button.icon().isNull() for button in window.nav_buttons.values())
@@ -97,7 +97,7 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
             for index in range(page.feature_tabs.count())
         )
         for button in (
-            page.add_button, page.original_preview_button, page.marked_preview_button,
+            page.add_button, page.phone_button, page.original_preview_button, page.marked_preview_button,
             page.ocr_button, page.batch_ocr_button, page.full_batch_button,
             page.reference_button, page.compare_button, page.qc_button,
             page.qc_mark_reviewed_button, page.qc_reopen_button,
@@ -171,17 +171,15 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
 
     window = _build_window(monkeypatch, main_window)
     try:
-        assert window.pages.count() == 5
+        assert window.pages.count() == 4
         assert window.windowTitle() == "Panel Guard AI"
         assert window.minimumWidth() == 980
         assert window.minimumHeight() == 640
-        assert window.pages.count() == 5
         expected_pages = (
             window.dashboard_page,
             window.new_inspection_page,
             window.history_page,
             window.hardware_page,
-            window.about_page,
         )
         for index, expected_page in enumerate(expected_pages):
             scroll_area = window.pages.widget(index)
@@ -193,17 +191,32 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.history_page is not None
         assert window.hardware_page is not None
         assert window.about_page is not None
-        assert set(window.nav_buttons) == {0, 1, 2, 3, 4}
+        assert set(window.nav_buttons) == {0, 1, 2, 3}
         assert window.nav_buttons[0].isChecked()
-        assert "262626" in window.styleSheet()
-        assert "246FE5" in window.styleSheet()
+        assert "202832" in window.styleSheet()
+        assert "176B78" in window.styleSheet()
         assert "font-size: 10.5pt" in window.styleSheet()
         assert "font-size: 21pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
 
         page = window.new_inspection_page
+        assert page.phone_button.text() == "Send from phone"
         assert page.feature_tabs.count() == 7
+        assert page.feature_tabs.tabBar().isHidden()
+        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Report"}
+        assert not page.wire_mode_button.isEnabled()
+        assert page.advanced_tools.count() == 3
+        page.workflow_buttons["Read labels"].click()
+        assert page.feature_tabs.currentIndex() == 1
+        page.workflow_buttons["Compare"].click()
+        assert page.feature_tabs.currentIndex() == 2
+        page.advanced_tools.setCurrentIndex(1)
+        assert page.feature_tabs.currentIndex() == 4
+        assert page.advanced_tools.currentIndex() == 0
+        page.advanced_tools.setCurrentIndex(2)
+        assert page.feature_tabs.currentIndex() == 5
+        assert page.advanced_tools.currentIndex() == 0
         assert [page.feature_tabs.tabText(i) for i in range(7)] == [
             "01  Photos", "02  OCR", "03  Reference", "04  Review",
             "05  Components", "06  Visual AI", "07  Reports",

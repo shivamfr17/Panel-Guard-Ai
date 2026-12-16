@@ -1,12 +1,12 @@
 # Using the Panel Guard AI desktop app
 
-Panel Guard AI uses a focused workspace: each inspection task has its own page. The inspection workspace is divided into **Photos, OCR, Reference, Review, Components, Visual AI and Reports**. You do not need to see every action at once.
+Panel Guard AI uses a simplified industrial workspace with four main areas: **Dashboard, New inspection, History and Settings**. The inspection screen has a short workflow bar for the common tasks. Optional model-assisted tools stay under **More tools** so they do not crowd the main workflow.
 
 ## Visual layout and navigation shell
 
-The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The default layout uses Segoe UI typography, charcoal surfaces, softly rounded grey cards and a blue welcome banner.
+The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The redesigned layout uses Segoe UI typography, dark slate surfaces, clear spacing and teal action accents.
 
-The **Overview** welcome area contains project cards:
+The **Dashboard** shows inspection activity and recent saved work.
 - **Documentation** opens the repository's documentation folder.
 - **GitHub** opens the project repository.
 - **Discord** and **Support on Ko-fi** are shown as coming soon until official community/support URLs are published.
@@ -15,11 +15,10 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 
 ## Main navigation
 
-- **Overview** — see saved inspection and photo counts, open a recent inspection or start a new one.
-- **New inspection** — work through one task at a time using the numbered pages described below.
+- **Dashboard** — see saved inspection and photo counts, open a recent inspection or start a new one.
+- **New inspection** — add photographs and use the workflow actions.
 - **History** — search, open or rename saved inspections and export their reports.
-- **Settings** — check the computer's hardware and local OCR/AI runtime readiness.
-- **About** — read the application's purpose and safety limitations.
+- **Settings** — check hardware, local OCR/AI runtime readiness and backup/restore.
 
 ## Display, scrolling and keyboard behavior
 
@@ -29,30 +28,42 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 - Normal mouse-wheel scrolling moves the content. Ctrl+mouse-wheel is intentionally ignored so an accidental key combination cannot change the apparent UI scale.
 - If any control is clipped, record the screen resolution, Windows display scaling and active page/tab in a bug report.
 
-## The inspection pages
+## The inspection workflow
 
-1. **Photos** — create/name the inspection, add photographs and select the image you want to work on. The preview offers Original and Marked result views when an annotation exists.
-2. **OCR** — read text from the selected photo, read all photos, or run the complete inspection workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
-3. **Reference** — choose a CSV/Excel label list and compare the selected photo after OCR. Green means matched, red means OCR text not in the reference, and orange means uncertain OCR.
+1. **Photos** — enter an inspection name, add photographs from the PC, or choose **Send from phone** to transfer them over the same Wi-Fi network. The original image is preserved; marked results are shown when available.
+2. **Read labels** — run OCR on the selected photo, all photos or the full available workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
+3. **Compare** — choose a CSV/Excel label list and compare the OCR output. Green means matched, red means not in the reference and orange means uncertain.
 4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
-5. **Components** — run the cabinet-trained YOLO detector first. If its checkpoint or runtime is unavailable, the app tries the optional Grounding DINO proposal model. Every box requires human confirmation. Wire-condition categories include cut wire, damaged insulation, exposed conductor and possible burn marks, but these need their own labelled training data before a cabinet-specific YOLO model can recognize them reliably.
-6. **Visual AI** — optionally ask the local Qwen3-VL model to describe visible evidence. This requires Ollama and the exact local `qwen3-vl:2b` model.
-7. **Reports** — export the current inspection as a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
+5. **Report** — export the inspection as a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
+
+Use **More tools** for optional component suggestions and local visual AI. Component boxes are candidate regions, not confirmed detections. Local visual AI requires Ollama and the exact local `qwen3-vl:2b` model. These tools always require human review.
+
+**Wire condition detection is not available yet.** The current project does not have a validated wire-defect model, so the interface marks this mode as planned rather than presenting OCR or general component detection as wire-damage detection.
+
+## Send photographs from a phone
+
+1. Open **New inspection → Photos** on the desktop and choose **Send from phone**. A temporary receiver starts and displays a QR code.
+2. Connect the phone and PC to the same trusted private Wi-Fi network. Scan the QR code with the phone camera, or copy the displayed link into the phone browser.
+3. Select one or more JPG, JPEG, PNG, WEBP or BMP photographs on the phone and tap **Send selected photos**.
+4. Successfully received photographs appear in the desktop photo list and are saved in the current inspection. You can send more while the connection window remains open.
+5. Choose **Stop connection** or close the window when finished. The receiver and its temporary token are stopped.
+
+Transfers happen directly between the phone and desktop on the local network; photos are not sent to a cloud service. Each photo is limited to 40 MB and is validated as an image before import. Use only a trusted private Wi-Fi network: the temporary local link is not encrypted, and anyone who obtains the link while the receiver is running could upload into that inspection. Windows may ask to allow Panel Guard AI through the private-network firewall; allow private networks only. The phone and PC must be on the same reachable network, not an isolated guest Wi-Fi.
 
 ## Recommended simple workflow
 
-1. Open **Photos**, enter an inspection name and add the panel photographs.
-2. Open **OCR** and choose **Process entire inspection**. This runs OCR, optional reference comparison when a reference is configured, and QC across all imported photos.
-3. If you have an approved CSV/XLSX list, open **Reference**, choose the file and run comparison after OCR. You can also return to OCR and process the inspection again with the reference selected.
-4. Open **Review** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
-5. Use **Components** or **Visual AI** only if the optional local model dependencies have been installed and are ready.
-6. Open **Reports** and export the PDF or JSON record.
+1. Open **New inspection**, enter an inspection name and add the panel photographs.
+2. Choose **Read labels** and run OCR or **Process entire inspection**.
+3. If you have an approved CSV/XLSX list, choose **Compare**, select the file and run comparison.
+4. Choose **Review** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
+5. Use **More tools** only if the optional local model dependencies have been installed and are ready.
+6. Choose **Report** and export the PDF or JSON record.
 
 ## Resume a saved inspection
 
-1. Open **History** and select the inspection, or double-click it in **Overview → Recent inspections**.
+1. Open **History** and select the inspection, or double-click it in **Dashboard → Recent inspections**.
 2. Choose **Open inspection**. Panel Guard AI restores photographs and available saved OCR, reference comparison, component suggestions, Qwen3-VL review and QC decisions without rerunning models.
-3. Continue from the numbered inspection page you need.
+3. Use the workflow bar to return to the task you need.
 
 Missing or invalid photographs/results are reported as warnings; other available photographs remain accessible. You can rename a workspace from History or by editing its name in the inspection workspace.
 
