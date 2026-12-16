@@ -158,7 +158,7 @@ def test_icon_assets_exist_and_render_as_svg_pixmaps(qapp):
         )
 
 
-def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, qapp):
+def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp):
     from desktop.app import main_window
 
     window = _build_window(monkeypatch, main_window)
@@ -195,21 +195,35 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
 
         page = window.new_inspection_page
         assert page.phone_button.text() == "Send from phone"
+        assert page.reference_photo_button.text() == "Upload reference photo"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
-        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Wire defects", "Results", "Report"}
+        assert isinstance(page.workflow_scroll, main_window.QScrollArea)
+        assert page.workflow_scroll.widgetResizable()
+        assert page.workflow_scroll.widget() is page.workflow_canvas
+        assert set(page._section_widgets) == set(range(9))
+        assert set(page.workflow_buttons) == {
+            "Upload photo", "Read all text", "Scan for defects",
+            "Compare with reference", "Results", "PDF report",
+        }
         assert not page.wire_scan_button.isEnabled()
+        assert page.wire_findings_table.columnCount() == 4
+        assert page.processing_progress is not None
         assert page.advanced_tools.count() == 3
-        page.workflow_buttons["Read labels"].click()
+
+        page.workflow_buttons["Upload photo"].click()
+        assert page.feature_tabs.currentIndex() == 0
+        page.workflow_buttons["Read all text"].click()
         assert page.feature_tabs.currentIndex() == 1
-        page.workflow_buttons["Compare"].click()
-        assert page.feature_tabs.currentIndex() == 2
-        page.workflow_buttons["Wire defects"].click()
+        page.workflow_buttons["Scan for defects"].click()
         assert page.feature_tabs.currentIndex() == 6
+        page.workflow_buttons["Compare with reference"].click()
+        assert page.feature_tabs.currentIndex() == 2
         page.workflow_buttons["Results"].click()
         assert page.feature_tabs.currentIndex() == 7
-        page.workflow_buttons["Report"].click()
+        page.workflow_buttons["PDF report"].click()
         assert page.feature_tabs.currentIndex() == 8
+
         page.advanced_tools.setCurrentIndex(1)
         assert page.feature_tabs.currentIndex() == 4
         assert page.advanced_tools.currentIndex() == 0
@@ -244,6 +258,56 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
     finally:
         window.close()
         qapp.processEvents()
+
+
+def test_reference_photo_upload_is_saved_and_previewed(monkeypatch, qapp, tmp_path):
+    from PIL import Image
+    from desktop.app import main_window
+
+    source = tmp_path / "reference-panel.png"
+    Image.new("RGB", (96, 64), (40, 90, 120)).save(source)
+    folder = tmp_path / "inspection-demo"
+    folder.mkdir()
+    monkeypatch.setattr(
+        main_window.QFileDialog, "getOpenFileName",
+        lambda *args, **kwargs: (str(source), ""),
+    )
+    page = main_window.NewInspectionPage()
+    try:
+        page.inspection_folder = folder
+        page.choose_reference_photo()
+        assert page.reference_photo_path is not None
+        assert page.reference_photo_path.is_file()
+        assert page.reference_photo_path.parent == folder / "references" / "photos"
+        assert "reference-panel.png" in page.reference_photo_label.text()
+        assert not page.reference_photo_preview.pixmap().isNull()
+    finally:
+        page.close()
+
+
+def test_wire_candidate_table_shows_only_wire_related_suggestions(qapp):
+    from desktop.app import main_window
+
+    page = main_window.NewInspectionPage()
+    try:
+        page._update_wire_findings([
+            {
+                "class_name": "cut_wire", "display_name": "Cut wire",
+                "predicted_phrase": "cut wire", "confidence": 0.87,
+                "x1": 10, "y1": 20, "x2": 110, "y2": 90,
+            },
+            {
+                "class_name": "contactor", "display_name": "Contactor",
+                "predicted_phrase": "electrical contactor", "confidence": 0.95,
+                "x1": 120, "y1": 30, "x2": 220, "y2": 130,
+            },
+        ])
+        assert page.wire_findings_table.rowCount() == 1
+        assert page.wire_findings_table.item(0, 0).text() == "Cut wire"
+        assert page.wire_findings_table.item(0, 2).text() == "87.0%"
+        assert "10.0, 20.0, 110.0, 90.0" in page.wire_findings_table.item(0, 3).text()
+    finally:
+        page.close()
 
 def test_preview_can_switch_between_original_and_colour_coded_image(tmp_path, monkeypatch, qapp):
     from PIL import Image
