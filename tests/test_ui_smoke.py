@@ -202,7 +202,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert "Segoe UI" in window.styleSheet()
 
         page = window.new_inspection_page
-        assert page.phone_button.text() == "Upload image\\nfrom camera / mobile photo\\nShow QR code"
+        assert page.phone_button.text() == "Upload image\nfrom camera / mobile photo\nShow QR code"
         assert page.reference_photo_button.text() == "Upload photo"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
