@@ -65,7 +65,7 @@ def test_ctrl_mouse_wheel_is_not_treated_as_ui_zoom(qapp):
     assert guard.eventFilter(qapp, normal_wheel) is False
 
 
-def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypatch, qapp):
+def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch, qapp):
     from desktop.app import main_window
 
     window = _build_window(monkeypatch, main_window)
@@ -79,17 +79,9 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
         assert not window.menu_button.icon().isNull()
         assert len(window.global_search.actions()) >= 1
 
-        cards = window.dashboard_page.findChildren(main_window.DashboardLinkCard)
-        assert len(cards) == 4
-        assert sum(card.objectName() == "link_card_disabled" for card in cards) == 2
-        for card in cards:
-            icon_labels = [
-                label for label in card.findChildren(main_window.QLabel)
-                if label.objectName() == "link_icon"
-            ]
-            assert len(icon_labels) == 1
-            assert icon_labels[0].pixmap() is not None
-            assert not icon_labels[0].pixmap().isNull()
+        assert window.dashboard_page.recent_table.columnCount() == 3
+        assert window.dashboard_page.inspection_metric.value_label.text() == "0"
+        assert window.dashboard_page.photo_metric.value_label.text() == "0"
 
         page = window.new_inspection_page
         assert all(
@@ -193,18 +185,18 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.about_page is not None
         assert set(window.nav_buttons) == {0, 1, 2, 3}
         assert window.nav_buttons[0].isChecked()
-        assert "202832" in window.styleSheet()
-        assert "176B78" in window.styleSheet()
-        assert "font-size: 10.5pt" in window.styleSheet()
+        assert "1B1D22" in window.styleSheet()
+        assert "247BE5" in window.styleSheet()
+        assert "font-size: 10pt" in window.styleSheet()
         assert "font-size: 21pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
         assert window.dashboard_page.recent_table.columnCount() == 3
 
         page = window.new_inspection_page
         assert page.phone_button.text() == "Send from phone"
-        assert page.feature_tabs.count() == 7
+        assert page.feature_tabs.count() == 8
         assert page.feature_tabs.tabBar().isHidden()
-        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Report"}
+        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Results", "Report"}
         assert not page.wire_mode_button.isEnabled()
         assert page.advanced_tools.count() == 3
         page.workflow_buttons["Read labels"].click()
@@ -217,9 +209,9 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         page.advanced_tools.setCurrentIndex(2)
         assert page.feature_tabs.currentIndex() == 5
         assert page.advanced_tools.currentIndex() == 0
-        assert [page.feature_tabs.tabText(i) for i in range(7)] == [
+        assert [page.feature_tabs.tabText(i) for i in range(8)] == [
             "01  Photos", "02  OCR", "03  Reference", "04  Review",
-            "05  Components", "06  Visual AI", "07  Reports",
+            "05  Components", "06  Visual AI", "07  Results", "08  Reports",
         ]
         assert page.file_list.count() == 0
         assert not page.ocr_button.isEnabled()

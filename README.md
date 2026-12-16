@@ -45,7 +45,7 @@ docs/                   # Architecture, setup and project decisions
 
 ## Desktop interface
 
-The desktop app uses a simplified industrial workspace with a compact navigation rail and four main areas: **Dashboard**, **New inspection**, **History** and **Settings**. The inspection screen presents a short workflow bar for **Photos**, **Read labels**, **Compare**, **Review** and **Report**. Optional component suggestions and local visual AI remain under **More tools**. Wire-condition detection is clearly marked as planned because a validated wire-defect model is not yet available. See the [desktop user guide](docs/UI_GUIDE.md) and [icon attribution](docs/ICON_ATTRIBUTION.md).
+The desktop app uses a simplified industrial workspace with a compact navigation rail and four main areas: **Dashboard**, **New inspection**, **History** and **Settings**. The inspection screen presents separate workflow pages for **Photos**, **Read labels**, **Compare**, **Review**, **Results** and **Report**. Photos can be added from the PC or transferred from a phone over the local network; the preview includes zoom and rotation. Optional component suggestions and local visual AI remain under **More tools**. Wire-condition detection is clearly marked as planned because a validated wire-defect model is not yet available. See the [desktop user guide](docs/UI_GUIDE.md) and [icon attribution](docs/ICON_ATTRIBUTION.md).
 
 ## Send photographs from a phone
 

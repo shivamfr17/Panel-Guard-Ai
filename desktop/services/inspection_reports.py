@@ -711,6 +711,7 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
         ])
         source_path = Path(str(photo.get("_source_path") or ""))
         overlay_path = Path(str(photo.get("_comparison_overlay_path") or ""))
+        component_overlay_path = Path(str(photo.get("_component_overlay_path") or ""))
         if source_path.is_file():
             html.append("<h3>Original photograph</h3>")
             html.append(_simple_report_image_tag(source_path))
@@ -721,6 +722,11 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
             ))
         elif photo.get("reference_check"):
             html.append("<p class='muted'>Colour-coded image unavailable for this photograph. Use the original image and the results below.</p>")
+        if component_overlay_path.is_file():
+            html.append("<h3>Visual suggestion overlay</h3>")
+            html.append(_simple_report_image_tag(
+                component_overlay_path, max_width=640, max_height=320
+            ))
 
         ocr = photo.get("ocr") or {}
         html.append(f"<p><b>Text read:</b> {int(ocr.get('word_count', 0) or 0)} words.</p>")
@@ -734,23 +740,83 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
                 f"{int(ref_summary.get('review_count', 0) or 0)} need checking · "
                 f"{int(ref_summary.get('expected_count', 0) or 0)} expected.</p>"
             )
-            html.append("<table><tr><th>Expected label</th><th>Result</th><th>What to do</th></tr>")
+            html.append("<table><tr><th>Expected label</th><th>Result</th><th>OCR text and image coordinates</th><th>What to do</th></tr>")
             for item in reference.get("results") or []:
                 found = item.get("status") == "MATCHED"
                 status = "MATCHED" if found else "CHECK PHOTO"
                 css = "good" if found else "review"
                 action = "Confirm on original photo." if found else "Look for this label yourself; OCR may have missed it."
+                evidence = []
+                for detail in item.get("ocr_line_details") or []:
+                    if not isinstance(detail, dict):
+                        continue
+                    box = detail.get("box") or {}
+                    try:
+                        coordinates = (
+                            f"x {int(box['x'])}, y {int(box['y'])}, "
+                            f"w {int(box['width'])}, h {int(box['height'])} px"
+                        )
+                    except (KeyError, TypeError, ValueError):
+                        continue
+                    evidence.append(
+                        escape(str(detail.get("text") or "")) + "<br><span class='muted'>"
+                        + escape(coordinates) + "</span>"
+                    )
+                evidence_html = "<br>".join(evidence) or "<span class='muted'>No OCR box available</span>"
                 html.append(
                     "<tr><td><b>" + escape(str(item.get("expected_label", ""))) +
                     "</b></td><td class='" + css + "'>" + status +
-                    "</td><td>" + action + "</td></tr>"
+                    "</td><td>" + evidence_html + "</td><td>" + action + "</td></tr>"
                 )
             html.append("</table>")
             extras = reference.get("unmatched_ocr_lines") or []
             if extras:
-                html.append("<p><b>Other text read:</b> " + escape(", ".join(str(v) for v in extras[:20])) + "</p>")
+                html.append("<h3>Other text read</h3><table><tr><th>OCR text</th><th>Image coordinates</th></tr>")
+                for value in extras[:20]:
+                    details = [
+                        item for item in reference.get("unmatched_ocr_line_details") or []
+                        if isinstance(item, dict)
+                        and str(item.get("text", "")).strip().casefold() == str(value).strip().casefold()
+                    ]
+                    coordinate_values = []
+                    for detail in details:
+                        box = detail.get("box") or {}
+                        try:
+                            coordinate_values.append(
+                                f"x {int(box['x'])}, y {int(box['y'])}, "
+                                f"w {int(box['width'])}, h {int(box['height'])} px"
+                            )
+                        except (KeyError, TypeError, ValueError):
+                            continue
+                    coordinate_html = "<br>".join(escape(value) for value in coordinate_values)
+                    if not coordinate_html:
+                        coordinate_html = "<span class='muted'>No OCR box available</span>"
+                    html.append(
+                        "<tr><td>" + escape(str(value)) + "</td><td>" + coordinate_html + "</td></tr>"
+                    )
+                html.append("</table>")
         else:
             html.append("<h3>Expected label check</h3><p class='muted'>Not run for this photograph.</p>")
+
+        component_data = photo.get("component_suggestions") or {}
+        proposals = component_data.get("proposals") or []
+        if proposals:
+            html.append("<h3>Visual suggestions — confirm each on the original photo</h3>")
+            html.append("<table><tr><th>ID</th><th>Suggested component</th><th>Model phrase</th><th>Image coordinates (x1, y1, x2, y2)</th><th>Review</th></tr>")
+            for proposal_index, proposal in enumerate(proposals, start=1):
+                coordinates = [proposal.get(key) for key in ("x1", "y1", "x2", "y2")]
+                try:
+                    coordinate_text = ", ".join(f"{float(value):.0f}" for value in coordinates)
+                except (TypeError, ValueError):
+                    coordinate_text = "Not available"
+                html.append(
+                    "<tr><td>S" + f"{proposal_index:03d}" + "</td><td>"
+                    + escape(str(proposal.get("display_name") or "Unknown component"))
+                    + "</td><td>" + escape(str(proposal.get("predicted_phrase") or proposal.get("class_name") or "Not available"))
+                    + "</td><td>" + escape(coordinate_text)
+                    + "</td><td class='review'>Confirm on photo</td></tr>"
+                )
+            html.append("</table>")
 
         qc = photo.get("qc_review") or {}
         qc_summary = qc.get("summary") or {}

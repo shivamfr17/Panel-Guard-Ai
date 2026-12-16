@@ -4,12 +4,9 @@ Panel Guard AI uses a simplified industrial workspace with four main areas: **Da
 
 ## Visual layout and navigation shell
 
-The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The redesigned layout uses Segoe UI typography, dark slate surfaces, clear spacing and teal action accents.
+The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The redesigned layout uses Segoe UI typography, graphite surfaces, restrained blue actions and simple line icons.
 
-The **Dashboard** shows inspection activity and recent saved work.
-- **Documentation** opens the repository's documentation folder.
-- **GitHub** opens the project repository.
-- **Discord** and **Support on Ko-fi** are shown as coming soon until official community/support URLs are published.
+The **Dashboard** gives a short entry point to a new inspection, saved inspection counts and recent work.
 
 The Settings page uses stacked configuration cards for inspection-data backup/restore, system diagnostics and optional local AI components. The diagnostic details remain available below the cards.
 
@@ -30,11 +27,12 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 
 ## The inspection workflow
 
-1. **Photos** — enter an inspection name, add photographs from the PC, or choose **Send from phone** to transfer them over the same Wi-Fi network. The original image is preserved; marked results are shown when available.
+1. **Photos** — enter an inspection name, add photographs from the PC, or choose **Send from phone** to transfer them over the same Wi-Fi network. The original image is preserved. Use **− / +**, **Rotate** and **Fit** to inspect the preview; larger views can be panned with the scrollbars.
 2. **Read labels** — run OCR on the selected photo, all photos or the full available workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
 3. **Compare** — choose a CSV/Excel label list and compare the OCR output. Green means matched, red means not in the reference and orange means uncertain.
 4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
-5. **Report** — export the inspection as a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
+5. **Results** — view the annotated photo, reference summary, component suggestions and saved findings for the selected photograph. The result image also supports zoom, rotation and panning.
+6. **Report** — save a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
 
 Use **More tools** for optional component suggestions and local visual AI. Component boxes are candidate regions, not confirmed detections. Local visual AI requires Ollama and the exact local `qwen3-vl:2b` model. These tools always require human review.
 
@@ -57,7 +55,8 @@ Transfers happen directly between the phone and desktop on the local network; ph
 3. If you have an approved CSV/XLSX list, choose **Compare**, select the file and run comparison.
 4. Choose **Review** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
 5. Use **More tools** only if the optional local model dependencies have been installed and are ready.
-6. Choose **Report** and export the PDF or JSON record.
+6. Choose **Results** to review the annotated image, counts, component suggestions and coordinates.
+7. Choose **Report** and export the PDF or JSON record.
 
 ## Resume a saved inspection
 
