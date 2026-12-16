@@ -67,3 +67,29 @@ Do not train or report a class as supported if it has too few diverse labelled e
 ## Current implementation status
 
 The canonical 51-class catalog, local Ultralytics inference adapter and desktop YOLO-first scan pipeline are implemented. PyTorch, TorchVision and Ultralytics are now required project dependencies and are installed by the source launcher and bundled by the Windows installer. YOLO class IDs are checked against the canonical class order before inference to prevent incorrectly labelled boxes. However, the repository still does not include the trained `models/panel_components.pt` checkpoint or a labelled cabinet-photo dataset. Therefore installing the required modules fixes the missing-runtime problem but does not by itself enable actual electrical-component or wire-defect detections. A project-trained checkpoint and held-out validation are still required. Grounding DINO remains an optional fallback.
+
+
+## Recommended first training pilot
+
+Do not try to train all 51 classes at the beginning. Start with the eight-class starter file `examples/panel_components_pilot.yaml`:
+
+- mcb
+- mccb
+- contactor
+- terminal_block
+- plc
+- wire
+- damaged_wire
+- exposed_conductor
+
+The trainer accepts any non-empty subset of the supported catalog, validates unique class names and checks that the checkpoint uses the same class-ID order stored in its weights. This makes it possible to expand the model gradually without pretending that untrained classes are supported.
+
+For a first experiment, collect and annotate enough varied examples for each selected class, then split by physical cabinet/site into train and validation sets. Do not treat a tiny dataset as production-ready. Keep cut/damaged/exposed wire predictions marked for qualified human review; a visual model cannot determine electrical continuity or safety.
+
+Example command (after creating the dataset and obtaining a locally licensed pretrained YOLO checkpoint):
+
+```powershell
+python scripts/train_component_detector.py --data examples/panel_components_pilot.yaml --model "C:\Models\yolo11n.pt" --epochs 100 --imgsz 640 --batch 2 --device cpu
+```
+
+The output checkpoint is `models/panel_components.pt`. The application will detect only the classes included in that trained checkpoint; it must not claim that other catalog classes were checked.
