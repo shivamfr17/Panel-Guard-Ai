@@ -323,6 +323,47 @@ def test_settings_show_hardware_and_runtime_status_grid(monkeypatch, qapp):
         page.close()
 
 
+def test_settings_do_not_mark_yolo_ready_without_a_panel_checkpoint(tmp_path, monkeypatch, qapp):
+    from desktop.app import main_window
+    from desktop.services.hardware_info import HardwareReport
+    from desktop.services.runtime_check import RuntimeCheck
+
+    model_path = tmp_path / "models" / "panel_components.pt"
+    model_path.parent.mkdir()
+    monkeypatch.setattr(main_window, "configured_model_path", lambda: model_path)
+    report = HardwareReport(
+        operating_system="Windows 11",
+        architecture="AMD64",
+        ram_gb=16.0,
+        processors=8,
+        graphics_adapters=["NVIDIA Quadro P620"],
+        graphics_type="Dedicated",
+        meets_ram_minimum=None,
+        has_graphics_adapter=True,
+        execution_guidance="CPU fallback remains available.",
+        notes=[],
+    )
+    checks = [
+        RuntimeCheck("Tesseract OCR", True, True, "READY", ["Version: 5.4.0"]),
+        RuntimeCheck("YOLO / PyTorch", True, True, "GPU RUNTIME AVAILABLE", ["Ultralytics installed"]),
+        RuntimeCheck("Grounding DINO", False, False, "SETUP INCOMPLETE", ["Local checkpoint missing"]),
+        RuntimeCheck("Ollama / Qwen3-VL 2B", False, False, "OLLAMA NOT RUNNING", ["Local Ollama unavailable"]),
+    ]
+    page = main_window.HardwareDiagnosticsPage()
+    try:
+        page._show_report((report, checks))
+        assert page.ai_badges["yolo"].text() == "YOLO · WEIGHTS MISSING"
+        assert page.ai_badges["yolo"].objectName() == "status_warning"
+        assert "trained checkpoint: missing" in page.ai_card.detail_label.text()
+
+        model_path.write_bytes(b"test checkpoint placeholder")
+        page._show_report((report, checks))
+        assert page.ai_badges["yolo"].text() == "YOLO · CHECKPOINT FOUND"
+        assert page.ai_badges["yolo"].objectName() == "status_warning"
+    finally:
+        page.close()
+
+
 def test_ocr_workbench_loads_edits_and_persists_word_text(tmp_path, monkeypatch, qapp):
     import json
     from PIL import Image
