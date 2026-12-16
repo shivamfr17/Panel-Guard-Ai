@@ -98,7 +98,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert page.add_button.icon().isNull()
         assert page.phone_button.icon().isNull()
         assert page.component_button.text() == "Scan for defects"
-        assert page.reference_photo_button.text() == "upload photo"
+        assert page.reference_photo_button.text() == "Upload photo"
         assert page.reference_button.text() == "upload csv file"
         assert page.export_pdf_button.text() == "make a pdf report"
 
