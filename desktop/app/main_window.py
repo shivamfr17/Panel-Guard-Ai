@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 import sqlite3
 import sys
@@ -8,9 +9,12 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QIcon, QPainter, QPixmap, QTransform
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
+    QMenu,
+    QListView,
+    QGridLayout,
     QAbstractItemView,
     QApplication,
     QComboBox,
@@ -56,6 +60,7 @@ from desktop.services.sqlite_store import (
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.services.component_pipeline import scan_components
+from desktop.services.component_detector import configured_model_path
 from desktop.services.inspection_verdict import build_verdict, verdict_text
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
@@ -135,75 +140,219 @@ def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
 
 
 APP_STYLE = """
-QMainWindow, QWidget#root { background: #1B1D22; color: #EEF1F5; }
-QWidget { font-family: "Segoe UI", "Segoe UI Variable", Arial, sans-serif; font-size: 10pt; }
-QFrame#navigation_rail { background: #17191E; border-right: 1px solid #30343B; }
-QFrame#topbar { background: #202329; border-bottom: 1px solid #343941; }
-QFrame#brand_mark { background: #247BE5; border: none; border-radius: 7px; }
-QLabel#brand_initials { color: #FFFFFF; font-size: 14pt; font-weight: 800; }
-QLabel#brand { color: #F6F7F9; font-size: 11.5pt; font-weight: 700; }
-QLabel#brand_sub { color: #8E9AA8; font-size: 8pt; letter-spacing: 0.8px; }
-QLabel#topbar_title { color: #E9EDF2; font-size: 11pt; font-weight: 600; }
-QLabel#topbar_hint { color: #9BA7B3; font-size: 9pt; }
-QPushButton#topbar_icon { background: transparent; color: #BAC3CC; border: none; border-radius: 7px; padding: 5px; min-width: 34px; min-height: 34px; font-size: 14pt; }
-QPushButton#topbar_icon:hover { background: #30353D; }
-QLineEdit#global_search { background: #191C21; color: #EEF1F5; border: 1px solid #3B424C; border-radius: 7px; padding: 8px 13px; min-height: 28px; font-size: 10pt; }
-QLineEdit#global_search:focus { border: 1px solid #3288F4; background: #1C2026; }
-QPushButton#nav_icon_button { background: transparent; color: #AAB4BF; border: 1px solid transparent; border-radius: 7px; text-align: center; padding: 5px; min-width: 38px; max-width: 42px; min-height: 38px; max-height: 42px; font-size: 15pt; }
-QPushButton#nav_icon_button:hover { background: #292D34; color: #FFFFFF; }
-QPushButton#nav_icon_button:checked { background: #2B3850; color: #FFFFFF; border-left: 3px solid #368AF2; }
-QPushButton#nav_text_button { background: transparent; color: #B9C2CC; border: 1px solid transparent; border-radius: 7px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 10pt; }
-QPushButton#nav_text_button:hover { background: #292D34; color: #FFFFFF; }
-QPushButton#nav_text_button:checked { background: #2B3850; color: #FFFFFF; border-left: 3px solid #368AF2; }
-QLabel#nav_section { color: #75818E; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
-QFrame#rail_separator { background: #353A42; border: none; max-height: 1px; }
-QLabel#side_note { color: #B9C3CE; background: #20242A; border: 1px solid #363C45; border-radius: 8px; padding: 10px; font-size: 9pt; }
-QLabel#page_title { color: #F4F6F8; font-size: 21pt; font-weight: 650; }
-QLabel#page_subtitle { color: #A5AFBA; font-size: 10pt; }
-QLabel#muted { color: #9DA8B3; }
-QLabel#section_title { color: #E7EBEF; font-size: 12pt; font-weight: 650; }
-QLabel#metric_label { color: #A4AFBA; font-size: 9pt; font-weight: 650; }
-QLabel#metric_value { color: #F4F6F8; font-size: 21pt; font-weight: 650; }
-QLabel#metric_note { color: #98A3AE; font-size: 9pt; }
-QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #23272E; border: 1px solid #373D46; border-radius: 9px; }
-QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #3A4049; }
-QLabel#panel_heading { color: #EDF0F3; font-size: 11pt; font-weight: 650; }
-QLabel#panel_hint { color: #A2ADB8; font-size: 9pt; }
-QPushButton { background: #247BE5; color: #FFFFFF; border: 1px solid #247BE5; border-radius: 6px; padding: 9px 14px; min-height: 30px; font-size: 9.5pt; font-weight: 600; }
-QPushButton:hover { background: #3288F4; border-color: #3288F4; }
-QPushButton:disabled { background: #2B2F35; border-color: #383E47; color: #737E89; }
-QPushButton#secondary { background: #2B3038; color: #DDE3E9; border: 1px solid #434B56; }
-QPushButton#secondary:hover { background: #353B45; border-color: #596574; }
-QPushButton#secondary:checked { background: #2B3850; color: #E6F0FF; border-color: #427FC7; }
-QPushButton#subtle { background: #263448; color: #C6DFFF; border: 1px solid #3C5D84; }
-QPushButton#subtle:hover { background: #30435B; }
-QFrame#home_hero { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #286FE1, stop:0.48 #194EAA, stop:1 #222A3B); border: none; border-radius: 11px; }
-QLabel#hero_eyebrow { color: #D1E0F7; font-size: 10pt; }
-QLabel#hero_title { color: #FFFFFF; font-size: 28pt; font-weight: 650; }
-QLabel#hero_subtitle { color: #D6E2F3; font-size: 10pt; }
-QLabel#profile_status { color: #77B1FF; font-size: 9pt; font-weight: 650; }
-QLabel#preview_frame { background: #15181D; border: 1px solid #3E454F; border-radius: 7px; }
-QListWidget, QTableWidget, QLineEdit { background: #1C2026; border: 1px solid #3A414B; border-radius: 6px; padding: 7px; color: #E8EDF2; font-size: 9.5pt; selection-background-color: #31415A; selection-color: #FFFFFF; }
-QListWidget::item { padding: 9px; border-radius: 5px; }
-QListWidget::item:selected { background: #2C3A50; color: #FFFFFF; }
-QHeaderView::section { background: #2B3038; color: #D6DCE3; border: none; border-bottom: 1px solid #424953; padding: 9px; font-size: 9pt; font-weight: 650; }
-QTableWidget { gridline-color: #373D46; alternate-background-color: #252A31; }
-QTableWidget::item { padding: 7px 6px; }
-QTextEdit { background: #1C2026; border: 1px solid #3A414B; border-radius: 6px; padding: 9px; color: #E1E6EB; font-size: 9.5pt; }
-QTabWidget::pane { background: #23272E; border: 1px solid #373D46; border-radius: 7px; }
-QTabBar::tab { background: #1F2329; color: #AAB4BE; padding: 9px 13px; margin-right: 3px; border: 1px solid #373D46; border-bottom: none; border-top-left-radius: 5px; border-top-right-radius: 5px; font-size: 9pt; }
-QTabBar::tab:selected { background: #2B3038; color: #EAF2FF; font-weight: 650; border-top: 2px solid #3288F4; }
-QLabel#status { color: #9AA5B0; padding: 7px 12px; background: #17191E; border-top: 1px solid #30353C; font-size: 8.5pt; }
-QLabel#status_dot { color: #5AA0FB; font-weight: 800; }
-QLineEdit { min-height: 30px; }
-QSplitter::handle { background: #2A2E35; width: 5px; }
-QSplitter::handle:hover { background: #347DCD; }
-QScrollBar:vertical { background: #1A1D22; width: 10px; margin: 0; }
-QScrollBar::handle:vertical { background: #454C56; min-height: 28px; border-radius: 4px; }
-QScrollBar::handle:vertical:hover { background: #5A6572; }
-QScrollBar:horizontal { background: #1A1D22; height: 10px; margin: 0; }
-QScrollBar::handle:horizontal { background: #454C56; min-width: 28px; border-radius: 4px; }
+QMainWindow, QWidget#root { background: #F1F5F9; color: #111827; }
+QWidget { background-color: #F1F5F9; color: #111827; font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 10pt; }
+QLabel { background: transparent; }
+QScrollArea#workspace_scroll_area { background: #F1F5F9; border: none; }
+QScrollArea#workspace_scroll_area > QWidget > QWidget { background: #F1F5F9; }
+QFrame#navigation_rail { background: #0F172A; border-right: 1px solid #1E293B; }
+QFrame#topbar { background: #FFFFFF; border-bottom: 1px solid #CBD5E1; }
+QFrame#brand_mark { background: #0F172A; border: none; border-radius: 5px; }
+QLabel#brand_initials { color: #FFFFFF; font-size: 13pt; font-weight: 800; }
+QLabel#brand { color: #0F172A; font-size: 11pt; font-weight: 700; }
+QLabel#brand_sub { color: #64748B; font-size: 8pt; letter-spacing: 0.7px; }
+QLabel#topbar_title { color: #475569; font-size: 9pt; font-weight: 650; }
+QLabel#topbar_hint { color: #64748B; font-size: 9pt; }
+QPushButton#topbar_icon { background: transparent; color: #334155; border: none; border-radius: 4px; padding: 4px; min-width: 30px; min-height: 30px; font-size: 14pt; }
+QPushButton#topbar_icon:hover { background: #F1F5F9; }
+QLineEdit#global_search { background: #F8FAFC; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 5px; padding: 7px 10px; min-height: 26px; font-size: 9.5pt; }
+QLineEdit#global_search:focus { border: 1px solid #64748B; background: #FFFFFF; }
+QPushButton#nav_icon_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 7px 9px; min-width: 38px; max-width: 196px; min-height: 38px; max-height: 42px; font-size: 9.5pt; }
+QPushButton#nav_icon_button:hover { background: #1E293B; color: #FFFFFF; }
+QPushButton#nav_icon_button:checked { background: #1E293B; color: #FFFFFF; border-left: 3px solid #64748B; }
+QPushButton#nav_text_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 9.5pt; }
+QPushButton#nav_text_button:hover { background: #1E293B; color: #FFFFFF; }
+QPushButton#nav_text_button:checked { background: #1E293B; color: #FFFFFF; border-left: 3px solid #64748B; }
+QLabel#nav_section { color: #94A3B8; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
+QFrame#rail_separator { background: #334155; border: none; max-height: 1px; }
+QLabel#side_note { color: #CBD5E1; background: #1E293B; border: 1px solid #334155; border-radius: 5px; padding: 8px; font-size: 8pt; }
+QLabel#page_title { color: #0F172A; font-size: 19pt; font-weight: 700; }
+QLabel#page_subtitle { color: #64748B; font-size: 9.5pt; }
+QLabel#muted { color: #64748B; }
+QLabel#section_title { color: #1E293B; font-size: 11.5pt; font-weight: 700; }
+QLabel#metric_label { color: #64748B; font-size: 8.5pt; font-weight: 700; }
+QLabel#metric_value { color: #0F172A; font-size: 20pt; font-weight: 700; }
+QLabel#metric_note { color: #64748B; font-size: 8.5pt; }
+QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 5px; }
+QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #E2E8F0; }
+QLabel#panel_heading { color: #1E293B; font-size: 10.5pt; font-weight: 700; }
+QLabel#panel_hint { color: #64748B; font-size: 8.5pt; }
+QPushButton { background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; border-radius: 5px; padding: 7px 11px; min-height: 28px; font-size: 9.5pt; font-weight: 650; }
+QPushButton:hover { background: #F8FAFC; border-color: #94A3B8; }
+QPushButton#primary { background: #0D9488; color: #FFFFFF; border: 1px solid #0D9488; }
+QPushButton#primary:hover { background: #0F766E; border-color: #0F766E; }
+QPushButton:disabled { background: #E2E8F0; border-color: #CBD5E1; color: #94A3B8; }
+QPushButton#secondary { background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; }
+QPushButton#secondary:hover { background: #F8FAFC; border-color: #94A3B8; }
+QPushButton#secondary:checked { background: #E2E8F0; color: #0F172A; border-color: #94A3B8; }
+QPushButton#subtle { background: #F8FAFC; color: #334155; border: 1px solid #CBD5E1; }
+QPushButton#subtle:hover { background: #E2E8F0; }
+QLabel#preview_frame { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 4px; color: #64748B; }
+QListWidget, QTableWidget, QLineEdit, QComboBox { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; padding: 6px; color: #0F172A; font-size: 9.5pt; selection-background-color: #E2E8F0; selection-color: #0F172A; }
+QListWidget::item { padding: 7px; border-radius: 3px; }
+QListWidget::item:selected { background: #E2E8F0; color: #0F172A; }
+QHeaderView::section { background: #E2E8F0; color: #334155; border: none; border-bottom: 1px solid #CBD5E1; padding: 8px; font-size: 8.5pt; font-weight: 700; }
+QTableWidget { gridline-color: #E2E8F0; alternate-background-color: #F8FAFC; }
+QTableWidget::item { padding: 6px 5px; }
+QTextEdit { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; padding: 8px; color: #0F172A; font-size: 9.5pt; }
+QTabWidget::pane { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; }
+QTabBar::tab { background: #E2E8F0; color: #475569; padding: 8px 12px; margin-right: 2px; border: 1px solid #CBD5E1; border-bottom: none; border-top-left-radius: 4px; border-top-right-radius: 4px; font-size: 8.5pt; }
+QTabBar::tab:selected { background: #FFFFFF; color: #0F172A; font-weight: 700; }
+QLabel#status { color: #334155; padding: 6px 10px; background: #FFFFFF; border-top: 1px solid #CBD5E1; font-size: 8pt; }
+QLabel#status_dot { color: #64748B; font-weight: 800; }
+QFrame#telemetry_strip { background: #FFFFFF; border-top: 1px solid #CBD5E1; }
+QStatusBar { background: #FFFFFF; border: none; }
+QLabel#mono { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8.5pt; }
+QLabel#status_ready { color: #166534; background: #DCFCE7; border: 1px solid #86EFAC; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
+QLabel#status_warning { color: #92400E; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
+QLabel#status_error { color: #991B1B; background: #FEE2E2; border: 1px solid #FCA5A5; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
+QLabel#status_neutral { color: #475569; background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
+QLineEdit { min-height: 28px; }
+QSplitter::handle { background: #E2E8F0; width: 4px; }
+QSplitter::handle:hover { background: #94A3B8; }
+QScrollBar:vertical { background: #F1F5F9; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #CBD5E1; min-height: 28px; border-radius: 4px; }
+QScrollBar:horizontal { background: #F1F5F9; height: 10px; margin: 0; }
+QScrollBar::handle:horizontal { background: #CBD5E1; min-width: 28px; border-radius: 4px; }
 """
+
+
+def status_pill(text: str, tone: str = "neutral") -> QLabel:
+    """Create a compact semantic status badge; tone must be ready, warning, error or neutral."""
+    label = QLabel(text.upper())
+    label.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(tone, "status_neutral"))
+    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    return label
+
+
+def status_tone(value: str) -> str:
+    normalized = str(value or "").strip().upper().replace(" ", "_")
+    if any(token in normalized for token in ("ERROR", "FAILED", "DEFECT", "INITIALIZATION_FAILED")):
+        return "error"
+    if any(token in normalized for token in ("REVIEW", "IN_PROGRESS", "WARNING", "INCOMPLETE", "NOT_READY", "NOT_INSTALLED", "NOT_DETECTED", "NOT_RUNNING", "MISSING", "OPTIONAL")):
+        return "warning"
+    if any(token in normalized for token in ("READY", "COMPLETE", "PASS", "AVAILABLE", "CONNECTED", "DETECTED")):
+        return "ready"
+    return "neutral"
+
+
+def update_status_pill(pill: QLabel, text: str, tone: str | None = None) -> None:
+    selected = tone or status_tone(text)
+    pill.setText(text.upper())
+    pill.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(selected, "status_neutral"))
+    pill.style().unpolish(pill)
+    pill.style().polish(pill)
+
+
+class RuntimeStatusCard(QFrame):
+    """Small status tile used by the hardware and runtime configuration grid."""
+
+    def __init__(self, title: str, detail: str = "Not checked") -> None:
+        super().__init__()
+        self.setObjectName("settings_card")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(5)
+        header = QHBoxLayout()
+        self.title_label = QLabel(title.upper())
+        self.title_label.setObjectName("metric_label")
+        header.addWidget(self.title_label, 1)
+        self.badge = status_pill("NOT CHECKED", "neutral")
+        header.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignRight)
+        layout.addLayout(header)
+        self.detail_label = QLabel(detail)
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setObjectName("mono")
+        layout.addWidget(self.detail_label)
+
+    def set_state(self, status: str, detail: str, tone: str | None = None) -> None:
+        selected_tone = tone or status_tone(status)
+        self.badge.setText(str(status).upper())
+        self.badge.setObjectName({
+            "ready": "status_ready",
+            "warning": "status_warning",
+            "error": "status_error",
+        }.get(selected_tone, "status_neutral"))
+        self.badge.style().unpolish(self.badge)
+        self.badge.style().polish(self.badge)
+        self.detail_label.setText(detail)
+
+
+def status_pill(text: str, tone: str = "neutral") -> QLabel:
+    """Create a compact semantic status badge; tone must be ready, warning, error or neutral."""
+    label = QLabel(text.upper())
+    label.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(tone, "status_neutral"))
+    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    return label
+
+
+def status_tone(value: str) -> str:
+    normalized = str(value or "").strip().upper().replace(" ", "_")
+    if any(token in normalized for token in ("ERROR", "FAILED", "DEFECT", "INITIALIZATION_FAILED")):
+        return "error"
+    if any(token in normalized for token in ("REVIEW", "IN_PROGRESS", "WARNING", "INCOMPLETE", "NOT_READY", "NOT_INSTALLED", "NOT_DETECTED", "NOT_RUNNING", "MISSING", "OPTIONAL")):
+        return "warning"
+    if any(token in normalized for token in ("READY", "COMPLETE", "PASS", "AVAILABLE", "CONNECTED", "DETECTED")):
+        return "ready"
+    return "neutral"
+
+
+def update_status_pill(pill: QLabel, text: str, tone: str | None = None) -> None:
+    selected = tone or status_tone(text)
+    pill.setText(text.upper())
+    pill.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(selected, "status_neutral"))
+    pill.style().unpolish(pill)
+    pill.style().polish(pill)
+
+
+class RuntimeStatusCard(QFrame):
+    """Small status tile used by the hardware and runtime configuration grid."""
+
+    def __init__(self, title: str, detail: str = "Not checked") -> None:
+        super().__init__()
+        self.setObjectName("settings_card")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(5)
+        header = QHBoxLayout()
+        self.title_label = QLabel(title.upper())
+        self.title_label.setObjectName("metric_label")
+        header.addWidget(self.title_label, 1)
+        self.badge = status_pill("NOT CHECKED", "neutral")
+        header.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignRight)
+        layout.addLayout(header)
+        self.detail_label = QLabel(detail)
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setObjectName("mono")
+        layout.addWidget(self.detail_label)
+
+    def set_state(self, status: str, detail: str, tone: str | None = None) -> None:
+        selected_tone = tone or status_tone(status)
+        self.badge.setText(str(status).upper())
+        self.badge.setObjectName({
+            "ready": "status_ready",
+            "warning": "status_warning",
+            "error": "status_error",
+        }.get(selected_tone, "status_neutral"))
+        self.badge.style().unpolish(self.badge)
+        self.badge.style().polish(self.badge)
+        self.detail_label.setText(detail)
 
 
 class PreventControlWheelZoom(QObject):
@@ -263,9 +412,13 @@ def make_panel(title: str, hint: str = "") -> tuple[QFrame, QVBoxLayout]:
 
 
 class MetricCard(QFrame):
-    def __init__(self, label: str, value: str, note: str) -> None:
+    def __init__(self, label: str, value: str, note: str, on_click=None) -> None:
         super().__init__()
         self.setObjectName("metric")
+        self._on_click = on_click
+        if callable(on_click):
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setToolTip("Open related work")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 12, 15, 12)
         layout.setSpacing(4)
@@ -283,97 +436,142 @@ class MetricCard(QFrame):
         layout.addWidget(heading)
         layout.addWidget(self.value_label)
         layout.addWidget(self.note_label)
+        if callable(on_click):
+            for child in (heading, self.value_label, self.note_label):
+                child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def update_value(self, value: str, note: str) -> None:
         self.value_label.setText(value)
         self.note_label.setText(note)
 
+    def mousePressEvent(self, event) -> None:
+        if callable(self._on_click) and event.button() == Qt.MouseButton.LeftButton:
+            self._on_click()
+        super().mousePressEvent(event)
+
 
 class DashboardPage(QWidget):
-    def __init__(self, on_new_inspection, on_history, on_open_inspection=None) -> None:
+    """Operations dashboard with actionable metrics and a compact work queue."""
+
+    def __init__(
+        self, on_new_inspection, on_history, on_open_inspection=None, on_settings=None,
+    ) -> None:
         super().__init__()
+        self.on_new_inspection = on_new_inspection
+        self.on_history = on_history
         self.on_open_inspection = on_open_inspection
+        self.on_settings = on_settings
+
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 16)
+        layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(12)
 
-        hero = QFrame()
-        hero.setObjectName("home_hero")
-        hero_layout = QHBoxLayout(hero)
-        hero_layout.setContentsMargins(28, 22, 28, 22)
-        hero_layout.setSpacing(20)
-        hero_copy = QVBoxLayout()
-        hero_copy.setSpacing(6)
-        eyebrow = QLabel("PANEL GUARD AI  ·  LOCAL DESKTOP WORKSPACE")
-        eyebrow.setObjectName("hero_eyebrow")
-        hero_title = QLabel("Panel inspection workspace")
-        hero_title.setObjectName("hero_title")
-        hero_subtitle = QLabel(
-            "Capture a panel photo, review findings and save a clear inspection record."
-        )
-        hero_subtitle.setObjectName("hero_subtitle")
-        hero_subtitle.setWordWrap(True)
-        hero_copy.addWidget(eyebrow)
-        hero_copy.addWidget(hero_title)
-        hero_copy.addWidget(hero_subtitle)
-        hero_layout.addLayout(hero_copy, 1)
+        heading = QHBoxLayout()
+        titles = QVBoxLayout()
+        page_title = QLabel("Inspection overview")
+        page_title.setObjectName("page_title")
+        subtitle = QLabel("Local inspection activity and outstanding review work.")
+        subtitle.setObjectName("page_subtitle")
+        titles.addWidget(page_title)
+        titles.addWidget(subtitle)
+        heading.addLayout(titles, 1)
 
-        hero_actions = QVBoxLayout()
-        hero_actions.setSpacing(8)
-        start_button = QPushButton("Start inspection")
-        set_button_icon(start_button, "image-plus")
-        start_button.setMinimumWidth(190)
-        start_button.setMinimumHeight(40)
-        start_button.clicked.connect(on_new_inspection)
-        history_button = QPushButton("Browse history")
-        set_button_icon(history_button, "clock-arrow-up")
+        self.last_refresh_label = QLabel("LOCAL DATABASE")
+        self.last_refresh_label.setObjectName("mono")
+        heading.addWidget(self.last_refresh_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        history_button = QPushButton("Inspection history")
         history_button.setObjectName("secondary")
-        history_button.setMinimumHeight(38)
         history_button.clicked.connect(on_history)
-        hero_actions.addWidget(start_button)
-        hero_actions.addWidget(history_button)
-        hero_layout.addLayout(hero_actions)
-        layout.addWidget(hero)
+        new_button = QPushButton("New inspection")
+        new_button.setObjectName("primary")
+        set_button_icon(new_button, "image-plus")
+        new_button.clicked.connect(on_new_inspection)
+        heading.addWidget(history_button)
+        heading.addWidget(new_button)
+        layout.addLayout(heading)
 
         metrics = QHBoxLayout()
         metrics.setSpacing(8)
-        self.inspection_metric = MetricCard("Inspections", "0", "Saved workspaces")
-        self.photo_metric = MetricCard("Photographs", "0", "Original images")
-        self.storage_metric = MetricCard("Storage", "Local", "Files stay on this PC")
-        metrics.addWidget(self.inspection_metric)
-        metrics.addWidget(self.photo_metric)
-        metrics.addWidget(self.storage_metric)
+        self.inspection_metric = MetricCard("Saved inspections", "0", "Local workspaces")
+        self.photo_metric = MetricCard("Photographs", "0", "Imported originals")
+        self.review_metric = MetricCard(
+            "Needs review", "0", "Workspaces requiring attention", on_click=on_history
+        )
+        self.storage_metric = MetricCard(
+            "Processing", "Local", "Offline-first", on_click=on_settings
+        )
+        for metric in (
+            self.inspection_metric, self.photo_metric, self.review_metric, self.storage_metric
+        ):
+            metrics.addWidget(metric)
         layout.addLayout(metrics)
 
+        content = QHBoxLayout()
+        content.setSpacing(12)
         recent_panel, recent_layout = make_panel(
-            "Recent inspections", "Your latest saved workspaces."
+            "Recent inspections", "Open a workspace to continue inspection."
         )
-        header_actions = QHBoxLayout()
-        header_actions.addStretch(1)
-        view_all = QPushButton("View history")
-        set_button_icon(view_all, "clock-arrow-up")
-        view_all.setObjectName("secondary")
-        view_all.clicked.connect(on_history)
-        header_actions.addWidget(view_all)
-        recent_layout.addLayout(header_actions)
-
-        self.recent_table = QTableWidget(0, 3)
+        self.recent_table = QTableWidget(0, 6)
         self.recent_table.setMinimumWidth(0)
         self.recent_table.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.recent_table.setHorizontalHeaderLabels(["INSPECTION", "PHOTOS", "LAST UPDATED"])
+        self.recent_table.setHorizontalHeaderLabels(
+            ["INSPECTION", "ID", "PHOTOS", "STATUS", "LAST UPDATED", "ACTION"]
+        )
         self.recent_table.verticalHeader().setVisible(False)
         self.recent_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.recent_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.recent_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.recent_table.setAlternatingRowColors(True)
-        self.recent_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.recent_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.recent_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.recent_table.setMinimumHeight(260)
+        header = self.recent_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in (1, 2, 3, 4, 5):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        self.recent_table.setMinimumHeight(330)
         self.recent_table.cellDoubleClicked.connect(self.open_recent_inspection)
-        recent_layout.addWidget(self.recent_table)
-        layout.addWidget(recent_panel, 1)
+        recent_layout.addWidget(self.recent_table, 1)
+        content.addWidget(recent_panel, 3)
+
+        status_panel, status_layout = make_panel("Inspection workflow")
+        status_top = QHBoxLayout()
+        local_ready = status_pill("Local engine", "ready")
+        status_top.addWidget(local_ready)
+        status_top.addStretch(1)
+        self.workflow_toggle = QPushButton("Workflow guide  ▾")
+        self.workflow_toggle.setObjectName("secondary")
+        self.workflow_toggle.setCheckable(True)
+        self.workflow_toggle.setChecked(False)
+        status_top.addWidget(self.workflow_toggle)
+        status_layout.addLayout(status_top)
+
+        self.workflow_guide = QFrame()
+        guide_layout = QVBoxLayout(self.workflow_guide)
+        guide_layout.setContentsMargins(0, 4, 0, 0)
+        guide_layout.setSpacing(7)
+        for index, text in enumerate((
+            "01  Import panel photographs",
+            "02  Read visible labels with OCR",
+            "03  Compare with an approved reference",
+            "04  Review findings and export",
+        ), start=1):
+            item = QLabel(text)
+            item.setObjectName("mono")
+            guide_layout.addWidget(item)
+        self.workflow_guide.setVisible(False)
+        self.workflow_toggle.toggled.connect(self.workflow_guide.setVisible)
+        status_layout.addWidget(self.workflow_guide)
+        note = QLabel(
+            "Photographs and reports remain on this computer. "
+            "AI outputs are review prompts, not electrical-safety certification."
+        )
+        note.setObjectName("panel_hint")
+        note.setWordWrap(True)
+        status_layout.addWidget(note)
+        status_layout.addStretch(1)
+        content.addWidget(status_panel, 1)
+        layout.addLayout(content, 1)
+
         self.refresh()
 
     def open_recent_inspection(self, row_index: int, _column: int = 0) -> None:
@@ -388,32 +586,63 @@ class DashboardPage(QWidget):
         try:
             rows = list_inspections(limit=500)
             total_photos = sum(int(row.get("photo_count", 0)) for row in rows)
-            self.inspection_metric.update_value(str(len(rows)), "Saved workspaces")
+            review_count = sum(
+                1 for row in rows
+                if "REVIEW" in str(row.get("status", "")).upper()
+                or "PENDING_REVIEW" in str(row.get("status", "")).upper()
+            )
+            self.inspection_metric.update_value(str(len(rows)), "Local workspaces")
             self.photo_metric.update_value(str(total_photos), "Imported originals")
+            self.review_metric.update_value(str(review_count), "Workspaces to inspect")
+            self.storage_metric.update_value("Local", "Offline-first")
+            self.last_refresh_label.setText("DATABASE  ·  CONNECTED")
             self.recent_table.setRowCount(min(8, len(rows)))
             for index, row in enumerate(rows[:8]):
                 updated = str(row.get("updated_at") or row.get("created_at") or "")
                 updated = updated.replace("T", " ")[:16]
-                values = (
-                    str(row.get("title", "Untitled inspection")),
-                    str(row.get("photo_count", 0)),
-                    updated or "—",
+                inspection_id = str(row.get("id", ""))
+                title_item = QTableWidgetItem(str(row.get("title", "Untitled inspection")))
+                title_item.setData(Qt.ItemDataRole.UserRole, inspection_id)
+                title_item.setToolTip("Double-click to open this inspection")
+                self.recent_table.setItem(index, 0, title_item)
+
+                id_item = QTableWidgetItem(inspection_id[:8].upper())
+                id_item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
+                id_item.setToolTip(inspection_id)
+                self.recent_table.setItem(index, 1, id_item)
+
+                photo_item = QTableWidgetItem(str(row.get("photo_count", 0)))
+                photo_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                photo_item.setData(Qt.ItemDataRole.UserRole, inspection_id)
+                self.recent_table.setItem(index, 2, photo_item)
+
+                status = str(row.get("status", "IN_PROGRESS")).replace("_", " ")
+                badge = status_pill(status, status_tone(status))
+                self.recent_table.setCellWidget(index, 3, badge)
+
+                time_item = QTableWidgetItem(updated or "—")
+                time_item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
+                time_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.recent_table.setItem(index, 4, time_item)
+
+                open_button = QPushButton("Open")
+                open_button.setObjectName("secondary")
+                open_button.setFixedHeight(28)
+                open_button.clicked.connect(
+                    lambda _checked=False, row_number=index: self.open_recent_inspection(row_number)
                 )
-                for column, value in enumerate(values):
-                    item = QTableWidgetItem(value)
-                    if column == 0:
-                        item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
-                    if column == 1:
-                        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                    self.recent_table.setItem(index, column, item)
+                self.recent_table.setCellWidget(index, 5, open_button)
+
             if not rows:
                 self.recent_table.setRowCount(1)
                 self.recent_table.setItem(0, 0, QTableWidgetItem("No inspections saved yet"))
-                self.recent_table.setItem(0, 1, QTableWidgetItem("—"))
-                self.recent_table.setItem(0, 2, QTableWidgetItem("—"))
+                for column in (1, 2, 3, 4, 5):
+                    self.recent_table.setItem(0, column, QTableWidgetItem("—"))
         except (OSError, RuntimeError, sqlite3.Error) as exc:
             self.inspection_metric.update_value("—", "Database unavailable")
             self.photo_metric.update_value("—", "Could not load photos")
+            self.review_metric.update_value("—", "Could not load review state")
+            self.last_refresh_label.setText("DATABASE  ·  ERROR")
             self.recent_table.setRowCount(1)
             self.recent_table.setItem(0, 0, QTableWidgetItem(str(exc)))
 
@@ -618,31 +847,67 @@ class InspectionHistoryPage(QWidget):
 
 
 class HardwareDiagnosticsPage(QWidget):
+    diagnostics_updated = Signal(object, object)
+
     def __init__(self) -> None:
         super().__init__()
         self._worker = None
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 16)
-        layout.setSpacing(10)
-
-        title = QLabel("General Configuration")
-        title.setObjectName("page_title")
-        subtitle = QLabel("Local inspection data, system compatibility and optional AI components.")
-        subtitle.setObjectName("page_subtitle")
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
-
         self._backup_restore_worker = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(12)
+
+        header = QHBoxLayout()
+        titles = QVBoxLayout()
+        title = QLabel("General configuration")
+        title.setObjectName("page_title")
+        subtitle = QLabel("Hardware and local runtime readiness. No cloud processing is required.")
+        subtitle.setObjectName("page_subtitle")
+        titles.addWidget(title)
+        titles.addWidget(subtitle)
+        header.addLayout(titles, 1)
+        self.refresh_button = QPushButton("Refresh status")
+        self.refresh_button.setObjectName("secondary")
+        set_button_icon(self.refresh_button, "refresh-cw", 16)
+        self.refresh_button.clicked.connect(self.refresh)
+        header.addWidget(self.refresh_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(header)
+
+        # Two-by-two hardware and runtime status grid.
+        self.cpu_card = RuntimeStatusCard("CPU", "Not checked")
+        self.gpu_card = RuntimeStatusCard("GPU", "Not checked")
+        self.ocr_card = RuntimeStatusCard("Tesseract OCR", "Not checked")
+        self.ai_card = RuntimeStatusCard("Optional AI models", "Runtime checks not yet run")
+        self.ai_badges = {}
+        ai_badge_row = QHBoxLayout()
+        for key, label in (
+            ("yolo", "YOLO"),
+            ("grounding", "Grounding DINO"),
+            ("qwen", "Qwen3-VL"),
+        ):
+            badge = status_pill(f"{label} · NOT CHECKED", "neutral")
+            self.ai_badges[key] = badge
+            ai_badge_row.addWidget(badge)
+        ai_badge_row.addStretch(1)
+        self.ai_card.layout().addLayout(ai_badge_row)
+
+        status_grid = QGridLayout()
+        status_grid.setHorizontalSpacing(10)
+        status_grid.setVerticalSpacing(10)
+        status_grid.addWidget(self.cpu_card, 0, 0)
+        status_grid.addWidget(self.gpu_card, 0, 1)
+        status_grid.addWidget(self.ocr_card, 1, 0)
+        status_grid.addWidget(self.ai_card, 1, 1)
+        layout.addLayout(status_grid)
 
         storage_panel = QFrame()
         storage_panel.setObjectName("settings_card")
         storage_layout = QHBoxLayout(storage_panel)
-        storage_layout.setContentsMargins(18, 14, 18, 14)
-        storage_layout.setSpacing(16)
+        storage_layout.setContentsMargins(14, 12, 14, 12)
+        storage_layout.setSpacing(12)
         storage_icon = QLabel()
-        storage_icon.setFixedSize(32, 32)
-        storage_icon.setPixmap(icon_pixmap("archive", 28))
-        storage_icon.setToolTip("Inspection data backup and restore")
+        storage_icon.setFixedSize(28, 28)
+        storage_icon.setPixmap(icon_pixmap("archive", 24))
         storage_layout.addWidget(storage_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         storage_copy = QVBoxLayout()
         storage_title = QLabel("Inspection data")
@@ -653,95 +918,46 @@ class HardwareDiagnosticsPage(QWidget):
         storage_description.setObjectName("panel_hint")
         storage_description.setWordWrap(True)
         self.storage_status = QLabel(
-            "Backups include the local database and inspection files. Restore will not overwrite existing data."
+            "Backups include the local database and inspection files. Restore never overwrites existing data."
         )
-        self.storage_status.setWordWrap(True)
         self.storage_status.setObjectName("muted")
+        self.storage_status.setWordWrap(True)
         storage_copy.addWidget(storage_title)
         storage_copy.addWidget(storage_description)
         storage_copy.addWidget(self.storage_status)
-
         storage_actions = QHBoxLayout()
         self.backup_button = QPushButton("Create backup")
-        set_button_icon(self.backup_button, "archive")
         self.backup_button.setObjectName("secondary")
-        self.backup_button.setToolTip("Create a checksummed backup of the local database, photographs and saved results.")
+        set_button_icon(self.backup_button, "archive", 16)
+        self.backup_button.setToolTip("Create a checksummed backup of the database, photographs and saved results.")
         self.backup_button.clicked.connect(self._choose_backup_destination)
         self.restore_button = QPushButton("Restore backup")
-        set_button_icon(self.restore_button, "upload")
         self.restore_button.setObjectName("secondary")
-        self.restore_button.setToolTip("Restore into an empty app profile only. Existing inspection data is never overwritten.")
+        set_button_icon(self.restore_button, "upload", 16)
+        self.restore_button.setToolTip("Restore only into an empty app profile.")
         self.restore_button.clicked.connect(self._choose_backup_source)
         storage_actions.addWidget(self.backup_button)
         storage_actions.addWidget(self.restore_button)
         storage_layout.addLayout(storage_copy, 1)
-        storage_layout.addLayout(storage_actions, 0)
+        storage_layout.addLayout(storage_actions)
         layout.addWidget(storage_panel)
 
-        system_row = QFrame()
-        system_row.setObjectName("settings_card")
-        system_row_layout = QHBoxLayout(system_row)
-        system_row_layout.setContentsMargins(18, 14, 18, 14)
-        system_icon = QLabel()
-        system_icon.setFixedSize(32, 32)
-        system_icon.setPixmap(icon_pixmap("cpu", 28))
-        system_icon.setToolTip("Hardware and graphics")
-        system_row_layout.addWidget(system_icon, 0, Qt.AlignmentFlag.AlignVCenter)
-        system_row_copy = QVBoxLayout()
-        system_row_title = QLabel("System and graphics")
-        system_row_title.setObjectName("panel_heading")
-        system_row_description = QLabel(
-            "Refresh the hardware scan and check which local processing backends are ready."
-        )
-        system_row_description.setObjectName("panel_hint")
-        system_row_description.setWordWrap(True)
-        system_row_copy.addWidget(system_row_title)
-        system_row_copy.addWidget(system_row_description)
-        self.refresh_button = QPushButton("Refresh system check")
-        set_button_icon(self.refresh_button, "refresh-cw")
-        self.refresh_button.setObjectName("secondary")
-        self.refresh_button.clicked.connect(self.refresh)
-        system_row_layout.addLayout(system_row_copy, 1)
-        system_row_layout.addWidget(self.refresh_button, 0)
-        layout.addWidget(system_row)
-
-        ai_row = QFrame()
-        ai_row.setObjectName("settings_card")
-        ai_row_layout = QHBoxLayout(ai_row)
-        ai_row_layout.setContentsMargins(18, 14, 18, 14)
-        ai_icon = QLabel()
-        ai_icon.setFixedSize(32, 32)
-        ai_icon.setPixmap(icon_pixmap("brain-circuit", 28))
-        ai_icon.setToolTip("Optional AI components")
-        ai_row_layout.addWidget(ai_icon, 0, Qt.AlignmentFlag.AlignVCenter)
-        ai_copy = QVBoxLayout()
-        ai_title = QLabel("Optional local AI components")
-        ai_title.setObjectName("panel_heading")
-        ai_description = QLabel(
-            "YOLO, Grounding DINO and Qwen3-VL use local runtimes and model files. "
-            "They are not downloaded automatically."
-        )
-        ai_description.setObjectName("panel_hint")
-        ai_description.setWordWrap(True)
-        ai_copy.addWidget(ai_title)
-        ai_copy.addWidget(ai_description)
-        ai_state = QLabel("OPTIONAL")
-        ai_state.setObjectName("profile_status")
-        ai_row_layout.addLayout(ai_copy, 1)
-        ai_row_layout.addWidget(ai_state, 0)
-        layout.addWidget(ai_row)
-
-        system_panel, system_layout = make_panel(
-            "System diagnostics", "Current hardware and local runtime status."
-        )
+        self.details_toggle = QPushButton("Show technical diagnostics  ▾")
+        self.details_toggle.setObjectName("secondary")
+        self.details_toggle.setCheckable(True)
+        self.details_toggle.setChecked(False)
+        layout.addWidget(self.details_toggle)
         self.details = QTextEdit()
         self.details.setMinimumWidth(0)
         self.details.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.details.setReadOnly(True)
-        self.details.setMinimumHeight(340)
-        self.details.setPlainText("Select Refresh system check to inspect this computer.")
-        system_layout.addWidget(self.details)
-        layout.addWidget(system_panel, 1)
+        self.details.setMinimumHeight(220)
+        self.details.setObjectName("mono")
+        self.details.setPlainText("Select Refresh status to inspect this computer.")
+        self.details.setVisible(False)
+        self.details_toggle.toggled.connect(self.details.setVisible)
+        layout.addWidget(self.details)
+        layout.addStretch(1)
 
     def refresh(self) -> None:
         if (
@@ -753,6 +969,12 @@ class HardwareDiagnosticsPage(QWidget):
         self.backup_button.setEnabled(False)
         self.restore_button.setEnabled(False)
         self.refresh_button.setText("Checking…")
+        self.cpu_card.set_state("CHECKING", "Reading processor and memory information.", "warning")
+        self.gpu_card.set_state("CHECKING", "Enumerating graphics adapters.", "warning")
+        self.ocr_card.set_state("CHECKING", "Checking Tesseract and English language data.", "warning")
+        self.ai_card.set_state("CHECKING", "Checking optional local model runtimes.", "warning")
+        for key, label in (("yolo", "YOLO"), ("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL")):
+            update_status_pill(self.ai_badges[key], f"{label} · CHECKING", "warning")
         self.details.setPlainText(
             "Checking CPU, memory, graphics adapter, Tesseract and optional AI runtimes…"
         )
@@ -797,10 +1019,80 @@ class HardwareDiagnosticsPage(QWidget):
         for check in checks:
             lines.extend(["", f"{check.name}: {check.status}"])
             lines.extend(f"- {detail}" for detail in check.details)
+
+        self.cpu_card.set_state(
+            "AVAILABLE" if report.processors else "NOT DETECTED",
+            f"{report.processors} logical cores  ·  {ram_text} RAM  ·  {report.operating_system}",
+        )
+        gpu_detail = f"{report.graphics_type}  ·  " + (
+            "; ".join(report.graphics_adapters) if report.graphics_adapters
+            else "No adapter found; CPU fallback remains available."
+        )
+        self.gpu_card.set_state(
+            "DETECTED" if report.graphics_adapters else "CPU FALLBACK",
+            gpu_detail,
+            "ready" if report.graphics_adapters else "warning",
+        )
+        checks_by_name = {check.name: check for check in checks}
+        tesseract = checks_by_name.get("Tesseract OCR")
+        if tesseract:
+            self.ocr_card.set_state(
+                tesseract.status,
+                " · ".join(tesseract.details[:2]) if tesseract.details else tesseract.name,
+            )
+
+        optional = (
+            ("yolo", "YOLO", checks_by_name.get("YOLO / PyTorch")),
+            ("grounding", "Grounding DINO", checks_by_name.get("Grounding DINO")),
+            ("qwen", "Qwen3-VL", checks_by_name.get("Ollama / Qwen3-VL 2B")),
+        )
+        ready_count = 0
+        ai_details = []
+        yolo_path = configured_model_path()
+        for key, label, check in optional:
+            if check is None:
+                update_status_pill(self.ai_badges[key], f"{label} · NOT CHECKED", "neutral")
+                ai_details.append(f"{label}: not checked")
+                continue
+            if key == "yolo":
+                # A working PyTorch/Ultralytics runtime is not the same as a trained
+                # electrical-panel checkpoint. Never label YOLO ready without weights.
+                if not check.available:
+                    badge_text, badge_tone = "YOLO · RUNTIME NOT READY", status_tone(check.status)
+                elif yolo_path.is_file():
+                    badge_text, badge_tone = "YOLO · CHECKPOINT FOUND", "warning"
+                else:
+                    badge_text, badge_tone = "YOLO · WEIGHTS MISSING", "warning"
+                update_status_pill(self.ai_badges[key], badge_text, badge_tone)
+                ai_details.append(
+                    f"YOLO runtime: {check.status}; trained checkpoint: "
+                    f"{'found, class map checked at inference' if yolo_path.is_file() else 'missing'} ({yolo_path})"
+                )
+                continue
+
+            ready_count += int(bool(check.available))
+            short = "READY" if check.available else (
+                "ERROR" if "FAILED" in check.status or "ERROR" in check.status else "NOT READY"
+            )
+            update_status_pill(
+                self.ai_badges[key], f"{label} · {short}",
+                "ready" if check.available else status_tone(check.status),
+            )
+            ai_details.append(f"{label}: {check.status}")
+
+        ai_state = f"{ready_count}/3 OPTIONAL READY"
+        self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 3 else "warning")
+        self.diagnostics_updated.emit(report, checks)
         self.details.setPlainText("\n".join(lines))
 
     @Slot(str)
     def _show_failure(self, message: str) -> None:
+        self.cpu_card.set_state("CHECK FAILED", message, "error")
+        self.gpu_card.set_state("CHECK FAILED", message, "error")
+        self.ocr_card.set_state("CHECK FAILED", message, "error")
+        self.ai_card.set_state("CHECK FAILED", message, "error")
+        for key, label in (("yolo", "YOLO"), ("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL")):
+            update_status_pill(self.ai_badges[key], f"{label} · CHECK FAILED", "error")
         self.details.setPlainText(f"System check could not complete:\n{message}")
 
     @Slot()
@@ -3051,8 +3343,8 @@ class MainWindow(QMainWindow):
 
         self.sidebar = QFrame()
         self.sidebar.setObjectName("navigation_rail")
-        self.sidebar.setFixedWidth(58)
-        self.sidebar_expanded = False
+        self.sidebar.setFixedWidth(202)
+        self.sidebar_expanded = True
         side_layout = QVBoxLayout(self.sidebar)
         side_layout.setContentsMargins(8, 12, 8, 12)
         side_layout.setSpacing(9)
@@ -3084,6 +3376,7 @@ class MainWindow(QMainWindow):
             lambda: self.navigate_to(1),
             lambda: self.navigate_to(2),
             self.open_inspection,
+            lambda: self.navigate_to(3),
         )
         self.new_inspection_page = NewInspectionPage()
         self.history_page = InspectionHistoryPage(self.open_inspection)
@@ -3162,23 +3455,22 @@ class MainWindow(QMainWindow):
         brand_text.addWidget(brand_caption)
         topbar_layout.addLayout(brand_text)
 
+        self.topbar_title = QLabel("WORKSPACE  /  DASHBOARD")
+        self.topbar_title.setObjectName("topbar_title")
+        self.topbar_title.setMinimumWidth(180)
+        topbar_layout.addWidget(self.topbar_title)
         topbar_layout.addStretch(1)
+
         self.global_search = QLineEdit()
         self.global_search.setObjectName("global_search")
-        self.global_search.setPlaceholderText("Search inspections, names or dates…")
+        self.global_search.setPlaceholderText("Search by inspection ID, name or date…")
         self.global_search.addAction(
             app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
         )
         self.global_search.setClearButtonEnabled(True)
-        self.global_search.setMaximumWidth(380)
+        self.global_search.setMaximumWidth(360)
         self.global_search.returnPressed.connect(self.search_saved_inspections)
         topbar_layout.addWidget(self.global_search, 1)
-
-        self.topbar_title = QLabel("Dashboard")
-        self.topbar_title.setObjectName("topbar_hint")
-        self.topbar_title.setMinimumWidth(100)
-        self.topbar_title.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        topbar_layout.addWidget(self.topbar_title)
 
         content_column.addWidget(topbar)
         content_column.addWidget(self.pages, 1)
@@ -3190,13 +3482,27 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self._navigation_history = []
-        status = QLabel(
-            "●   LOCAL MODE READY        CPU FALLBACK AVAILABLE        OPTIONAL GPU ACCELERATION"
+        self.new_inspection_page.feature_tabs.currentChanged.connect(
+            self._update_topbar_breadcrumb
         )
-        status.setObjectName("status")
-        status.setWordWrap(True)
-        status.setMinimumWidth(0)
-        self.statusBar().addWidget(status, 1)
+        telemetry = QFrame()
+        telemetry.setObjectName("telemetry_strip")
+        telemetry_layout = QHBoxLayout(telemetry)
+        telemetry_layout.setContentsMargins(10, 3, 10, 3)
+        telemetry_layout.setSpacing(18)
+        self.telemetry_engine = QLabel("ENGINE  ·  READY")
+        self.telemetry_cpu = QLabel("CPU  ·  NOT CHECKED")
+        self.telemetry_gpu = QLabel("GPU  ·  OPTIONAL")
+        self.telemetry_database = QLabel("LOCAL DB  ·  CONNECTED")
+        for label in (
+            self.telemetry_engine, self.telemetry_cpu,
+            self.telemetry_gpu, self.telemetry_database
+        ):
+            label.setObjectName("mono")
+            telemetry_layout.addWidget(label)
+        telemetry_layout.addStretch(1)
+        self.statusBar().addWidget(telemetry, 1)
+        self.hardware_page.diagnostics_updated.connect(self._update_telemetry)
         self.navigate_to(0, record_history=False)
 
     def open_inspection(self, inspection_id: str) -> None:
@@ -3210,8 +3516,9 @@ class MainWindow(QMainWindow):
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
         button = QPushButton()
         set_button_icon(button, icon, 20)
-        button.setObjectName("nav_icon_button")
-        button.setFixedSize(40, 40)
+        button.setObjectName("nav_text_button")
+        button.setText(label)
+        button.setFixedSize(182, 42)
         button.setToolTip(label)
         button.setAccessibleName(label)
         button.setCheckable(True)
@@ -3269,8 +3576,11 @@ class MainWindow(QMainWindow):
             self._navigation_history.append(current)
             self._navigation_history = self._navigation_history[-20:]
         self.pages.setCurrentIndex(index)
-        titles = ["Dashboard", "New inspection", "History", "Settings"]
-        self.topbar_title.setText(titles[index])
+        titles = ["DASHBOARD", "NEW INSPECTION", "INSPECTION HISTORY", "GENERAL CONFIGURATION"]
+        if index == 1:
+            self._update_topbar_breadcrumb()
+        else:
+            self.topbar_title.setText("WORKSPACE  /  " + titles[index])
         for page_index, button in self.nav_buttons.items():
             button.setChecked(page_index == index)
         if index == 0:
@@ -3279,6 +3589,26 @@ class MainWindow(QMainWindow):
             self.history_page.refresh()
         elif index == 3:
             self.hardware_page.refresh()
+
+    def _update_topbar_breadcrumb(self, *_args) -> None:
+        if self.pages.currentIndex() != 1:
+            return
+        feature_names = (
+            "PHOTOGRAPHS", "READ LABELS / OCR", "REFERENCE COMPARISON",
+            "QUALITY REVIEW", "COMPONENT SUGGESTIONS", "VISUAL AI",
+            "WIRE DEFECTS", "RESULTS", "REPORT",
+        )
+        page_index = self.new_inspection_page.feature_tabs.currentIndex()
+        feature = feature_names[page_index] if 0 <= page_index < len(feature_names) else "WORKSPACE"
+        self.topbar_title.setText("WORKSPACE  /  NEW INSPECTION  /  " + feature)
+
+    def _update_telemetry(self, report, checks) -> None:
+        self.telemetry_engine.setText("ENGINE  ·  READY")
+        self.telemetry_cpu.setText(f"CPU  ·  {report.processors} LOGICAL CORES")
+        self.telemetry_gpu.setText(
+            "GPU  ·  ADAPTER DETECTED" if report.graphics_adapters else "GPU  ·  CPU FALLBACK"
+        )
+        self.telemetry_database.setText("LOCAL DB  ·  CONNECTED")
 
     def closeEvent(self, event) -> None:
         active_workers = [
