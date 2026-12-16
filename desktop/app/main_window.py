@@ -1846,9 +1846,9 @@ class NewInspectionPage(QWidget):
         self.wire_status = QLabel(
             "WIRE SCAN UNAVAILABLE · A validated, locally trained wire-defect detector and representative labelled panel images are required before the app can classify cuts, damaged insulation or exposed conductors. No defect is inferred when this model is missing."
         )
-        wire_status.setWordWrap(True)
-        wire_status.setObjectName("muted")
-        wire_panel_layout.addWidget(wire_status)
+        self.wire_status.setWordWrap(True)
+        self.wire_status.setObjectName("muted")
+        wire_panel_layout.addWidget(self.wire_status)
 
         wire_evidence_panel, wire_evidence_layout = make_panel(
             "Defect image preview",
