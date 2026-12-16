@@ -84,7 +84,7 @@ Inspection overview                                      [Inspection history] [N
 
 ┌────────────────────────────────────────────────────────┐ ┌────────────────────────┐
 │ RECENT INSPECTIONS                                      │ │ INSPECTION WORKFLOW    │
-│ Inspection       Photos   Status       Updated    Open  │ │ [Workflow guide  ▾]    │
+│ Inspection       ID       Photos  Status      Updated    Open  │ │ [Workflow guide  ▾]    │
 │ MCC Panel A      04       IN PROGRESS  10:25      [Open] │ │ 01 Import photographs │
 │ DB Panel B       02       COMPLETE     09:10      [Open] │ │ 02 Read labels (OCR)  │
 │ Pump MCC         03       NEEDS REVIEW 08:45      [Open] │ │ 03 Compare reference  │
@@ -133,10 +133,10 @@ INSPECTION HISTORY
 [Search inspections…] [Status: All statuses ▾] [Open] [Rename] [Export ▾] [Refresh]
 
 ┌───────────────────────────────────────────────────────────────────────────────┐
-│ INSPECTION ID / NAME       PHOTOS       STATUS             CREATED             │
-│ MCC-2026-001               04           [IN PROGRESS]      16 Dec 2026 09:10    │
-│ DB-2026-008                02           [COMPLETE]         15 Dec 2026 18:20    │
-│ PUMP-2026-002              03           [NEEDS REVIEW]     15 Dec 2026 17:55    │
+│ INSPECTION NAME   ID        PHOTOS  STATUS             CREATED                  │
+│ MCC Panel A       2FD4A91C  04      [IN PROGRESS]      16 Dec 2026 09:10       │
+│ DB Panel B        9D20B116  02      [COMPLETE]         15 Dec 2026 18:20       │
+│ Pump MCC          A310F42B  03      [NEEDS REVIEW]     15 Dec 2026 17:55       │
 └───────────────────────────────────────────────────────────────────────────────┘
 ```
 
