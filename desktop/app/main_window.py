@@ -2472,11 +2472,11 @@ class NewInspectionPage(QWidget):
         """Run OCR and reference comparison from the comparison action on page 3."""
         if self.file_list.count() == 0:
             return
-        if self.reference_path is None:
+        if self.reference_path is None or self.reference_photo_path is None:
             self._focus_section(2)
             QMessageBox.information(
-                self, "Reference file required",
-                "Upload the reference photo and CSV file, then choose Compare with reference again."
+                self, "Reference files required",
+                "Upload both the reference photo and CSV file, then choose Compare with reference again."
             )
             return
         self._focus_blueprint_section("processing")
@@ -3858,53 +3858,80 @@ class NewInspectionPage(QWidget):
         return document
 
     def _result_html_body(self, image_key: str | None) -> str:
+        """Render plain text findings inside the single text area from PDF page 9."""
         if image_key is None:
-            return (
-                "<html><head><style>" + RESULT_HTML_STYLES + "</style></head><body>"
-                "<p class='muted'>Add a photograph to begin an inspection.</p></body></html>"
-            )
+            return "<html><body><p>Add a photograph to begin an inspection.</p></body></html>"
 
-        sections = []
-        sources = (
-            ("Reference comparison", self.comparison_output_by_image.get(image_key)),
-            ("Visual suggestions", self.component_output_by_image.get(image_key)),
-            ("Text read from the photo", self.ocr_html_by_image.get(image_key)),
-            ("Visual review", self.vision_review_html_by_image.get(image_key)),
-        )
-        for title, document in sources:
-            if document:
-                sections.append(
-                    "<h2>" + escape(title) + "</h2>"
-                    + self._html_body_fragment(document)
+        parts = ["<html><body>"]
+        ocr_text = str(self.ocr_text_by_image.get(image_key, "") or "").strip()
+        parts.append("<h3>Extracted text</h3>")
+        if ocr_text:
+            parts.append("<p>" + escape(ocr_text).replace("\n", "<br>") + "</p>")
+        else:
+            parts.append("<p>No text has been extracted from this photograph yet.</p>")
+
+        comparison = self.comparison_payload_by_image.get(image_key) or {}
+        if comparison:
+            summary = comparison.get("summary") or {}
+            matched = int(summary.get("matched_count", 0) or 0)
+            expected = int(summary.get("expected_count", 0) or 0)
+            unmatched = int(summary.get("unmatched_ocr_line_count", 0) or 0)
+            review = int(summary.get("review_count", 0) or 0)
+            parts.append("<h3>Reference comparison</h3>")
+            parts.append(
+                "<p>Matched labels: " + str(matched) + " / " + str(expected)
+                + "<br>Labels needing review: " + str(review)
+                + "<br>OCR lines not in the reference: " + str(unmatched) + "</p>"
+            )
+            for finding in comparison.get("results", []):
+                label = escape(str(finding.get("expected_label", "—")))
+                status = escape(str(finding.get("status", "—")))
+                lines = escape(", ".join(str(value) for value in finding.get("ocr_lines", [])) or "—")
+                parts.append(
+                    "<p>Expected label: " + label
+                    + "<br>Status: " + status
+                    + "<br>OCR text: " + lines
                 )
+                coordinates = []
+                for detail in finding.get("ocr_line_details", []):
+                    box = detail.get("box") or {}
+                    try:
+                        coordinates.append(
+                            "x=" + str(box["x"]) + ", y=" + str(box["y"])
+                            + ", width=" + str(box["width"])
+                            + ", height=" + str(box["height"])
+                        )
+                    except (KeyError, TypeError):
+                        continue
+                if coordinates:
+                    parts.append("<br>Image coordinates: " + escape("; ".join(coordinates)))
+                note = finding.get("note")
+                if note:
+                    parts.append("<br>" + escape(str(note)))
+                parts.append("</p>")
 
-        qc_payload = self.qc_review_payload_by_image.get(image_key)
-        if qc_payload:
-            summary = qc_payload.get("summary") or {}
-            total = int(summary.get("finding_count", 0) or 0)
-            reviewed = int(summary.get("reviewed_count", 0) or 0)
-            open_count = int(summary.get("open_count", max(0, total - reviewed)) or 0)
-            sections.insert(
-                0,
-                "<h2>Quality review</h2><p>" + escape(
-                    f"{total} prompt(s) · {reviewed} reviewed · {open_count} open."
-                ) + "</p>",
-            )
+            unmatched_lines = comparison.get("unmatched_ocr_lines") or []
+            if unmatched_lines:
+                parts.append(
+                    "<p>Other OCR text: "
+                    + escape(" | ".join(str(line) for line in unmatched_lines))
+                    + "</p>"
+                )
+        else:
+            parts.append("<h3>Reference comparison</h3><p>No reference comparison is saved yet.</p>")
 
-        if not sections:
-            sections.append(
-                "<p class='muted'>No inspection findings have been saved for this photo yet. "
-                "Read labels or compare against a reference to create review details.</p>"
+        suggestion_count = int(self.component_count_by_image.get(image_key, 0) or 0)
+        if suggestion_count:
+            parts.append(
+                "<p>Unconfirmed visual model suggestions: "
+                + str(suggestion_count) + "</p>"
             )
-        sections.append(
-            "<div class='warning'><b>Scope:</b> Current results cover visible label reading, "
-            "reference matching and optional component suggestions. Wire-defect detection is "
-            "not available in this build. These results do not verify physical connections or safety.</div>"
+        parts.append(
+            "<p>Wire-defect detection is unavailable until a validated local wire-defect model is installed. "
+            "A missing OCR label is a review prompt, not proof of a physical defect.</p>"
         )
-        return (
-            "<html><head><meta charset='utf-8'><style>" + RESULT_HTML_STYLES
-            + "</style></head><body>" + "".join(sections) + "</body></html>"
-        )
+        parts.append("</body></html>")
+        return "".join(parts)
 
     def _result_image_path(self, image_key: str) -> Path:
         source = Path(image_key)
