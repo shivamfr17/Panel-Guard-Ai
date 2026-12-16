@@ -233,6 +233,18 @@ def status_tone(value: str) -> str:
     return "neutral"
 
 
+def update_status_pill(pill: QLabel, text: str, tone: str | None = None) -> None:
+    selected = tone or status_tone(text)
+    pill.setText(text.upper())
+    pill.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(selected, "status_neutral"))
+    pill.style().unpolish(pill)
+    pill.style().polish(pill)
+
+
 class RuntimeStatusCard(QFrame):
     """Small status tile used by the hardware and runtime configuration grid."""
 
@@ -888,6 +900,12 @@ class HardwareDiagnosticsPage(QWidget):
         self.backup_button.setEnabled(False)
         self.restore_button.setEnabled(False)
         self.refresh_button.setText("Checking…")
+        self.cpu_card.set_state("CHECKING", "Reading processor and memory information.", "warning")
+        self.gpu_card.set_state("CHECKING", "Enumerating graphics adapters.", "warning")
+        self.ocr_card.set_state("CHECKING", "Checking Tesseract and English language data.", "warning")
+        self.ai_card.set_state("CHECKING", "Checking optional local model runtimes.", "warning")
+        for key, label in (("yolo", "YOLO"), ("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL")):
+            update_status_pill(self.ai_badges[key], f"{label} · CHECKING", "warning")
         self.details.setPlainText(
             "Checking CPU, memory, graphics adapter, Tesseract and optional AI runtimes…"
         )
@@ -932,10 +950,58 @@ class HardwareDiagnosticsPage(QWidget):
         for check in checks:
             lines.extend(["", f"{check.name}: {check.status}"])
             lines.extend(f"- {detail}" for detail in check.details)
+
+        self.cpu_card.set_state(
+            "AVAILABLE" if report.processors else "NOT DETECTED",
+            f"{report.processors} logical cores  ·  {ram_text} RAM  ·  {report.operating_system}",
+        )
+        gpu_detail = f"{report.graphics_type}  ·  " + (
+            "; ".join(report.graphics_adapters) if report.graphics_adapters
+            else "No adapter found; CPU fallback remains available."
+        )
+        self.gpu_card.set_state(
+            "DETECTED" if report.graphics_adapters else "CPU FALLBACK",
+            gpu_detail,
+            "ready" if report.graphics_adapters else "warning",
+        )
+        checks_by_name = {check.name: check for check in checks}
+        tesseract = checks_by_name.get("Tesseract OCR")
+        if tesseract:
+            self.ocr_card.set_state(
+                tesseract.status,
+                " · ".join(tesseract.details[:2]) if tesseract.details else tesseract.name,
+            )
+
+        optional = (
+            ("yolo", "YOLO", checks_by_name.get("YOLO / PyTorch")),
+            ("grounding", "Grounding DINO", checks_by_name.get("Grounding DINO")),
+            ("qwen", "Qwen3-VL", checks_by_name.get("Ollama / Qwen3-VL 2B")),
+        )
+        ready_count = 0
+        ai_details = []
+        for key, label, check in optional:
+            if check is None:
+                update_status_pill(self.ai_badges[key], f"{label} · NOT CHECKED", "neutral")
+                ai_details.append(f"{label}: not checked")
+                continue
+            ready_count += int(bool(check.available))
+            short = "READY" if check.available else (
+                "ERROR" if "FAILED" in check.status or "ERROR" in check.status else "NOT READY"
+            )
+            update_status_pill(self.ai_badges[key], f"{label} · {short}", status_tone(check.status))
+            ai_details.append(f"{label}: {check.status}")
+        ai_state = "ALL READY" if ready_count == 3 else f"{ready_count}/3 READY" if ready_count else "OPTIONAL"
+        self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 3 else "warning")
         self.details.setPlainText("\n".join(lines))
 
     @Slot(str)
     def _show_failure(self, message: str) -> None:
+        self.cpu_card.set_state("CHECK FAILED", message, "error")
+        self.gpu_card.set_state("CHECK FAILED", message, "error")
+        self.ocr_card.set_state("CHECK FAILED", message, "error")
+        self.ai_card.set_state("CHECK FAILED", message, "error")
+        for key, label in (("yolo", "YOLO"), ("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL")):
+            update_status_pill(self.ai_badges[key], f"{label} · CHECK FAILED", "error")
         self.details.setPlainText(f"System check could not complete:\n{message}")
 
     @Slot()
