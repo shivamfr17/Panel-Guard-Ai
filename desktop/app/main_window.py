@@ -2998,6 +2998,7 @@ class NewInspectionPage(QWidget):
         )
 
     def choose_reference_photo(self) -> None:
+        self._activate_for_file_dialog()
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose reference panel photograph", "",
             "Images (*.jpg *.jpeg *.png *.bmp *.webp)"
@@ -3473,12 +3474,16 @@ class NewInspectionPage(QWidget):
             self._mobile_receiver = None
             self.mobile_transfer_status = None
 
-    def add_photographs(self) -> None:
-        # Bring the app forward before opening the system picker. On Windows,
-        # this prevents the dialog from appearing behind the main window.
+    def _activate_for_file_dialog(self) -> None:
+        """Bring the desktop window forward so native Windows pickers are visible."""
         self.raise_()
         self.activateWindow()
         QApplication.processEvents()
+
+    def add_photographs(self) -> None:
+        # Bring the app forward before opening the system picker. On Windows,
+        # this prevents the dialog from appearing behind the main window.
+        self._activate_for_file_dialog()
         paths, _ = QFileDialog.getOpenFileNames(
             self, "Choose panel photographs", "",
             "Panel photographs (*.jpg *.jpeg *.png *.bmp *.webp);;All files (*.*)"
@@ -4273,6 +4278,7 @@ class NewInspectionPage(QWidget):
         )
 
     def choose_reference(self) -> None:
+        self._activate_for_file_dialog()
         path, _ = QFileDialog.getOpenFileName(
             self, "Choose reference file", "", "Reference files (*.csv *.xlsx)"
         )
