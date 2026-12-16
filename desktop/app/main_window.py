@@ -1088,7 +1088,7 @@ class AboutPage(QWidget):
 
 
 class NewInspectionPage(QWidget):
-    mobile_photo_received = Signal(str)
+    mobile_photo_received = Signal(str, str)
 
     def __init__(self) -> None:
         super().__init__()
@@ -1774,7 +1774,9 @@ class NewInspectionPage(QWidget):
                 )
         return True
 
-    def _register_mobile_photo(self, saved_path: str) -> None:
+    def _register_mobile_photo(self, saved_path: str, inspection_id: str) -> None:
+        if inspection_id != self.active_inspection_id:
+            return
         path = Path(saved_path)
         if not path.is_file():
             return
@@ -1800,7 +1802,9 @@ class NewInspectionPage(QWidget):
             receiver = MobileTransferServer(
                 self.active_inspection_id or self.inspection_folder.name,
                 self.inspection_folder,
-                on_photo=lambda path: self.mobile_photo_received.emit(str(path)),
+                on_photo=lambda path: self.mobile_photo_received.emit(
+                    str(path), receiver.inspection_id
+                ),
             )
             url = receiver.start()
             qr_image = qrcode.make(url)
