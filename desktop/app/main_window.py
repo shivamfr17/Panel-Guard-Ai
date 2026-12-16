@@ -1950,7 +1950,7 @@ class NewInspectionPage(QWidget):
         )
         self.wire_findings_table = QTableWidget(0, 4)
         self.wire_findings_table.setHorizontalHeaderLabels(
-            ["WIRE / REGION", "MODEL SUGGESTION", "SCORE", "IMAGE COORDINATES"]
+            ["WIRE / LOCATION", "TYPE OF DEFECT", "CONFIDENCE", "IMAGE COORDINATES"]
         )
         self.wire_findings_table.verticalHeader().setVisible(False)
         self.wire_findings_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -2629,13 +2629,37 @@ class NewInspectionPage(QWidget):
         if self.wire_findings_table.rowCount() == 0:
             self.wire_findings_table.setRowCount(1)
             values = [
-                "No wire candidate returned",
-                "Check the original photo manually",
+                "Not available",
+                "No validated wire-defect detector",
                 "—",
-                "No model coordinates available",
+                "No wire coordinates available",
             ]
             for column, text in enumerate(values):
                 self.wire_findings_table.setItem(0, column, QTableWidgetItem(text))
+
+        if hasattr(self, "wire_findings_text"):
+            details = []
+            for row in range(self.wire_findings_table.rowCount()):
+                cells = [
+                    self.wire_findings_table.item(row, column).text()
+                    if self.wire_findings_table.item(row, column) else "—"
+                    for column in range(4)
+                ]
+                if cells[0] == "Not available":
+                    details.append(
+                        "Wire-defect detection is not available in this build.\n"
+                        "A validated local wire-defect model is required before wire names, "
+                        "defect types or defect coordinates can be reported.\n"
+                        "No wire defect is inferred."
+                    )
+                else:
+                    details.append(
+                        f"Wire / location: {cells[0]}\n"
+                        f"Type of defect: {cells[1]}\n"
+                        f"Confidence: {cells[2]}\n"
+                        f"Image coordinates (x1, y1, x2, y2): {cells[3]}"
+                    )
+            self.wire_findings_text.setPlainText("\n\n".join(details))
 
     def _open_advanced_tool(self, index: int) -> None:
         if index in (1, 2):
@@ -3016,6 +3040,8 @@ class NewInspectionPage(QWidget):
         self.full_batch_button.setEnabled(count > 0)
         self.component_button.setEnabled(count > 0)
         self.vision_button.setEnabled(count > 0)
+        if hasattr(self, "blueprint_compare_button"):
+            self.blueprint_compare_button.setEnabled(count > 0)
         current_key = self._current_image_key()
         self.compare_button.setEnabled(
             bool(self.reference_path) and current_key in self.ocr_results_by_image
@@ -3717,7 +3743,7 @@ class NewInspectionPage(QWidget):
             self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
-                self._focus_section(7)
+                self._focus_section(6)
             self.info_label.setText(
                 f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
@@ -4084,6 +4110,9 @@ class NewInspectionPage(QWidget):
             image_key,
             "<html><body><p>No text has been read from this photo yet.</p></body></html>",
         ))
+        if hasattr(self, "preview_ocr_text"):
+            extracted = self.ocr_text_by_image.get(image_key, "").strip()
+            self.preview_ocr_text.setText(extracted if extracted else "Your paragraph text")
         self.comparison_results.setHtml(self.comparison_output_by_image.get(
             image_key,
             "<html><body><p>No reference check is available for this photo yet.</p></body></html>",
