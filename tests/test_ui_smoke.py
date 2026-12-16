@@ -121,10 +121,12 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert window.dashboard_page.home_workflow_panel.height() == 176
         assert page.add_button.icon().isNull()
         assert page.phone_button.icon().isNull()
-        assert page.component_button.text() == "Suggest components"
+        assert page.component_button.text() == "Detect components (YOLO first)"
         assert page.component_button.parentWidget() is page._blueprint_sections["defects"]
         assert page.ocr_button.text() == "Read text (OCR)"
-        assert page.ocr_button.parentWidget() is page._blueprint_sections["preview"]
+        assert page.ocr_button.parentWidget().objectName() == "preview_ocr_card"
+        assert page.blueprint_compare_button.parentWidget().objectName() == "preview_ocr_card"
+        assert page.preview_photo_selector.objectName() == "preview_photo_selector"
         assert page.reference_photo_button.text() == "Upload photo"
         assert page.reference_button.text() == "Upload CSV file"
         assert page.export_pdf_button.text() == "Make a PDF report"
@@ -229,7 +231,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert "Segoe UI" in window.styleSheet()
 
         page = window.new_inspection_page
-        assert page.phone_button.text() == "Upload image\nfrom camera / mobile photo\nShow QR code"
+        assert page.phone_button.text().splitlines() == ["Send from phone", "Scan a QR code", "Same Wi-Fi network"]
         assert page.reference_photo_button.text() == "Upload photo"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
@@ -289,7 +291,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert not page.qc_mark_reviewed_button.isEnabled()
         assert not page.qc_reopen_button.isEnabled()
         assert page.qc_review_table.columnCount() == 4
-        assert page.component_button.text() == "Suggest components"
+        assert page.component_button.text() == "Detect components (YOLO first)"
         assert "Qwen3-VL" in page.vision_button.text()
         assert not page.vision_observation_selector.isEnabled()
         assert not page.vision_confirm_button.isEnabled()
@@ -661,12 +663,19 @@ def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, mo
     from desktop.app import main_window
 
     folder = tmp_path / "inspection-demo"
-    copied_photo = tmp_path / "saved-panel.jpg"
+    copied_photos = {
+        "source-panel.jpg": tmp_path / "saved-panel.jpg",
+        "second-panel.png": tmp_path / "saved-panel-2.png",
+    }
     created = []
+    selected_paths = iter([
+        (["source-panel.jpg"], ""),
+        (["second-panel.png"], ""),
+    ])
     monkeypatch.setattr(
         main_window.QFileDialog,
         "getOpenFileNames",
-        lambda *args, **kwargs: (["source-panel.jpg"], ""),
+        lambda *args, **kwargs: next(selected_paths),
     )
     monkeypatch.setattr(main_window, "create_inspection_folder", lambda: folder)
     monkeypatch.setattr(
@@ -679,19 +688,36 @@ def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, mo
     monkeypatch.setattr(
         main_window,
         "import_original_image",
-        lambda source, destination: copied_photo,
+        lambda source, destination: copied_photos[source],
     )
     monkeypatch.setattr(main_window, "add_inspection_photo", lambda *args: None)
 
     page = main_window.NewInspectionPage()
     try:
         page.title_input.setText("  MCC Line 1 Control Panel  ")
-        page.add_photographs()
+        # Exercise the actual visible upload button, not only the slot method.
+        page.add_button.click()
 
         assert created == [("inspection-demo", str(folder), "MCC Line 1 Control Panel")]
         assert page.current_inspection_title == "MCC Line 1 Control Panel"
         assert page.title_input.text() == "MCC Line 1 Control Panel"
         assert page.file_list.count() == 1
+        assert page.file_list.currentRow() == 0
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
+        assert page.preview_photo_selector.count() == 1
+        assert page.preview_photo_selector.currentText() == "saved-panel.jpg"
+        assert "No OCR result yet" in page.preview_ocr_text.text()
+
+        page.preview_add_button.click()
+        assert page.file_list.count() == 2
+        assert page.file_list.currentRow() == 1
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
+        assert page.preview_photo_selector.count() == 2
+        assert page.preview_photo_selector.currentText() == "saved-panel-2.png"
+
+        page.preview_photo_selector.setCurrentIndex(0)
+        assert page.file_list.currentRow() == 0
+        assert page.preview_photo_selector.currentText() == "saved-panel.jpg"
     finally:
         page.close()
 
