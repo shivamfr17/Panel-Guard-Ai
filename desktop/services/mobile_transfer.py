@@ -19,40 +19,105 @@ _UPLOAD_PAGE = """<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#14212b">
 <title>Panel Guard AI · Send photos</title>
 <style>
-:root{font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:#edf4f7;background:#17232d}
-*{box-sizing:border-box}body{margin:0;padding:24px;min-height:100vh;display:grid;place-items:center}
-main{width:min(100%,520px);background:#263541;border:1px solid #405361;border-radius:18px;padding:24px}
-h1{font-size:1.45rem;margin:0 0 8px}p{color:#bac8d0;line-height:1.5}
-input{width:100%;margin:18px 0;padding:14px;background:#1c2933;border:1px solid #526571;border-radius:10px;color:#fff}
-button{width:100%;border:0;border-radius:10px;background:#167989;color:white;font-weight:700;font-size:1rem;padding:15px}
-button:disabled{opacity:.55}#status{margin-top:16px;white-space:pre-wrap;font-size:.95rem;color:#d6e5e9}
-small{display:block;margin-top:20px;color:#8fa4ae}
+:root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#edf4f7;background:#14212b}
+*{box-sizing:border-box}
+body{margin:0;padding:clamp(14px,4vw,28px);min-height:100vh;min-height:100dvh;display:grid;place-items:center}
+main{width:min(100%,540px);background:#263541;border:1px solid #405361;border-radius:18px;padding:clamp(18px,5vw,28px);box-shadow:0 18px 55px #0004}
+.brand{display:flex;align-items:center;gap:9px;margin-bottom:22px;color:#b9cbd5;font-size:.82rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.brand-mark{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:#0f172a;color:white;font-weight:800;letter-spacing:0}
+h1{font-size:clamp(1.35rem,5vw,1.65rem);line-height:1.2;margin:0 0 10px}
+p{color:#bac8d0;line-height:1.55;margin:0 0 20px}
+.picker{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:156px;width:100%;padding:20px;border:2px dashed #6d8797;border-radius:14px;background:#1c2933;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.picker:active{background:#223746;border-color:#8bb7ca}
+.picker-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#264c62;color:#d8f0fa;font-size:1.8rem;line-height:1}
+.picker strong{color:#fff;font-size:1.05rem}
+.picker span:last-child{color:#b6c8d1;font-size:.88rem;line-height:1.4}
+#photos{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+#photos:focus-visible + .picker{outline:3px solid #8bd5e8;outline-offset:3px}
+#file-list{margin:14px 0 0;padding:0;list-style:none}
+#file-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:7px;border-radius:8px;background:#1c2933;color:#e8f0f3;font-size:.88rem;overflow-wrap:anywhere}
+#file-list .size{flex:none;color:#91a8b4}
+button{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:11px;background:#16839a;color:white;font-weight:750;font-size:1rem;padding:14px 18px;cursor:pointer;touch-action:manipulation}
+button:active:not(:disabled){background:#116b7e}
+button:disabled{opacity:.45;cursor:not-allowed}
+#status{margin-top:15px;padding:12px 13px;border-radius:9px;background:#1c2933;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem;line-height:1.45;color:#d6e5e9}
+small{display:block;margin-top:18px;color:#91a7b2;line-height:1.5}
+@media(max-width:380px){main{padding:17px}.picker{min-height:140px}}
 </style>
 </head>
 <body><main>
+<div class="brand"><span class="brand-mark">PG</span> Panel Guard AI · Local photo transfer</div>
 <h1>Send photos to Panel Guard AI</h1>
-<p>Choose panel photos from your phone. They will be transferred directly to the desktop on this Wi-Fi network.</p>
-<input id="photos" type="file" accept="image/jpeg,image/png,image/webp,image/bmp" multiple>
-<button id="send">Send selected photos</button>
-<div id="status" role="status">Waiting for photos.</div>
-<small>Keep this page open until the transfer finishes. Maximum 40 MB per photo.</small>
+<p>Choose one or more panel photographs from your phone. On most phones, you can select images from your gallery or take a new photo.</p>
+<input id="photos" type="file" accept="image/*" multiple aria-describedby="picker-help">
+<label class="picker" for="photos">
+  <span class="picker-icon" aria-hidden="true">＋</span>
+  <strong>Choose photos</strong>
+  <span id="picker-help">Tap here to open your photo gallery or camera.</span>
+</label>
+<ul id="file-list" aria-live="polite"><li>No photos selected yet.</li></ul>
+<button id="send" type="button" disabled>Send photos to computer</button>
+<div id="status" role="status" aria-live="polite">Choose photos to begin.</div>
+<small>Keep this page open until the transfer finishes. Maximum 40 MB per photo. Only send images to a trusted private Wi-Fi network.</small>
 </main>
 <script>
 const token = new URLSearchParams(location.search).get("token") || "";
 const picker = document.getElementById("photos");
 const button = document.getElementById("send");
 const statusBox = document.getElementById("status");
+const fileList = document.getElementById("file-list");
+const pickerHelp = document.getElementById("picker-help");
+const maxBytes = 40 * 1024 * 1024;
+
+function formatSize(bytes) {
+  if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
+  return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+picker.addEventListener("change", () => {
+  const files = Array.from(picker.files || []);
+  fileList.replaceChildren();
+  if (!files.length) {
+    fileList.innerHTML = "<li>No photos selected yet.</li>";
+    pickerHelp.textContent = "Tap here to open your photo gallery or camera.";
+    button.disabled = true;
+    button.textContent = "Send photos to computer";
+    statusBox.textContent = "Choose photos to begin.";
+    return;
+  }
+  pickerHelp.textContent = files.length + " photo(s) selected. Tap to change selection.";
+  button.disabled = false;
+  button.textContent = "Send " + files.length + " photo(s) to computer";
+  for (const file of files) {
+    const item = document.createElement("li");
+    const name = document.createElement("span");
+    name.textContent = file.name;
+    const size = document.createElement("span");
+    size.className = "size";
+    size.textContent = formatSize(file.size);
+    item.append(name, size);
+    fileList.append(item);
+  }
+  statusBox.textContent = "Ready to send " + files.length + " photo(s).";
+});
+
 button.addEventListener("click", async () => {
   const files = Array.from(picker.files || []);
-  if (!files.length) { statusBox.textContent = "Choose at least one photo first."; return; }
+  if (!files.length) { statusBox.textContent = "Tap Choose photos first."; return; }
+  const oversized = files.filter(file => file.size > maxBytes);
+  if (oversized.length) {
+    statusBox.textContent = "These files are larger than 40 MB:\\n" + oversized.map(file => file.name).join("\\n");
+    return;
+  }
   button.disabled = true;
   let sent = 0, failed = [];
   for (const file of files) {
-    statusBox.textContent = "Sending " + (sent + 1) + " of " + files.length + ": " + file.name;
+    statusBox.textContent = "Sending " + (sent + failed.length + 1) + " of " + files.length + ": " + file.name;
     try {
       const response = await fetch("/upload", {
         method: "POST",
@@ -67,11 +132,13 @@ button.addEventListener("click", async () => {
       if (!response.ok) throw new Error(result.error || "Upload failed");
       sent++;
     } catch (error) {
-      failed.push(file.name + ": " + error.message);
+      failed.push(file.name + ": " + (error && error.message ? error.message : "Network error"));
     }
   }
-  statusBox.textContent = sent + " photo(s) sent." + (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
+  statusBox.textContent = sent + " photo(s) sent." +
+    (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
   button.disabled = false;
+  button.textContent = "Send again";
 });
 </script></body></html>
 """
