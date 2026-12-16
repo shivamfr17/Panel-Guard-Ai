@@ -89,7 +89,7 @@ pip install -r requirements.txt
 python -m desktop.app
 ```
 
-The desktop shell is designed to start without downloading AI models. The Python OCR wrapper is installed from `requirements.txt`. The separate **Tesseract OCR application** and English `eng` language data are required for OCR; the app searches common installation paths and checks the executable when OCR starts. See [Tesseract OCR troubleshooting](docs/TESSERACT_TROUBLESHOOTING.md).
+The desktop shell does not download model weights. The project requirements now install PyTorch, TorchVision, Ultralytics and OpenCV for the Components detection runtime, alongside the desktop packages. The trained electrical-panel checkpoint is still a separate file and must be supplied before component detection can run. The Python OCR wrapper is also installed from `requirements.txt`. The separate **Tesseract OCR application** and English `eng` language data are required for OCR; the app searches common installation paths and checks the executable when OCR starts. See [Tesseract OCR troubleshooting](docs/TESSERACT_TROUBLESHOOTING.md).
 
 OCR currently extracts visible English text, word boxes and engine confidence values. It does not identify damaged wires, verify connections or certify electrical safety. Model runtimes and weights will be installed as a separate, documented setup step.
 
