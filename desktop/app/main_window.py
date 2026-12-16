@@ -131,10 +131,10 @@ def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
 
 
 APP_STYLE = """
-QMainWindow, QWidget#root { background: #262626; color: #F1F1F1; }
+QMainWindow, QWidget#root { background: #202832; color: #EAF0F5; }
 QWidget { font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 10.5pt; }
-QFrame#navigation_rail { background: #242424; border-right: 1px solid #353535; }
-QFrame#topbar { background: #252525; border-bottom: 1px solid #383838; }
+QFrame#navigation_rail { background: #18212B; border-right: 1px solid #34414D; }
+QFrame#topbar { background: #1D2732; border-bottom: 1px solid #34414D; }
 QFrame#brand_mark { background: #246FE5; border: none; border-radius: 7px; }
 QLabel#brand_initials { color: #FFFFFF; font-size: 14pt; font-weight: 800; }
 QLabel#brand { color: #F8F8F8; font-size: 11.5pt; font-weight: 650; }
@@ -161,12 +161,12 @@ QLabel#section_title { color: #F2F2F2; font-size: 12pt; font-weight: 650; }
 QLabel#metric_label { color: #B5B5B5; font-size: 9pt; font-weight: 650; }
 QLabel#metric_value { color: #FAFAFA; font-size: 21pt; font-weight: 650; }
 QLabel#metric_note { color: #AAAAAA; font-size: 9pt; }
-QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #383838; border: 1px solid #474747; border-radius: 9px; }
+QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #283541; border: 1px solid #3C4B58; border-radius: 12px; }
 QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #4B4B4B; }
 QLabel#panel_heading { color: #F2F2F2; font-size: 11.5pt; font-weight: 650; }
 QLabel#panel_hint { color: #B0B0B0; font-size: 9.5pt; }
-QPushButton { background: #4A4A4A; color: #F5F5F5; border: 1px solid #5B5B5B; border-radius: 7px; padding: 9px 14px; min-height: 30px; font-size: 10pt; font-weight: 600; }
-QPushButton:hover { background: #555555; border-color: #6B6B6B; }
+QPushButton { background: #176B78; color: #F7FCFD; border: 1px solid #25818D; border-radius: 8px; padding: 9px 14px; min-height: 30px; font-size: 10pt; font-weight: 600; }
+QPushButton:hover { background: #1D7C89; border-color: #48A3AD; }
 QPushButton:disabled { background: #343434; border-color: #424242; color: #777777; }
 QPushButton#secondary { background: #414141; color: #EDEDED; border: 1px solid #555555; }
 QPushButton#secondary:hover { background: #505050; border-color: #6C6C6C; }
@@ -175,7 +175,7 @@ QPushButton#subtle { background: #353B46; color: #BFD7FF; border: 1px solid #526
 QPushButton#subtle:hover { background: #414C5E; }
 QPushButton#home_card_action { background: transparent; color: #DDE8FF; border: none; padding: 3px 0; text-align: left; font-size: 9pt; }
 QPushButton#home_card_action:hover { color: #FFFFFF; }
-QFrame#home_hero { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #2A78E5, stop:0.50 #1949A3, stop:1 #252D43); border: none; border-radius: 12px; }
+QFrame#home_hero { background: #263F4D; border: 1px solid #3B6572; border-radius: 12px; }
 QLabel#hero_eyebrow { color: #D6E5FF; font-size: 10pt; }
 QLabel#hero_title { color: #FFFFFF; font-size: 28pt; font-weight: 650; }
 QLabel#hero_subtitle { color: #DCE7F8; font-size: 10.5pt; }
@@ -1116,14 +1116,14 @@ class NewInspectionPage(QWidget):
 
         header = QHBoxLayout()
         titles = QVBoxLayout()
-        title = QLabel("New inspection")
+        title = QLabel("Start an inspection")
         title.setObjectName("page_title")
-        subtitle = QLabel("Add panel photos, read their labels and check them against a reference.")
+        subtitle = QLabel("Add a photo, choose an available check, and review the evidence.")
         subtitle.setObjectName("page_subtitle")
         titles.addWidget(title)
         titles.addWidget(subtitle)
         header.addLayout(titles, 1)
-        self.session_label = QLabel("NO PHOTOS")
+        self.session_label = QLabel("READY FOR PHOTOS")
         self.session_label.setStyleSheet(
             "color: #A9D76A; background: #27351E; border: 1px solid #465C31; "
             "border-radius: 4px; padding: 6px 9px; font-size: 8pt; font-weight: 800;"
@@ -1156,7 +1156,7 @@ class NewInspectionPage(QWidget):
         summary.addStretch(1)
         root.addLayout(summary)
 
-        # A focused, one-task-per-page workspace replaces the crowded three-column layout.
+        # Workflow-first workspace: task pages stay internal and users navigate with a short action bar.
         self.feature_tabs = QTabWidget()
         self.feature_tabs.setDocumentMode(True)
         self.feature_tabs.setMovable(False)
@@ -1165,8 +1165,36 @@ class NewInspectionPage(QWidget):
         self.feature_tabs.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.feature_tabs.tabBar().setUsesScrollButtons(True)
-        self.feature_tabs.tabBar().setElideMode(Qt.TextElideMode.ElideRight)
+        self.feature_tabs.tabBar().setUsesScrollButtons(False)
+        self.feature_tabs.tabBar().setVisible(False)
+
+        workflow_bar = QHBoxLayout()
+        workflow_bar.setSpacing(8)
+        workflow_actions = (
+            ("Photos", 0, "image"),
+            ("Read labels", 1, "scan-text"),
+            ("Compare reference", 2, "file-spreadsheet"),
+            ("Review findings", 3, "clipboard-check"),
+            ("Export report", 6, "file-text"),
+        )
+        self.workflow_buttons = {}
+        for label, page_index, icon_name in workflow_actions:
+            action = QPushButton(label)
+            action.setObjectName("secondary")
+            set_button_icon(action, icon_name, 16)
+            action.clicked.connect(
+                lambda _checked=False, target=page_index: self.feature_tabs.setCurrentIndex(target)
+            )
+            workflow_bar.addWidget(action)
+            self.workflow_buttons[label] = action
+        self.wire_mode_button = QPushButton("Wire condition · planned")
+        self.wire_mode_button.setObjectName("secondary")
+        self.wire_mode_button.setEnabled(False)
+        self.wire_mode_button.setToolTip(
+            "Wire-damage detection is not available yet because this project does not have a validated wire-defect model."
+        )
+        workflow_bar.addWidget(self.wire_mode_button)
+        root.addLayout(workflow_bar)
 
         def feature_page(title: str, description: str):
             page = QWidget()
@@ -1507,7 +1535,7 @@ class NewInspectionPage(QWidget):
         root.addWidget(self.feature_tabs, 1)
 
         self.info_label = QLabel(
-            "Ready. Select a photo and choose an action. Verify every important result against the original."
+            "Available now: label reading, reference comparison and human review. Wire-condition detection is planned and is not yet supported."
         )
         self.info_label.setObjectName("muted")
         self.info_label.setWordWrap(True)
@@ -2631,7 +2659,6 @@ class MainWindow(QMainWindow):
         (1, "scan-line", "New inspection"),
         (2, "clock-arrow-up", "History"),
         (3, "settings", "Settings"),
-        (4, "info", "About"),
     ]
 
     def __init__(self) -> None:
@@ -2698,7 +2725,6 @@ class MainWindow(QMainWindow):
             self.new_inspection_page,
             self.history_page,
             self.hardware_page,
-            self.about_page,
         ):
             # Workspace pages fit the viewport and scroll vertically when needed.
             page_scroll = QScrollArea()
@@ -2874,7 +2900,7 @@ class MainWindow(QMainWindow):
             self._navigation_history.append(current)
             self._navigation_history = self._navigation_history[-20:]
         self.pages.setCurrentIndex(index)
-        titles = ["Overview", "New inspection", "History", "Settings", "About"]
+        titles = ["Dashboard", "New inspection", "History", "Settings"]
         self.topbar_title.setText(titles[index])
         for page_index, button in self.nav_buttons.items():
             button.setChecked(page_index == index)
