@@ -140,6 +140,8 @@ def set_button_icon(
 ) -> None:
     pixmap = icon_pixmap(name, size)
     if color:
+        # Never recolour the shared cached SVG pixmap used by other controls.
+        pixmap = pixmap.copy()
         painter = QPainter(pixmap)
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
         painter.fillRect(pixmap.rect(), QColor(color))
