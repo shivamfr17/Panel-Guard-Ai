@@ -15,8 +15,8 @@ The existing application navigation, History and Settings remain available outsi
 ## Required inspection sequence
 
 1. **Upload image** — two large choices only: upload an image from the local device, or upload a camera/mobile photo using the QR code.
-2. **Image preview** — show the uploaded image large and centred, with zoom in/out. Show the paragraph/OCR text below it. Place the two actions below: **Scan for defects** and **Compare with reference**.
-3. **Defects** — one large, zoomable image preview. Draw defect boxes and image coordinates only when a validated model has returned real image coordinates.
+2. **Image preview** — show the uploaded image large and centred, with zoom in/out. Show the paragraph/OCR text below it. Place **Read text (OCR)** and **Compare with reference** below the image. Keep these as simple actions, not extra cards.
+3. **Defects** — one large, zoomable image preview with a simple **Suggest components** action. Show that component proposals are unverified candidates and that wire-defect scanning is unavailable until a validated wire-damage model is installed. Draw only genuine candidate overlays and label them accurately.
 4. **Defect details** — one text area containing the defect location, affected wire, defect type and coordinates. When the validated wire model is unavailable, state that honestly; do not invent a detection or coordinates.
 5. **Reference inspection** — two upload choices only: upload reference photo and upload CSV file.
 6. **Processing** — one large processing area with the processing state and progress. Show the local processing/GPU state here rather than adding extra status cards.
@@ -30,7 +30,7 @@ The existing application navigation, History and Settings remain available outsi
 - Zoom is available independently for the original, defects preview and result image.
 - The CSV reference drives automated label matching. The reference photograph is retained for manual visual context; it is not described as automatically compared.
 - Green, red and orange describe OCR-to-reference label status only. They do not certify physical component condition or electrical safety.
-- Component proposals are not confirmed wire defects. Do not show fabricated red wire-defect boxes if a validated wire-defect model is absent.
+- Component proposals are not confirmed wire defects. Do not show fabricated red wire-defect boxes if a validated wire-defect model is absent. Label model scores as proposal scores, not defect probability.
 - The PDF report is generated from saved inspection evidence and findings.
 
 ## Colour and typography
