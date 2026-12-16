@@ -185,9 +185,9 @@ QPushButton#secondary:checked { background: #E2E8F0; color: #0F172A; border-colo
 QPushButton#subtle { background: #F8FAFC; color: #334155; border: 1px solid #CBD5E1; }
 QPushButton#subtle:hover { background: #E2E8F0; }
 QLabel#preview_frame { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 4px; color: #64748B; }
-QListWidget, QTableWidget, QLineEdit, QComboBox { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; padding: 6px; color: #0F172A; font-size: 9.5pt; selection-background-color: #CCFBF1; selection-color: #134E4A; }
+QListWidget, QTableWidget, QLineEdit, QComboBox { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; padding: 6px; color: #0F172A; font-size: 9.5pt; selection-background-color: #E2E8F0; selection-color: #0F172A; }
 QListWidget::item { padding: 7px; border-radius: 3px; }
-QListWidget::item:selected { background: #CCFBF1; color: #134E4A; }
+QListWidget::item:selected { background: #E2E8F0; color: #0F172A; }
 QHeaderView::section { background: #E2E8F0; color: #334155; border: none; border-bottom: 1px solid #CBD5E1; padding: 8px; font-size: 8.5pt; font-weight: 700; }
 QTableWidget { gridline-color: #E2E8F0; alternate-background-color: #F8FAFC; }
 QTableWidget::item { padding: 6px 5px; }
@@ -1215,11 +1215,7 @@ class NewInspectionPage(QWidget):
         titles.addWidget(title)
         titles.addWidget(subtitle)
         header.addLayout(titles, 1)
-        self.session_label = QLabel("READY FOR PHOTOS")
-        self.session_label.setStyleSheet(
-            "color: #A9D76A; background: #27351E; border: 1px solid #465C31; "
-            "border-radius: 4px; padding: 6px 9px; font-size: 8pt; font-weight: 800;"
-        )
+        self.session_label = status_pill("NO PHOTOS", "neutral")
         header.addWidget(self.session_label, 0, Qt.AlignmentFlag.AlignVCenter)
         overview_layout.addLayout(header)
 
@@ -2135,7 +2131,11 @@ class NewInspectionPage(QWidget):
     def _update_photo_state(self) -> None:
         count = self.file_list.count()
         self.count_label.setText(f"{count} photograph(s)")
-        self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
+        update_status_pill(
+            self.session_label,
+            "READY FOR REVIEW" if count else "NO PHOTOS",
+            "ready" if count else "neutral",
+        )
         self._refresh_ocr_thumbnails()
         self.ocr_button.setEnabled(count > 0)
         self.batch_ocr_button.setEnabled(count > 0)
@@ -3309,8 +3309,8 @@ class MainWindow(QMainWindow):
         rail_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
         rail_note.setToolTip("Panel Guard AI · Local workspace")
         rail_note.setStyleSheet(
-            "color: #AFCBFA; background: #303030; border-radius: 8px; "
-            "font-size: 9pt; font-weight: 700; padding: 8px;"
+            "color: #CBD5E1; background: #1E293B; border: 1px solid #334155; "
+            "border-radius: 5px; font-size: 8.5pt; font-weight: 700; padding: 7px;"
         )
         side_layout.addWidget(rail_note)
 
