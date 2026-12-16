@@ -8,8 +8,8 @@ from functools import lru_cache
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QTransform
+from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, QUrl, Qt, QThread, Signal, Slot
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPixmap, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QMenu,
@@ -579,6 +579,138 @@ class DashboardPage(QWidget):
         layout.addLayout(content, 1)
 
         self.refresh()
+        self._build_pdf_blueprint_home(layout)
+
+    def _build_pdf_blueprint_home(self, layout) -> None:
+        """Render the simple Home screen shown on page 1 of the supplied PDF."""
+        def clear_layout(target_layout):
+            while target_layout.count():
+                item = target_layout.takeAt(0)
+                if item.widget() is not None:
+                    item.widget().hide()
+                elif item.layout() is not None:
+                    clear_layout(item.layout())
+
+        clear_layout(layout)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        shell = QWidget(self)
+        shell.setObjectName("blueprint_home")
+        shell.setStyleSheet("""
+            QWidget#blueprint_home {
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #2868E8, stop:0.38 #1749B7,
+                    stop:0.52 #252525, stop:1 #252525);
+                color: #FFFFFF;
+            }
+            QLabel#home_brand {
+                color: #FFFFFF; background: transparent;
+                font-size: 12pt; font-weight: 500;
+            }
+            QLabel#home_title {
+                color: #FFFFFF; background: transparent;
+                font-size: 29pt; font-weight: 700;
+            }
+            QPushButton#home_tile {
+                color: #FFFFFF;
+                background: rgba(8, 39, 112, 225);
+                border: 1px solid rgba(255,255,255,35);
+                border-radius: 10px;
+                text-align: left;
+                padding: 22px 20px;
+                min-height: 178px;
+                font-size: 14pt;
+                font-weight: 650;
+            }
+            QPushButton#home_tile:hover { background: rgba(5, 29, 91, 245); }
+            QPushButton#home_tile:disabled {
+                color: #D4D9E5;
+                background: rgba(8, 39, 112, 170);
+                border-color: rgba(255,255,255,22);
+            }
+            QLabel#home_section {
+                color: #FFFFFF; background: transparent;
+                font-size: 16pt; font-weight: 650;
+            }
+            QLabel#home_empty {
+                color: #A9A9A9; background: transparent;
+                font-size: 13pt;
+            }
+            QFrame#home_profile_placeholder {
+                background: #353535; border: none; border-radius: 10px;
+            }
+        """)
+
+        home_layout = QVBoxLayout(shell)
+        home_layout.setContentsMargins(34, 24, 34, 24)
+        home_layout.setSpacing(18)
+
+        brand = QLabel("Panel Guard AI")
+        brand.setObjectName("home_brand")
+        page_title = QLabel("Home")
+        page_title.setObjectName("home_title")
+        home_layout.addWidget(brand)
+        home_layout.addWidget(page_title)
+        home_layout.addSpacing(28)
+
+        tiles = QHBoxLayout()
+        tiles.setSpacing(12)
+        tile_specs = (
+            ("Documentation\n\nRead setup, usage and FAQ guides", "book-open",
+             "https://github.com/shivamfr17/Panel-Guard-Ai/tree/main/docs"),
+            ("GitHub\n\nExplore the code and contribute", "github",
+             "https://github.com/shivamfr17/Panel-Guard-Ai"),
+            ("Discord\n\nCommunity support and discussion", "discord", None),
+            ("Support us on Ko-Fi\n\nHelp us continue this project", "heart-handshake", None),
+        )
+        self.home_tiles = []
+        for text, icon_name, url in tile_specs:
+            tile = QPushButton(text)
+            tile.setObjectName("home_tile")
+            tile.setMinimumWidth(0)
+            tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            tile.setIcon(app_icon(icon_name, 42))
+            tile.setIconSize(QSize(42, 42))
+            if url:
+                tile.clicked.connect(
+                    lambda _checked=False, target=url: QDesktopServices.openUrl(QUrl(target))
+                )
+            else:
+                tile.setEnabled(False)
+                tile.setToolTip("This project link has not been published yet.")
+            tiles.addWidget(tile, 1)
+            self.home_tiles.append(tile)
+        home_layout.addLayout(tiles)
+
+        lower = QHBoxLayout()
+        lower.setSpacing(24)
+        favorites = QVBoxLayout()
+        favorites.setSpacing(10)
+        favorites_title = QLabel("Favorites")
+        favorites_title.setObjectName("home_section")
+        favorites.addWidget(favorites_title)
+        favorites.addStretch(1)
+        empty = QLabel("You have not added anything to your favorites yet.")
+        empty.setObjectName("home_empty")
+        empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        favorites.addWidget(empty, 1)
+
+        profiles = QVBoxLayout()
+        profiles.setSpacing(10)
+        profiles_title = QLabel("Profiles")
+        profiles_title.setObjectName("home_section")
+        profiles.addWidget(profiles_title)
+        profile_placeholder = QFrame()
+        profile_placeholder.setObjectName("home_profile_placeholder")
+        profile_placeholder.setMinimumWidth(210)
+        profile_placeholder.setMinimumHeight(190)
+        profiles.addWidget(profile_placeholder, 1)
+
+        lower.addLayout(favorites, 3)
+        lower.addLayout(profiles, 1)
+        home_layout.addLayout(lower, 1)
+        layout.addWidget(shell, 1)
 
     def open_recent_inspection(self, row_index: int, _column: int = 0) -> None:
         if not callable(self.on_open_inspection):
@@ -1818,7 +1950,7 @@ class NewInspectionPage(QWidget):
         )
         self.wire_findings_table = QTableWidget(0, 4)
         self.wire_findings_table.setHorizontalHeaderLabels(
-            ["WIRE / REGION", "MODEL SUGGESTION", "SCORE", "IMAGE COORDINATES"]
+            ["WIRE / LOCATION", "TYPE OF DEFECT", "CONFIDENCE", "IMAGE COORDINATES"]
         )
         self.wire_findings_table.verticalHeader().setVisible(False)
         self.wire_findings_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -2042,15 +2174,339 @@ class NewInspectionPage(QWidget):
         flow_layout.addWidget(self.info_label)
         flow_layout.addStretch(1)
         self.workflow_scroll.setWidget(self.workflow_canvas)
-        root.addWidget(self.workflow_scroll, 1)
+        self._build_pdf_blueprint_workspace(root)
+
+    def _build_pdf_blueprint_workspace(self, root) -> None:
+        """Build the minimal photo-to-report sequence shown in PDF pages 2–10."""
+        def clear_layout(target_layout):
+            while target_layout.count():
+                item = target_layout.takeAt(0)
+                if item.widget() is not None:
+                    item.widget().hide()
+                elif item.layout() is not None:
+                    clear_layout(item.layout())
+
+        clear_layout(root)
+        self.workflow_scroll.hide()
+        root.setContentsMargins(14, 10, 14, 12)
+        root.setSpacing(0)
+
+        self.blueprint_scroll = QScrollArea()
+        self.blueprint_scroll.setObjectName("blueprint_scroll")
+        self.blueprint_scroll.setWidgetResizable(True)
+        self.blueprint_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.blueprint_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.blueprint_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.blueprint_scroll.setStyleSheet(
+            "QScrollArea#blueprint_scroll { background: #FFFFFF; border: none; }"
+            "QScrollArea#blueprint_scroll > QWidget > QWidget { background: #FFFFFF; }"
+        )
+
+        canvas = QWidget()
+        canvas.setObjectName("blueprint_canvas")
+        canvas.setStyleSheet("QWidget#blueprint_canvas { background: #FFFFFF; color: #111111; }")
+        flow = QVBoxLayout(canvas)
+        flow.setContentsMargins(24, 12, 24, 24)
+        flow.setSpacing(24)
+        self._blueprint_sections = {}
+
+        def add_section(key: str, title_text: str | None = None):
+            section = QWidget(canvas)
+            section.setStyleSheet("background: transparent;")
+            section_layout = QVBoxLayout(section)
+            section_layout.setContentsMargins(0, 4, 0, 8)
+            section_layout.setSpacing(12)
+            if title_text:
+                title = QLabel(title_text)
+                title.setStyleSheet(
+                    "background: transparent; color: #050505; "
+                    "font-size: 27px; font-weight: 700; padding: 4px 0;"
+                )
+                section_layout.addWidget(title)
+            flow.addWidget(section)
+            self._blueprint_sections[key] = section
+            return section_layout
+
+        tile_style = """
+            QPushButton {
+                color: #111827; background: #C9D1DA; border: none;
+                border-radius: 28px; padding: 22px;
+                font-size: 16px; font-weight: 500;
+            }
+            QPushButton:hover { background: #BAC5D1; }
+            QPushButton:disabled { color: #707985; background: #D8DDE3; }
+        """
+        action_style = """
+            QPushButton {
+                color: #080808; background: transparent; border: none;
+                padding: 8px 12px; font-size: 25px; font-weight: 700;
+            }
+            QPushButton:hover { color: #334155; }
+            QPushButton:disabled { color: #929292; }
+        """
+        zoom_style = """
+            QPushButton {
+                background: transparent; color: #111827; border: none;
+                padding: 4px 10px; min-width: 28px; min-height: 28px;
+                font-size: 18px; font-weight: 600;
+            }
+            QLabel { background: transparent; color: #333333; }
+        """
+        image_area_style = (
+            "QScrollArea { background: #CBD3DC; border: none; border-radius: 28px; }"
+            "QScrollArea > QWidget > QWidget { background: #CBD3DC; }"
+        )
+        image_label_style = (
+            "QLabel#preview_frame { background: #CBD3DC; border: none; "
+            "border-radius: 26px; color: #1F2937; }"
+        )
+
+        # 1. Upload image — the two source choices from page 2.
+        upload = add_section("upload", "Upload image")
+        upload_row = QHBoxLayout()
+        upload_row.setSpacing(48)
+        upload_row.addStretch(1)
+        self.add_button.setText("Upload image\nfrom local device\nChoose file")
+        self.add_button.setIcon(QIcon())
+        self.add_button.setStyleSheet(tile_style)
+        self.add_button.setMinimumSize(300, 250)
+        self.add_button.setMaximumSize(380, 290)
+        self.add_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.phone_button.setText("Upload image\nfrom camera / mobile photo\nShow QR code")
+        self.phone_button.setIcon(QIcon())
+        self.phone_button.setStyleSheet(tile_style)
+        self.phone_button.setMinimumSize(300, 250)
+        self.phone_button.setMaximumSize(380, 290)
+        self.phone_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        upload_row.addWidget(self.add_button, 1)
+        upload_row.addWidget(self.phone_button, 1)
+        upload_row.addStretch(1)
+        upload.addStretch(1)
+        upload.addLayout(upload_row)
+        upload.addStretch(1)
+
+        # 2. Uploaded image preview and the two actions from page 3.
+        preview_layout = add_section("preview")
+        preview_layout.addWidget(self.selected_label, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.preview_scroll.setMinimumHeight(390)
+        self.preview_scroll.setMaximumHeight(560)
+        self.preview_scroll.setStyleSheet(image_area_style)
+        self.preview.setStyleSheet(image_label_style)
+        preview_layout.addWidget(self.preview_scroll, 1)
+        self.preview_ocr_text = QLabel("Your paragraph text")
+        self.preview_ocr_text.setObjectName("muted")
+        self.preview_ocr_text.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.preview_ocr_text.setWordWrap(True)
+        self.preview_ocr_text.setStyleSheet(
+            "background: transparent; color: #333333; font-size: 13px; padding: 2px;"
+        )
+        preview_layout.addWidget(self.preview_ocr_text)
+        preview_zoom = QHBoxLayout()
+        preview_zoom.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        for control in (
+            self.preview_zoom_out_button, self.preview_zoom_label,
+            self.preview_zoom_in_button, self.preview_fit_button,
+        ):
+            control.setStyleSheet(zoom_style)
+            preview_zoom.addWidget(control)
+        preview_layout.addLayout(preview_zoom)
+
+        actions = QHBoxLayout()
+        actions.setSpacing(80)
+        actions.addStretch(1)
+        self.component_button.setText("Scan for defects")
+        self.component_button.setIcon(QIcon())
+        self.component_button.setStyleSheet(action_style)
+        self.component_button.setMaximumWidth(420)
+        self.blueprint_compare_button = QPushButton("Compare with\nreference")
+        self.blueprint_compare_button.setStyleSheet(action_style)
+        self.blueprint_compare_button.setMaximumWidth(420)
+        self.blueprint_compare_button.clicked.connect(self._start_blueprint_reference_check)
+        actions.addWidget(self.component_button, 1)
+        actions.addWidget(self.blueprint_compare_button, 1)
+        actions.addStretch(1)
+        preview_layout.addLayout(actions)
+
+        # 3. Defects — large zoomable preview; only saved model proposals are shown.
+        defects_layout = add_section("defects", "defects")
+        self.wire_preview_mode_label.setStyleSheet(
+            "background: transparent; color: #444444; font-size: 12px;"
+        )
+        defects_layout.addWidget(self.wire_preview_mode_label)
+        self.wire_preview_scroll.setMinimumHeight(460)
+        self.wire_preview_scroll.setMaximumHeight(650)
+        self.wire_preview_scroll.setStyleSheet(image_area_style)
+        self.wire_preview_label.setStyleSheet(image_label_style)
+        defects_layout.addWidget(self.wire_preview_scroll, 1)
+        defect_zoom = QHBoxLayout()
+        defect_zoom.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        for control in (
+            self.wire_preview_zoom_out, self.wire_preview_zoom_label,
+            self.wire_preview_zoom_in, self.wire_preview_fit,
+        ):
+            control.setStyleSheet(zoom_style)
+            defect_zoom.addWidget(control)
+        defects_layout.addLayout(defect_zoom)
+
+        # 4. Defect locations, wire/type descriptions and image coordinates.
+        detail_layout = add_section("defect_details", "defects")
+        self.wire_findings_text = QTextEdit()
+        self.wire_findings_text.setReadOnly(True)
+        self.wire_findings_text.setMinimumHeight(230)
+        self.wire_findings_text.setPlaceholderText(
+            "Defect location, wire and type of defect will appear here."
+        )
+        self.wire_findings_text.setStyleSheet(
+            "QTextEdit { background: #CBD3DC; color: #111827; border: none; "
+            "border-radius: 28px; padding: 26px; font-size: 14px; }"
+        )
+        self.wire_findings_text.setPlainText(
+            "Wire-defect detection is not available in this build. "
+            "A validated local wire-defect model is required before wire names, "
+            "defect types or defect coordinates can be reported. No wire defect is inferred."
+        )
+        detail_layout.addWidget(self.wire_findings_text)
+
+        # 5. Reference inspection — only the photo and CSV uploads from page 6.
+        reference_layout = add_section("reference", "reference inspection")
+        reference_row = QHBoxLayout()
+        reference_row.setSpacing(48)
+        reference_row.addStretch(1)
+        self.reference_photo_button.setText("upload photo")
+        self.reference_photo_button.setIcon(QIcon())
+        self.reference_photo_button.setStyleSheet(tile_style)
+        self.reference_photo_button.setMinimumSize(260, 220)
+        self.reference_photo_button.setMaximumSize(360, 260)
+        self.reference_photo_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        self.reference_button.setText("upload csv file")
+        self.reference_button.setIcon(QIcon())
+        self.reference_button.setStyleSheet(tile_style)
+        self.reference_button.setMinimumSize(260, 220)
+        self.reference_button.setMaximumSize(360, 260)
+        self.reference_button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        reference_row.addWidget(self.reference_photo_button, 1)
+        reference_row.addWidget(self.reference_button, 1)
+        reference_row.addStretch(1)
+        reference_layout.addStretch(1)
+        reference_layout.addLayout(reference_row)
+        reference_layout.addStretch(1)
+
+        # 6. Processing — one grey work area, without extra status cards.
+        processing_layout = add_section("processing")
+        processing_box = QFrame()
+        processing_box.setObjectName("blueprint_processing_box")
+        processing_box.setStyleSheet(
+            "QFrame#blueprint_processing_box { background: #CBD3DC; border: none; "
+            "border-radius: 28px; }"
+        )
+        processing_box.setMinimumHeight(260)
+        processing_box_layout = QVBoxLayout(processing_box)
+        processing_box_layout.setContentsMargins(26, 28, 26, 28)
+        processing_box_layout.setSpacing(18)
+        self.processing_status_label.setText("INSPECTING PROCESS GPU HARDWARE")
+        self.processing_status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.processing_status_label.setStyleSheet(
+            "background: transparent; color: #111827; font-size: 16px; font-weight: 600;"
+        )
+        self.processing_gpu_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.processing_gpu_label.setStyleSheet(
+            "background: transparent; color: #374151; font-size: 12px;"
+        )
+        self.processing_progress.setStyleSheet(
+            "QProgressBar { background: #E8EBEF; color: #111827; border: none; "
+            "border-radius: 7px; min-height: 16px; text-align: center; }"
+            "QProgressBar::chunk { background: #64748B; border-radius: 7px; }"
+        )
+        processing_box_layout.addStretch(1)
+        processing_box_layout.addWidget(self.processing_status_label)
+        processing_box_layout.addWidget(self.processing_gpu_label)
+        processing_box_layout.addWidget(self.processing_progress)
+        processing_box_layout.addStretch(1)
+        processing_layout.addWidget(processing_box)
+
+        # 7. Result — annotated output image and the three-colour key.
+        results_layout = add_section("results", "RESULT")
+        self.result_image_scroll.setMinimumHeight(440)
+        self.result_image_scroll.setMaximumHeight(650)
+        self.result_image_scroll.setStyleSheet(image_area_style)
+        self.result_image_label.setStyleSheet(image_label_style)
+        results_layout.addWidget(self.result_image_scroll, 1)
+        result_zoom = QHBoxLayout()
+        result_zoom.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        for control in (
+            self.result_zoom_out_button, self.result_zoom_label,
+            self.result_zoom_in_button, self.result_fit_button,
+        ):
+            control.setStyleSheet(zoom_style)
+            result_zoom.addWidget(control)
+        results_layout.addLayout(result_zoom)
+        self.result_colour_legend.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.result_colour_legend.setStyleSheet(
+            "background: transparent; color: #111827; font-size: 13px; padding: 10px;"
+        )
+        results_layout.addWidget(self.result_colour_legend)
+
+        # 8. All text values and saved comparison findings.
+        values_layout = add_section("text_values", "all text values")
+        self.result_details.setMinimumHeight(300)
+        self.result_details.setStyleSheet(
+            "QTextEdit { background: #CBD3DC; color: #111827; border: none; "
+            "border-radius: 28px; padding: 22px; font-size: 13px; }"
+        )
+        values_layout.addWidget(self.result_details)
+
+        # 9. PDF report — the only export action on page 10.
+        report_layout = add_section("report")
+        self.export_pdf_button.setText("make a pdf report")
+        self.export_pdf_button.setIcon(QIcon())
+        self.export_pdf_button.setStyleSheet(tile_style)
+        self.export_pdf_button.setMinimumSize(260, 190)
+        self.export_pdf_button.setMaximumSize(340, 220)
+        report_layout.addWidget(self.export_pdf_button, 0, Qt.AlignmentFlag.AlignHCenter)
+
+        self.blueprint_scroll.setWidget(canvas)
+        root.addWidget(self.blueprint_scroll, 1)
         self._focus_section(0)
 
+    def _start_blueprint_reference_check(self) -> None:
+        """Run OCR and reference comparison from the comparison action on page 3."""
+        if self.file_list.count() == 0:
+            return
+        if self.reference_path is None or self.reference_photo_path is None:
+            self._focus_section(2)
+            QMessageBox.information(
+                self, "Reference files required",
+                "Upload both the reference photo and CSV file, then choose Compare with reference again."
+            )
+            return
+        self._focus_blueprint_section("processing")
+        self.full_batch_button.click()
+
+    def _focus_blueprint_section(self, key: str) -> None:
+        section = getattr(self, "_blueprint_sections", {}).get(key)
+        if section is not None:
+            self.blueprint_scroll.ensureWidgetVisible(section, 0, 14)
+
     def _focus_section(self, index: int) -> None:
-        """Scroll the single-page workspace to the requested workflow section."""
+        """Keep existing workflow callbacks aligned to the matching PDF section."""
         if index not in self._section_widgets:
             return
         self.feature_tabs.setCurrentIndex(index)
-        self.workflow_scroll.ensureWidgetVisible(self._section_widgets[index], 0, 14)
+        if not hasattr(self, "_blueprint_sections"):
+            self.workflow_scroll.ensureWidgetVisible(self._section_widgets[index], 0, 14)
+            return
+        section_map = {
+            0: "upload",
+            1: "preview",
+            2: "reference",
+            3: "defect_details",
+            4: "defects",
+            5: "text_values",
+            6: "defects",
+            7: "results",
+            8: "report",
+        }
+        self._focus_blueprint_section(section_map.get(index, "preview"))
 
     def _show_reference_photo(self, path: Path | None) -> None:
         self.reference_photo_path = Path(path) if path is not None else None
@@ -2173,13 +2629,37 @@ class NewInspectionPage(QWidget):
         if self.wire_findings_table.rowCount() == 0:
             self.wire_findings_table.setRowCount(1)
             values = [
-                "No wire candidate returned",
-                "Check the original photo manually",
+                "Not available",
+                "No validated wire-defect detector",
                 "—",
-                "No model coordinates available",
+                "No wire coordinates available",
             ]
             for column, text in enumerate(values):
                 self.wire_findings_table.setItem(0, column, QTableWidgetItem(text))
+
+        if hasattr(self, "wire_findings_text"):
+            details = []
+            for row in range(self.wire_findings_table.rowCount()):
+                cells = [
+                    self.wire_findings_table.item(row, column).text()
+                    if self.wire_findings_table.item(row, column) else "—"
+                    for column in range(4)
+                ]
+                if cells[0] == "Not available":
+                    details.append(
+                        "Wire-defect detection is not available in this build.\n"
+                        "A validated local wire-defect model is required before wire names, "
+                        "defect types or defect coordinates can be reported.\n"
+                        "No wire defect is inferred."
+                    )
+                else:
+                    details.append(
+                        f"Wire / location: {cells[0]}\n"
+                        f"Type of defect: {cells[1]}\n"
+                        f"Confidence: {cells[2]}\n"
+                        f"Image coordinates (x1, y1, x2, y2): {cells[3]}"
+                    )
+            self.wire_findings_text.setPlainText("\n\n".join(details))
 
     def _open_advanced_tool(self, index: int) -> None:
         if index in (1, 2):
@@ -2560,6 +3040,8 @@ class NewInspectionPage(QWidget):
         self.full_batch_button.setEnabled(count > 0)
         self.component_button.setEnabled(count > 0)
         self.vision_button.setEnabled(count > 0)
+        if hasattr(self, "blueprint_compare_button"):
+            self.blueprint_compare_button.setEnabled(count > 0)
         current_key = self._current_image_key()
         self.compare_button.setEnabled(
             bool(self.reference_path) and current_key in self.ocr_results_by_image
@@ -3261,7 +3743,7 @@ class NewInspectionPage(QWidget):
             self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
-                self._focus_section(7)
+                self._focus_section(6)
             self.info_label.setText(
                 f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
@@ -3376,53 +3858,80 @@ class NewInspectionPage(QWidget):
         return document
 
     def _result_html_body(self, image_key: str | None) -> str:
+        """Render plain text findings inside the single text area from PDF page 9."""
         if image_key is None:
-            return (
-                "<html><head><style>" + RESULT_HTML_STYLES + "</style></head><body>"
-                "<p class='muted'>Add a photograph to begin an inspection.</p></body></html>"
-            )
+            return "<html><body><p>Add a photograph to begin an inspection.</p></body></html>"
 
-        sections = []
-        sources = (
-            ("Reference comparison", self.comparison_output_by_image.get(image_key)),
-            ("Visual suggestions", self.component_output_by_image.get(image_key)),
-            ("Text read from the photo", self.ocr_html_by_image.get(image_key)),
-            ("Visual review", self.vision_review_html_by_image.get(image_key)),
-        )
-        for title, document in sources:
-            if document:
-                sections.append(
-                    "<h2>" + escape(title) + "</h2>"
-                    + self._html_body_fragment(document)
+        parts = ["<html><body>"]
+        ocr_text = str(self.ocr_text_by_image.get(image_key, "") or "").strip()
+        parts.append("<h3>Extracted text</h3>")
+        if ocr_text:
+            parts.append("<p>" + escape(ocr_text).replace("\n", "<br>") + "</p>")
+        else:
+            parts.append("<p>No text has been extracted from this photograph yet.</p>")
+
+        comparison = self.comparison_payload_by_image.get(image_key) or {}
+        if comparison:
+            summary = comparison.get("summary") or {}
+            matched = int(summary.get("matched_count", 0) or 0)
+            expected = int(summary.get("expected_count", 0) or 0)
+            unmatched = int(summary.get("unmatched_ocr_line_count", 0) or 0)
+            review = int(summary.get("review_count", 0) or 0)
+            parts.append("<h3>Reference comparison</h3>")
+            parts.append(
+                "<p>Matched labels: " + str(matched) + " / " + str(expected)
+                + "<br>Labels needing review: " + str(review)
+                + "<br>OCR lines not in the reference: " + str(unmatched) + "</p>"
+            )
+            for finding in comparison.get("results", []):
+                label = escape(str(finding.get("expected_label", "—")))
+                status = escape(str(finding.get("status", "—")))
+                lines = escape(", ".join(str(value) for value in finding.get("ocr_lines", [])) or "—")
+                parts.append(
+                    "<p>Expected label: " + label
+                    + "<br>Status: " + status
+                    + "<br>OCR text: " + lines
                 )
+                coordinates = []
+                for detail in finding.get("ocr_line_details", []):
+                    box = detail.get("box") or {}
+                    try:
+                        coordinates.append(
+                            "x=" + str(box["x"]) + ", y=" + str(box["y"])
+                            + ", width=" + str(box["width"])
+                            + ", height=" + str(box["height"])
+                        )
+                    except (KeyError, TypeError):
+                        continue
+                if coordinates:
+                    parts.append("<br>Image coordinates: " + escape("; ".join(coordinates)))
+                note = finding.get("note")
+                if note:
+                    parts.append("<br>" + escape(str(note)))
+                parts.append("</p>")
 
-        qc_payload = self.qc_review_payload_by_image.get(image_key)
-        if qc_payload:
-            summary = qc_payload.get("summary") or {}
-            total = int(summary.get("finding_count", 0) or 0)
-            reviewed = int(summary.get("reviewed_count", 0) or 0)
-            open_count = int(summary.get("open_count", max(0, total - reviewed)) or 0)
-            sections.insert(
-                0,
-                "<h2>Quality review</h2><p>" + escape(
-                    f"{total} prompt(s) · {reviewed} reviewed · {open_count} open."
-                ) + "</p>",
-            )
+            unmatched_lines = comparison.get("unmatched_ocr_lines") or []
+            if unmatched_lines:
+                parts.append(
+                    "<p>Other OCR text: "
+                    + escape(" | ".join(str(line) for line in unmatched_lines))
+                    + "</p>"
+                )
+        else:
+            parts.append("<h3>Reference comparison</h3><p>No reference comparison is saved yet.</p>")
 
-        if not sections:
-            sections.append(
-                "<p class='muted'>No inspection findings have been saved for this photo yet. "
-                "Read labels or compare against a reference to create review details.</p>"
+        suggestion_count = int(self.component_count_by_image.get(image_key, 0) or 0)
+        if suggestion_count:
+            parts.append(
+                "<p>Unconfirmed visual model suggestions: "
+                + str(suggestion_count) + "</p>"
             )
-        sections.append(
-            "<div class='warning'><b>Scope:</b> Current results cover visible label reading, "
-            "reference matching and optional component suggestions. Wire-defect detection is "
-            "not available in this build. These results do not verify physical connections or safety.</div>"
+        parts.append(
+            "<p>Wire-defect detection is unavailable until a validated local wire-defect model is installed. "
+            "A missing OCR label is a review prompt, not proof of a physical defect.</p>"
         )
-        return (
-            "<html><head><meta charset='utf-8'><style>" + RESULT_HTML_STYLES
-            + "</style></head><body>" + "".join(sections) + "</body></html>"
-        )
+        parts.append("</body></html>")
+        return "".join(parts)
 
     def _result_image_path(self, image_key: str) -> Path:
         source = Path(image_key)
@@ -3628,6 +4137,9 @@ class NewInspectionPage(QWidget):
             image_key,
             "<html><body><p>No text has been read from this photo yet.</p></body></html>",
         ))
+        if hasattr(self, "preview_ocr_text"):
+            extracted = self.ocr_text_by_image.get(image_key, "").strip()
+            self.preview_ocr_text.setText(extracted if extracted else "Your paragraph text")
         self.comparison_results.setHtml(self.comparison_output_by_image.get(
             image_key,
             "<html><body><p>No reference check is available for this photo yet.</p></body></html>",
