@@ -88,16 +88,15 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
             not page.feature_tabs.tabIcon(index).isNull()
             for index in range(page.feature_tabs.count())
         )
-        for button in (
-            page.add_button, page.phone_button, page.original_preview_button, page.marked_preview_button,
-            page.ocr_button, page.batch_ocr_button, page.full_batch_button,
-            page.reference_button, page.compare_button, page.qc_button,
-            page.qc_mark_reviewed_button, page.qc_reopen_button,
-            page.component_button, page.vision_button, page.vision_confirm_button,
-            page.vision_dismiss_button, page.vision_reopen_button,
-            page.export_pdf_button, page.export_json_button,
-        ):
-            assert not button.icon().isNull()
+        assert len(window.dashboard_page.home_tiles) == 4
+        assert "Documentation" in window.dashboard_page.home_tiles[0].text()
+        assert "GitHub" in window.dashboard_page.home_tiles[1].text()
+        assert page.add_button.icon().isNull()
+        assert page.phone_button.icon().isNull()
+        assert page.component_button.text() == "Scan for defects"
+        assert page.reference_photo_button.text() == "upload photo"
+        assert page.reference_button.text() == "upload csv file"
+        assert page.export_pdf_button.text() == "make a pdf report"
 
         window.toggle_sidebar()
         assert window.sidebar.width() == 58
@@ -194,13 +193,19 @@ def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp
         assert window.dashboard_page.recent_table.columnCount() == 6
 
         page = window.new_inspection_page
-        assert page.phone_button.text() == "Send from phone"
-        assert page.reference_photo_button.text() == "Upload reference photo"
+        assert page.phone_button.text() == "Upload image\nfrom camera / mobile photo\nShow QR code"
+        assert page.reference_photo_button.text() == "upload photo"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
         assert isinstance(page.workflow_scroll, main_window.QScrollArea)
         assert page.workflow_scroll.widgetResizable()
         assert page.workflow_scroll.widget() is page.workflow_canvas
+        assert page.workflow_scroll.isHidden()
+        assert isinstance(page.blueprint_scroll, main_window.QScrollArea)
+        assert set(page._blueprint_sections) == {
+            "upload", "preview", "defects", "defect_details", "reference",
+            "processing", "results", "text_values", "report",
+        }
         assert set(page._section_widgets) == set(range(9))
         assert set(page.workflow_buttons) == {
             "Upload photo", "Read all text", "Scan for defects",
@@ -245,7 +250,7 @@ def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp
         assert not page.qc_mark_reviewed_button.isEnabled()
         assert not page.qc_reopen_button.isEnabled()
         assert page.qc_review_table.columnCount() == 4
-        assert "YOLO first" in page.component_button.text()
+        assert page.component_button.text() == "Scan for defects"
         assert "Qwen3-VL" in page.vision_button.text()
         assert not page.vision_observation_selector.isEnabled()
         assert not page.vision_confirm_button.isEnabled()
