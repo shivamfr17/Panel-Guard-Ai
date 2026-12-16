@@ -86,8 +86,8 @@ def detect_components(
         import torch
     except ImportError as exc:
         raise RuntimeError(
-            "Ultralytics and its PyTorch dependency are not installed. "
-            "Install the approved local YOLO runtime first."
+            "The required YOLO runtime is incomplete. Run the project setup again or execute "
+            "'python -m pip install -r requirements.txt' in the project environment."
         ) from exc
 
     if not 0.0 < confidence_threshold < 1.0:
