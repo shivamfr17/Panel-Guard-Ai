@@ -191,7 +191,7 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert "font-size: 10pt" in window.styleSheet()
         assert "font-size: 19pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
-        assert window.dashboard_page.recent_table.columnCount() == 3
+        assert window.dashboard_page.recent_table.columnCount() == 6
 
         page = window.new_inspection_page
         assert page.phone_button.text() == "Send from phone"
@@ -309,7 +309,7 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
     try:
         window.navigate_to(1)
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text() == "New inspection"
+        assert window.topbar_title.text().startswith("WORKSPACE  /  NEW INSPECTION")
         assert window.nav_buttons[1].isChecked()
         assert sum(button.isChecked() for button in window.nav_buttons.values()) == 1
 
