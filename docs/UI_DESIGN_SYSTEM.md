@@ -17,7 +17,7 @@ The existing application navigation, History and Settings remain available outsi
 1. **Upload image** — two large choices only: upload an image from the local device, or upload a camera/mobile photo using the QR code.
 2. **Image preview** — show the uploaded image large and centred, with zoom in/out. Show the paragraph/OCR text below it. Place **Read text (OCR)** and **Compare with reference** below the image. Keep these as simple actions, not extra cards.
 3. **Defects** — one large, zoomable image preview with a simple **Suggest components** action. Show that component proposals are unverified candidates and that wire-defect scanning is unavailable until a validated wire-damage model is installed. Draw only genuine candidate overlays and label them accurately.
-4. **Defect details** — one text area containing the defect location, affected wire, defect type and coordinates. When the validated wire model is unavailable, state that honestly; do not invent a detection or coordinates.
+4. **Defect details** — one text area containing any unverified component-candidate label, model proposal score and image coordinates. State that no validated wire-defect model is available; do not present candidate labels as wire damage or confirmed defects.
 5. **Reference inspection** — two upload choices only: upload reference photo and upload CSV file.
 6. **Processing** — one large processing area with the processing state and progress. Show the local processing/GPU state here rather than adding extra status cards.
 7. **Result** — one large annotated output image. Green boxes indicate OCR labels matched to the reference; red boxes indicate labels not in the reference; orange boxes indicate uncertain labels that need manual review.
