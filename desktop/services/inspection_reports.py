@@ -372,7 +372,7 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
     filename = escape(str(photo.get("filename") or f"Photograph {index}"))
     dimensions = photo.get("dimensions") or {}
     dimension_text = (
-        f"{dimensions.get('width')} � {dimensions.get('height')} px"
+        f"{dimensions.get('width')} × {dimensions.get('height')} px"
         if dimensions else "Not available"
     )
     size = photo.get("file_size_bytes")
@@ -380,7 +380,7 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
     html = [
         "<section class='photo'>",
         f"<h2>{index}. {filename}</h2>",
-        f"<p class='muted'>{escape(dimension_text)} � {escape(size_text)}</p>",
+        f"<p class='muted'>{escape(dimension_text)} · {escape(size_text)}</p>",
     ]
     source_path = Path(str(photo.get("_source_path") or ""))
     overlay_path = Path(str(photo.get("_comparison_overlay_path") or ""))
@@ -390,13 +390,13 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
     if overlay_path.is_file():
         html.append("<p><b>Colour-coded comparison photo</b></p>")
         html.append(f"<img class='overlay-image' src='{escape(overlay_path.as_uri())}'>")
-        html.append("<p class='muted'>Green: matched � Red: OCR text not in list � Orange: check reading.</p>")
+        html.append("<p class='muted'>Green: matched · Red: OCR text not in list · Orange: check reading.</p>")
 
     ocr = photo.get("ocr")
     if ocr:
         html.append("<h3>Text recognition (OCR)</h3>")
         html.append(
-            f"<p><b>{int(ocr.get('word_count', 0) or 0)}</b> words read � "
+            f"<p><b>{int(ocr.get('word_count', 0) or 0)}</b> words read · "
             f"{escape(str(ocr.get('engine') or 'OCR'))} "
             f"{escape(str(ocr.get('engine_version') or ''))}</p>"
         )
@@ -412,16 +412,16 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
         summary = reference.get("summary") or {}
         html.append("<h3>Reference check</h3>")
         html.append(
-            f"<p>{int(summary.get('matched_count', 0) or 0)} found � "
-            f"{int(summary.get('review_count', 0) or 0)} to review � "
+            f"<p>{int(summary.get('matched_count', 0) or 0)} found · "
+            f"{int(summary.get('review_count', 0) or 0)} to review · "
             f"{int(summary.get('expected_count', 0) or 0)} expected</p>"
         )
         html.append("<table><tr><th>Expected label</th><th>Result</th><th>OCR text</th></tr>")
         for item in reference.get("results") or []:
             found = item.get("status") == "MATCHED"
-            result_text = "Found in OCR" if found else "Not found � check photograph"
+            result_text = "Found in OCR" if found else "Not found — check photograph"
             result_class = "good" if found else "review"
-            lines = " / ".join(str(value) for value in (item.get("ocr_lines") or [])) or "�"
+            lines = " / ".join(str(value) for value in (item.get("ocr_lines") or [])) or "—"
             html.append(
                 "<tr><td>" + escape(str(item.get("expected_label", ""))) +
                 "</td><td class='" + result_class + "'>" + escape(result_text) +
@@ -434,12 +434,12 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
     qc_review = photo.get("qc_review")
     if qc_review:
         qc_summary = qc_review.get("summary") or {}
-        html.append("<h3>Deterministic QC review � prompts for human review</h3>")
+        html.append("<h3>Deterministic QC review — prompts for human review</h3>")
         html.append(
-            f"<p>{int(qc_summary.get('finding_count', 0) or 0)} review prompt(s) � "
-            f"{int(qc_summary.get('reviewed_count', 0) or 0)} reviewed � "
-            f"{int(qc_summary.get('open_count', 0) or 0)} open � "
-            f"{int(qc_summary.get('low_confidence_word_count', 0) or 0)} low-score OCR word(s) � "
+            f"<p>{int(qc_summary.get('finding_count', 0) or 0)} review prompt(s) · "
+            f"{int(qc_summary.get('reviewed_count', 0) or 0)} reviewed · "
+            f"{int(qc_summary.get('open_count', 0) or 0)} open · "
+            f"{int(qc_summary.get('low_confidence_word_count', 0) or 0)} low-score OCR word(s) · "
             f"{int(qc_summary.get('reference_labels_not_found', 0) or 0)} expected label(s) not found</p>"
         )
         qc_findings = qc_review.get("findings") or []
@@ -465,7 +465,7 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
 
     vision = photo.get("vision_review")
     if vision:
-        html.append("<h3>Qwen3-VL visual review � human review required</h3>")
+        html.append("<h3>Qwen3-VL visual review — human review required</h3>")
         html.append(
             "<p>" + escape(str(vision.get("summary") or "No summary returned.")) + "</p>"
         )
@@ -506,7 +506,7 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
     components = photo.get("component_suggestions")
     if components:
         proposals = components.get("proposals") or []
-        html.append("<h3>Component suggestions � human review required</h3>")
+        html.append("<h3>Component suggestions — human review required</h3>")
         if proposals:
             html.append("<table><tr><th>Suggested component</th><th>Model phrase</th><th>Score</th></tr>")
             for item in proposals:
@@ -556,7 +556,7 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         "</style></head><body>",
         "<h1>Panel Guard AI</h1>",
         "<h2>Inspection report: " + title + "</h2>",
-        "<p class='muted'>Generated " + generated + " � Status: " +
+        "<p class='muted'>Generated " + generated + " · Status: " +
         escape(str(inspection.get("status") or "UNKNOWN")) + "</p>",
     ]
     reference_document = report.get("reference_document")
@@ -564,29 +564,29 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         html.append(
             "<p class='muted'><b>Reference document:</b> " +
             escape(str(reference_document.get("original_filename") or reference_document.get("stored_filename") or "Saved reference")) +
-            " � " + str(int(reference_document.get("label_count", 0) or 0)) +
-            " labels � SHA-256 " + escape(str(reference_document.get("sha256") or "")) +
+            " · " + str(int(reference_document.get("label_count", 0) or 0)) +
+            " labels · SHA-256 " + escape(str(reference_document.get("sha256") or "")) +
             "</p>"
         )
     html.extend([
-        "<div class='summary'><b>Quick result � read this first</b><br>",
-        f"{int(summary.get('labels_found_in_ocr', 0) or 0)} expected labels matched � ",
+        "<div class='summary'><b>Quick result — read this first</b><br>",
+        f"{int(summary.get('labels_found_in_ocr', 0) or 0)} expected labels matched · ",
         f"{int(summary.get('labels_to_review', 0) or 0)} expected labels need checking.<br>",
-        "<b>Photo colours:</b> Green = matched text � Red = OCR text not in reference � Orange = uncertain OCR reading.",
+        "<b>Photo colours:</b> Green = matched text · Red = OCR text not in reference · Orange = uncertain OCR reading.",
         "<br><i>These are text-comparison results only, not confirmation of physical wiring.</i></div>",
         "<div class='summary'><b>Technical details</b><br>",
-        f"Photographs: {int(summary.get('photograph_count', 0) or 0)} � ",
-        f"OCR completed: {int(summary.get('ocr_completed_count', 0) or 0)} � ",
+        f"Photographs: {int(summary.get('photograph_count', 0) or 0)} · ",
+        f"OCR completed: {int(summary.get('ocr_completed_count', 0) or 0)} · ",
         f"Words read: {int(summary.get('total_words_read', 0) or 0)}<br>",
-        f"Reference checks: {int(summary.get('reference_checks_completed', 0) or 0)} � ",
-        f"Labels found: {int(summary.get('labels_found_in_ocr', 0) or 0)} � ",
+        f"Reference checks: {int(summary.get('reference_checks_completed', 0) or 0)} · ",
+        f"Labels found: {int(summary.get('labels_found_in_ocr', 0) or 0)} · ",
         f"Labels to review: {int(summary.get('labels_to_review', 0) or 0)}<br>",
-        f"Component scans: {int(summary.get('component_scans_completed', 0) or 0)} � ",
-        f"Suggestions: {int(summary.get('component_suggestions', 0) or 0)} � ",
+        f"Component scans: {int(summary.get('component_scans_completed', 0) or 0)} · ",
+        f"Suggestions: {int(summary.get('component_suggestions', 0) or 0)} · ",
         f"Visual AI reviews: {int(summary.get('vision_reviews_completed', 0) or 0)}<br>",
-        f"QC review photos: {int(summary.get('qc_photos_reviewed', 0) or 0)} � ",
-        f"QC prompts: {int(summary.get('qc_review_findings', 0) or 0)} � ",
-        f"Reviewed: {int(summary.get('qc_reviewed_findings', 0) or 0)} � ",
+        f"QC review photos: {int(summary.get('qc_photos_reviewed', 0) or 0)} · ",
+        f"QC prompts: {int(summary.get('qc_review_findings', 0) or 0)} · ",
+        f"Reviewed: {int(summary.get('qc_reviewed_findings', 0) or 0)} · ",
         f"Open: {int(summary.get('qc_open_findings', 0) or 0)}",
         "</div>",
     ])
@@ -598,9 +598,9 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         reference_total = int(batch_summary.get("comparison_attempted_count", 0) or 0)
         html.extend([
             "<div class='summary'><b>Last full-batch processing run</b><br>",
-            f"OCR: {int(batch_summary.get('ocr_success_count', 0) or 0)}/{total} � ",
-            f"Reference: {int(batch_summary.get('comparison_success_count', 0) or 0)}/{reference_total} � ",
-            f"QC: {int(batch_summary.get('qc_success_count', 0) or 0)}/{total} � ",
+            f"OCR: {int(batch_summary.get('ocr_success_count', 0) or 0)}/{total} · ",
+            f"Reference: {int(batch_summary.get('comparison_success_count', 0) or 0)}/{reference_total} · ",
+            f"QC: {int(batch_summary.get('qc_success_count', 0) or 0)}/{total} · ",
             f"Photos with issues: {int(batch_summary.get('photo_with_stage_errors_count', 0) or 0)}",
             "</div>",
         ])
@@ -694,8 +694,8 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
         f"<td class='metric'><b class='metric-value'>{review}</b><br>Labels to check</td>",
         f"<td class='metric'><b class='metric-value'>{int(summary.get('vision_observations_confirmed', 0) or 0)}/{int(summary.get('vision_observations', 0) or 0)}</b><br>Visual observations confirmed</td>",
         "</tr></table>",
-        "<p><b>Photo colours:</b> <span class='good'>Green = matched label</span> � "
-        "<span class='bad'>Red = OCR text not in reference</span> � "
+        "<p><b>Photo colours:</b> <span class='good'>Green = matched label</span> · "
+        "<span class='bad'>Red = OCR text not in reference</span> · "
         "<span class='review'>Orange = uncertain OCR reading</span>.</p>",
         "<p class='muted'>A missing label is a prompt to inspect the photo, not proof that a wire or component is absent.</p></div>",
     ]
@@ -736,8 +736,8 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
             ref_summary = reference.get("summary") or {}
             html.append("<h3>Expected label check</h3>")
             html.append(
-                f"<p>{int(ref_summary.get('matched_count', 0) or 0)} matched � "
-                f"{int(ref_summary.get('review_count', 0) or 0)} need checking � "
+                f"<p>{int(ref_summary.get('matched_count', 0) or 0)} matched · "
+                f"{int(ref_summary.get('review_count', 0) or 0)} need checking · "
                 f"{int(ref_summary.get('expected_count', 0) or 0)} expected.</p>"
             )
             html.append("<table><tr><th>Expected label</th><th>Result</th><th>OCR text and image coordinates</th><th>What to do</th></tr>")
@@ -801,7 +801,7 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
         component_data = photo.get("component_suggestions") or {}
         proposals = component_data.get("proposals") or []
         if proposals:
-            html.append("<h3>Visual suggestions � confirm each on the original photo</h3>")
+            html.append("<h3>Visual suggestions — confirm each on the original photo</h3>")
             html.append("<table><tr><th>ID</th><th>Suggested component</th><th>Model phrase</th><th>Image coordinates (x1, y1, x2, y2)</th><th>Review</th></tr>")
             for proposal_index, proposal in enumerate(proposals, start=1):
                 coordinates = [proposal.get(key) for key in ("x1", "y1", "x2", "y2")]
@@ -824,7 +824,7 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
             html.append(
                 "<p><b>Additional review prompts:</b> "
                 + str(int(qc_summary.get("finding_count", 0) or 0))
-                + " total � " + str(int(qc_summary.get("open_count", 0) or 0))
+                + " total · " + str(int(qc_summary.get("open_count", 0) or 0))
                 + " still open.</p>"
             )
 
@@ -835,8 +835,8 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
             html.append(
                 "<p>" + escape(str(vision.get("summary") or "No summary returned.")) + "</p>"
                 + "<p><b>Human review:</b> "
-                + str(int(vision_summary.get("confirmed", 0) or 0)) + " confirmed � "
-                + str(int(vision_summary.get("dismissed", 0) or 0)) + " dismissed � "
+                + str(int(vision_summary.get("confirmed", 0) or 0)) + " confirmed · "
+                + str(int(vision_summary.get("dismissed", 0) or 0)) + " dismissed · "
                 + str(int(vision_summary.get("open", 0) or 0)) + " open.</p>"
             )
             observations = vision.get("observations") or []

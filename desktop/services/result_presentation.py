@@ -201,7 +201,7 @@ def render_comparison_result_html(
         body += "<h3>Expected labels</h3><table><tr><th>Label in your file</th><th>Result</th><th>Text and image coordinates</th><th>What to do</th></tr>"
         for row in rows:
             found = str(row.get("status", "")) == "MATCHED"
-            label = "MATCHED � found in photo text" if found else "CHECK � not read clearly"
+            label = "MATCHED — found in photo text" if found else "CHECK — not read clearly"
             css = "good" if found else "review"
             matched_positions = []
             for detail in row.get("ocr_line_details") or []:
@@ -306,12 +306,12 @@ def render_component_result_html(
         for index, item in enumerate(proposals, start=1):
             if isinstance(item, dict):
                 name = item.get("display_name", "Unknown component")
-                phrase = item.get("predicted_phrase") or item.get("class_name") or detector_name or "�"
+                phrase = item.get("predicted_phrase") or item.get("class_name") or detector_name or "—"
                 confidence = item.get("confidence")
                 coordinates = [item.get(key) for key in ("x1", "y1", "x2", "y2")]
             else:
                 name = getattr(item, "display_name", "Unknown component")
-                phrase = getattr(item, "predicted_phrase", "") or getattr(item, "class_name", "") or detector_name or "�"
+                phrase = getattr(item, "predicted_phrase", "") or getattr(item, "class_name", "") or detector_name or "—"
                 confidence = getattr(item, "confidence", None)
                 coordinates = [getattr(item, key, None) for key in ("x1", "y1", "x2", "y2")]
             try:

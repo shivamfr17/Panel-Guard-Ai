@@ -63,14 +63,14 @@ def test_result_panels_use_readable_dark_theme_colours():
 
     # The HTML is shown inside dark QTextEdit widgets. Keep all shared result
     # panels on the dark palette so CSS does not force navy text onto charcoal.
-    assert "color: #E8EDF3" in STYLES
-    assert "background-color: #303030" in STYLES
-    assert "h2 { color: #FFFFFF" in STYLES
-    assert "th, td { color: #E8EDF3" in STYLES
-    assert ".muted { color: #BBC6D2" in STYLES
-    assert ".good { color: #82D6A8" in STYLES
-    assert ".review { color: #F0C36D" in STYLES
-    assert ".bad { color: #FF918A" in STYLES
+    assert "color: #E5EAF0" in STYLES
+    assert "background-color: #1C2026" in STYLES
+    assert "h2 { color: #F3F6F8" in STYLES
+    assert "th, td { color: #DCE2E8" in STYLES
+    assert ".muted { color: #A6B0BB" in STYLES
+    assert ".good { color: #72D49B" in STYLES
+    assert ".review { color: #F0BD5B" in STYLES
+    assert ".bad { color: #FF8585" in STYLES
 
     ocr_html = render_ocr_result_html({
         "text": "K1 13",
@@ -81,8 +81,8 @@ def test_result_panels_use_readable_dark_theme_colours():
 
     for html in (ocr_html, comparison_html, component_html):
         assert "<style>" in html
-        assert "color: #E8EDF3" in html
-        assert "background-color: #303030" in html
+        assert "color: #E5EAF0" in html
+        assert "background-color: #1C2026" in html
 
 
 def test_component_result_explains_when_no_suggestions_are_returned():
