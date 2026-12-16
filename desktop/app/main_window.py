@@ -1173,9 +1173,9 @@ class NewInspectionPage(QWidget):
         workflow_actions = (
             ("Photos", 0, "image"),
             ("Read labels", 1, "scan-text"),
-            ("Compare reference", 2, "file-spreadsheet"),
-            ("Review findings", 3, "clipboard-check"),
-            ("Export report", 6, "file-text"),
+            ("Compare", 2, "file-spreadsheet"),
+            ("Review", 3, "clipboard-check"),
+            ("Report", 6, "file-text"),
         )
         self.workflow_buttons = {}
         for label, page_index, icon_name in workflow_actions:
@@ -1193,13 +1193,14 @@ class NewInspectionPage(QWidget):
         self.wire_mode_button.setToolTip(
             "Wire-damage detection is not available yet because this project does not have a validated wire-defect model."
         )
-        workflow_bar.addWidget(self.wire_mode_button)
+        self.wire_mode_button.setMaximumWidth(260)
         self.advanced_tools = QComboBox()
         self.advanced_tools.addItems(["More tools…", "Component suggestions", "Local visual AI"])
         self.advanced_tools.setToolTip("Optional model-assisted tools. Their output always needs human review.")
         self.advanced_tools.currentIndexChanged.connect(self._open_advanced_tool)
         workflow_bar.addWidget(self.advanced_tools)
         root.addLayout(workflow_bar)
+        root.addWidget(self.wire_mode_button, 0, Qt.AlignmentFlag.AlignLeft)
 
         def feature_page(title: str, description: str):
             page = QWidget()
