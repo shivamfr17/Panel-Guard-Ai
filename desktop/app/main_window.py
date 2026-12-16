@@ -2507,7 +2507,7 @@ class NewInspectionPage(QWidget):
         upload_row = QHBoxLayout()
         upload_row.setSpacing(22)
         upload_row.addStretch(1)
-        self.add_button.setText("Choose photos\\nfrom this computer\\nJPG · PNG · WEBP · BMP")
+        self.add_button.setText("Choose photos\nfrom this computer\nJPG · PNG · WEBP · BMP")
         self.add_button.setToolTip("Open the file picker and import one or more panel photographs.")
         self.add_button.setIcon(QIcon())
         self.add_button.setStyleSheet(tile_style)
@@ -2516,7 +2516,7 @@ class NewInspectionPage(QWidget):
         self.add_button.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.phone_button.setText("Send from phone\\nScan a QR code\\nSame Wi-Fi network")
+        self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
         self.phone_button.setToolTip("Open a temporary QR connection for transferring photos from your phone.")
         self.phone_button.setIcon(QIcon())
         self.phone_button.setStyleSheet(tile_style)
@@ -4679,7 +4679,7 @@ class NewInspectionPage(QWidget):
             extracted = self.ocr_text_by_image.get(image_key, "").strip()
             self.preview_ocr_text.setText(
                 extracted if extracted else
-                "No OCR result yet.\\n\\nChoose “Read text (OCR)” to extract visible labels from this photograph. "
+                "No OCR result yet.\n\nChoose “Read text (OCR)” to extract visible labels from this photograph. "
                 "The original image remains unchanged."
             )
         self._sync_preview_photo_selector()
