@@ -30,7 +30,7 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 
 ## The inspection workflow
 
-1. **Photos** — enter an inspection name, add photographs and select the image you want to preview. The original image is preserved; marked results are shown when available.
+1. **Photos** — enter an inspection name, add photographs from the PC, or choose **Send from phone** to transfer them over the same Wi-Fi network. The original image is preserved; marked results are shown when available.
 2. **Read labels** — run OCR on the selected photo, all photos or the full available workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
 3. **Compare** — choose a CSV/Excel label list and compare the OCR output. Green means matched, red means not in the reference and orange means uncertain.
 4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
@@ -39,6 +39,16 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 Use **More tools** for optional component suggestions and local visual AI. Component boxes are candidate regions, not confirmed detections. Local visual AI requires Ollama and the exact local `qwen3-vl:2b` model. These tools always require human review.
 
 **Wire condition detection is not available yet.** The current project does not have a validated wire-defect model, so the interface marks this mode as planned rather than presenting OCR or general component detection as wire-damage detection.
+
+## Send photographs from a phone
+
+1. Open **New inspection → Photos** on the desktop and choose **Send from phone**. A temporary receiver starts and displays a QR code.
+2. Connect the phone and PC to the same trusted private Wi-Fi network. Scan the QR code with the phone camera, or copy the displayed link into the phone browser.
+3. Select one or more JPG, JPEG, PNG, WEBP or BMP photographs on the phone and tap **Send selected photos**.
+4. Successfully received photographs appear in the desktop photo list and are saved in the current inspection. You can send more while the connection window remains open.
+5. Choose **Stop connection** or close the window when finished. The receiver and its temporary token are stopped.
+
+Transfers happen directly between the phone and desktop on the local network; photos are not sent to a cloud service. Each photo is limited to 40 MB and is validated as an image before import. Use only a trusted private Wi-Fi network: the temporary local link is not encrypted, and anyone who obtains the link while the receiver is running could upload into that inspection. Windows may ask to allow Panel Guard AI through the private-network firewall; allow private networks only. The phone and PC must be on the same reachable network, not an isolated guest Wi-Fi.
 
 ## Recommended simple workflow
 
