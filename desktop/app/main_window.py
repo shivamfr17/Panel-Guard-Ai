@@ -152,7 +152,7 @@ def set_button_icon(
 
 APP_STYLE = """
 QMainWindow, QWidget#root { background: #F1F5F9; color: #111827; }
-QWidget { background-color: #F1F5F9; color: #111827; font-family: "Segoe UI", Arial, sans-serif; font-size: 9.5pt; }
+QWidget { background-color: #F1F5F9; color: #111827; font-family: "Segoe UI", Arial, sans-serif; font-size: 10pt; }
 QLabel { background: transparent; }
 QScrollArea#workspace_scroll_area { background: #F1F5F9; border: none; }
 QScrollArea#workspace_scroll_area > QWidget > QWidget { background: #F1F5F9; }
