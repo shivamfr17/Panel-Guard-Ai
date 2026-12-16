@@ -200,7 +200,7 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert "font-size: 10pt" in window.styleSheet()
         assert "font-size: 20pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
-        assert window.dashboard_page.recent_table.columnCount() == 5
+        assert window.dashboard_page.recent_table.columnCount() == 6
 
         page = window.new_inspection_page
         assert page.phone_button.text() == "Send from phone"
