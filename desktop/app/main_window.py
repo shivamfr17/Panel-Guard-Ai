@@ -197,7 +197,7 @@ QTabWidget::pane { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius
 QTabBar::tab { background: #E2E8F0; color: #475569; padding: 8px 12px; margin-right: 2px; border: 1px solid #CBD5E1; border-bottom: none; border-top-left-radius: 4px; border-top-right-radius: 4px; font-size: 8.5pt; }
 QTabBar::tab:selected { background: #FFFFFF; color: #0F172A; font-weight: 700; }
 QLabel#status { color: #334155; padding: 6px 10px; background: #FFFFFF; border-top: 1px solid #CBD5E1; font-size: 8pt; }
-QLabel#status_dot { color: #0D9488; font-weight: 800; }
+QLabel#status_dot { color: #64748B; font-weight: 800; }
 QFrame#telemetry_strip { background: #FFFFFF; border-top: 1px solid #CBD5E1; }
 QStatusBar { background: #FFFFFF; border: none; }
 QLabel#mono { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8.5pt; }
@@ -365,6 +365,9 @@ class MetricCard(QFrame):
         layout.addWidget(heading)
         layout.addWidget(self.value_label)
         layout.addWidget(self.note_label)
+        if callable(on_click):
+            for child in (heading, self.value_label, self.note_label):
+                child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def update_value(self, value: str, note: str) -> None:
         self.value_label.setText(value)
@@ -1039,8 +1042,8 @@ class HardwareDiagnosticsPage(QWidget):
             )
             ai_details.append(f"{label}: {check.status}")
 
-        ai_state = f"{ready_count}/2 OPTIONAL READY" if ready_count else "OPTIONAL"
-        self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 2 else "warning")
+        ai_state = f"{ready_count}/3 OPTIONAL READY"
+        self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 3 else "warning")
         self.diagnostics_updated.emit(report, checks)
         self.details.setPlainText("\n".join(lines))
 
