@@ -793,7 +793,8 @@ class DashboardPage(QWidget):
         home_layout.addLayout(tiles)
         home_layout.addStretch(1)
 
-        workflow_panel = QFrame()
+        self.home_workflow_panel = QFrame()
+        workflow_panel = self.home_workflow_panel
         workflow_panel.setObjectName("home_workflow_panel")
         workflow_panel.setFixedHeight(176)
         workflow_layout = QVBoxLayout(workflow_panel)
