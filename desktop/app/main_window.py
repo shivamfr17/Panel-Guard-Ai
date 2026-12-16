@@ -1038,8 +1038,9 @@ class NewInspectionPage(QWidget):
             ("Read labels", 1, "scan-text"),
             ("Compare", 2, "file-spreadsheet"),
             ("Review", 3, "clipboard-check"),
-            ("Results", 6, "scan-line"),
-            ("Report", 7, "file-text"),
+            ("Wire defects", 6, "scan-line"),
+            ("Results", 7, "scan-line"),
+            ("Report", 8, "file-text"),
         )
         self.workflow_buttons = {}
         for label, page_index, icon_name in workflow_actions:
@@ -1051,20 +1052,12 @@ class NewInspectionPage(QWidget):
             )
             workflow_bar.addWidget(action)
             self.workflow_buttons[label] = action
-        self.wire_mode_button = QPushButton("Wire condition · planned")
-        self.wire_mode_button.setObjectName("secondary")
-        self.wire_mode_button.setEnabled(False)
-        self.wire_mode_button.setToolTip(
-            "Wire-damage detection is not available yet because this project does not have a validated wire-defect model."
-        )
-        self.wire_mode_button.setMaximumWidth(260)
         self.advanced_tools = QComboBox()
         self.advanced_tools.addItems(["More tools…", "Component suggestions", "Local visual AI"])
         self.advanced_tools.setToolTip("Optional model-assisted tools. Their output always needs human review.")
         self.advanced_tools.currentIndexChanged.connect(self._open_advanced_tool)
         workflow_bar.addWidget(self.advanced_tools)
         root.addLayout(workflow_bar)
-        root.addWidget(self.wire_mode_button, 0, Qt.AlignmentFlag.AlignLeft)
 
         def feature_page(title: str, description: str):
             page = QWidget()
@@ -1421,7 +1414,41 @@ class NewInspectionPage(QWidget):
         tab = self.feature_tabs.addTab(vision_page, "06  Visual AI")
         self.feature_tabs.setTabIcon(tab, app_icon("brain-circuit", 18))
 
-        # 7. Consolidated result screen with the annotated photo and saved findings.
+        # 7. Wire inspection has a dedicated page; the detector remains unavailable until validated weights exist.
+        wire_page, wire_layout = feature_page(
+            "Wire defect inspection",
+            "Choose this mode to inspect wires for cracks, cuts or disconnections."
+        )
+        wire_panel, wire_panel_layout = make_panel(
+            "Wire condition scan",
+            "This mode is reserved for a validated wire-defect detector."
+        )
+        wire_status = QLabel(
+            "Wire-defect detection is not available in this build. No validated defect model is installed, "
+            "so the app will not label wires as cracked, cut or disconnected."
+        )
+        wire_status.setWordWrap(True)
+        wire_status.setObjectName("muted")
+        wire_panel_layout.addWidget(wire_status)
+        self.wire_scan_button = QPushButton("Wire scan unavailable")
+        self.wire_scan_button.setObjectName("secondary")
+        self.wire_scan_button.setEnabled(False)
+        self.wire_scan_button.setToolTip(
+            "A validated, locally installed wire-defect model is required before this scan can run."
+        )
+        wire_panel_layout.addWidget(self.wire_scan_button, 0, Qt.AlignmentFlag.AlignLeft)
+        wire_hint = QLabel(
+            "You can still use Compare for reference-label checking. It compares OCR text and does not verify physical connections."
+        )
+        wire_hint.setWordWrap(True)
+        wire_hint.setObjectName("muted")
+        wire_panel_layout.addWidget(wire_hint)
+        wire_layout.addWidget(wire_panel)
+        wire_layout.addStretch(1)
+        tab = self.feature_tabs.addTab(wire_page, "07  Wire defects")
+        self.feature_tabs.setTabIcon(tab, app_icon("scan-line", 18))
+
+        # 8. Consolidated result screen with the annotated photo and saved findings.
         result_page, result_layout = feature_page(
             "Inspection results", "Review the marked image and saved findings for the selected photograph."
         )
@@ -1503,10 +1530,10 @@ class NewInspectionPage(QWidget):
         result_note.setObjectName("muted")
         result_note.setWordWrap(True)
         result_layout.addWidget(result_note)
-        tab = self.feature_tabs.addTab(result_page, "07  Results")
+        tab = self.feature_tabs.addTab(result_page, "08  Results")
         self.feature_tabs.setTabIcon(tab, app_icon("scan-line", 18))
 
-        # 8. Reports are kept on their own page, away from inspection actions.
+        # 9. Reports are kept on their own page, away from inspection actions.
         reports_page, reports_layout = feature_page(
             "Export reports", "Create a report from results already saved for this inspection."
         )
@@ -1523,14 +1550,14 @@ class NewInspectionPage(QWidget):
         add_feature_action(reports_layout, self.export_pdf_button, "A photo-first report with a plain-language summary.")
         add_feature_action(reports_layout, self.export_json_button, "A detailed machine-readable inspection record.")
         reports_layout.addStretch(1)
-        tab = self.feature_tabs.addTab(reports_page, "08  Reports")
+        tab = self.feature_tabs.addTab(reports_page, "09  Reports")
         self.feature_tabs.setTabIcon(tab, app_icon("file-text", 18))
 
         self.feature_tabs.tabBar().setVisible(False)
         root.addWidget(self.feature_tabs, 1)
 
         self.info_label = QLabel(
-            "Available now: label reading, reference comparison and human review. Wire-condition detection is planned and is not yet supported."
+            "Available now: label reading, reference comparison and human review. Wire-defect scanning has its own page and remains unavailable until a validated detector is installed."
         )
         self.info_label.setObjectName("muted")
         self.info_label.setWordWrap(True)
@@ -2403,7 +2430,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(6)
+                self.feature_tabs.setCurrentIndex(7)
 
             self._update_photo_state()
             summary = batch.get("summary") or {}
@@ -2480,7 +2507,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(6)
+                self.feature_tabs.setCurrentIndex(7)
             self._update_photo_state()
 
             succeeded = int(batch.get("success_count", 0))
@@ -2586,7 +2613,7 @@ class NewInspectionPage(QWidget):
             self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
-                self.feature_tabs.setCurrentIndex(6)
+                self.feature_tabs.setCurrentIndex(7)
             self.info_label.setText(
                 f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
@@ -2687,7 +2714,7 @@ class NewInspectionPage(QWidget):
                 self.preview_mode = "marked"
                 self.show_preview(item)
                 self._display_qc_review(image_key, None)
-            self.feature_tabs.setCurrentIndex(6)
+            self.feature_tabs.setCurrentIndex(7)
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Comparison could not run", str(exc))

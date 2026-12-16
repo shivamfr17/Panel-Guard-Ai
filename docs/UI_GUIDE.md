@@ -31,8 +31,9 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 2. **Read labels** — run OCR on the selected photo, all photos or the full available workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
 3. **Compare** — choose a CSV/Excel label list and compare the OCR output. Green means matched, red means not in the reference and orange means uncertain.
 4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
-5. **Results** — view the annotated photo, reference summary, component suggestions and saved findings for the selected photograph. The result image also supports zoom, rotation and panning.
-6. **Report** — save a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
+5. **Wire defects** — open a dedicated page for wire-condition inspection. The scan remains unavailable until a validated defect detector is installed.
+6. **Results** — view the annotated photo, reference summary, component suggestions and saved findings for the selected photograph. The result image also supports zoom, rotation and panning.
+7. **Report** — save a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
 
 Use **More tools** for optional component suggestions and local visual AI. Component boxes are candidate regions, not confirmed detections. Local visual AI requires Ollama and the exact local `qwen3-vl:2b` model. These tools always require human review.
 
@@ -55,8 +56,9 @@ Transfers happen directly between the phone and desktop on the local network; ph
 3. If you have an approved CSV/XLSX list, choose **Compare**, select the file and run comparison.
 4. Choose **Review** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
 5. Use **More tools** only if the optional local model dependencies have been installed and are ready.
-6. Choose **Results** to review the annotated image, counts, component suggestions and coordinates.
-7. Choose **Report** and export the PDF or JSON record.
+6. Open **Wire defects** to see whether the validated wire-condition scan is available in this build.
+7. Choose **Results** to review the annotated image, counts, component suggestions and coordinates.
+8. Choose **Report** and export the PDF or JSON record.
 
 ## Resume a saved inspection
 

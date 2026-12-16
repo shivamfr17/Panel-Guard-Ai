@@ -196,22 +196,29 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert page.phone_button.text() == "Send from phone"
         assert page.feature_tabs.count() == 8
         assert page.feature_tabs.tabBar().isHidden()
-        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Results", "Report"}
-        assert not page.wire_mode_button.isEnabled()
+        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Wire defects", "Results", "Report"}
+        assert not page.wire_scan_button.isEnabled()
         assert page.advanced_tools.count() == 3
         page.workflow_buttons["Read labels"].click()
         assert page.feature_tabs.currentIndex() == 1
         page.workflow_buttons["Compare"].click()
         assert page.feature_tabs.currentIndex() == 2
+        page.workflow_buttons["Wire defects"].click()
+        assert page.feature_tabs.currentIndex() == 6
+        page.workflow_buttons["Results"].click()
+        assert page.feature_tabs.currentIndex() == 7
+        page.workflow_buttons["Report"].click()
+        assert page.feature_tabs.currentIndex() == 8
         page.advanced_tools.setCurrentIndex(1)
         assert page.feature_tabs.currentIndex() == 4
         assert page.advanced_tools.currentIndex() == 0
         page.advanced_tools.setCurrentIndex(2)
         assert page.feature_tabs.currentIndex() == 5
         assert page.advanced_tools.currentIndex() == 0
-        assert [page.feature_tabs.tabText(i) for i in range(8)] == [
+        assert [page.feature_tabs.tabText(i) for i in range(9)] == [
             "01  Photos", "02  OCR", "03  Reference", "04  Review",
-            "05  Components", "06  Visual AI", "07  Results", "08  Reports",
+            "05  Components", "06  Visual AI", "07  Wire defects",
+            "08  Results", "09  Reports",
         ]
         assert page.file_list.count() == 0
         assert not page.ocr_button.isEnabled()
