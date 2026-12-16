@@ -452,6 +452,13 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
         assert window.nav_buttons[1].isChecked()
         assert sum(button.isChecked() for button in window.nav_buttons.values()) == 1
 
+        window.new_inspection_page.workflow_buttons["Read labels"].click()
+        assert window.topbar_title.text() == (
+            "WORKSPACE  /  NEW INSPECTION  /  OCR WORKBENCH"
+        )
+        window.new_inspection_page.feature_back_buttons[0].click()
+        assert window.topbar_title.text() == "WORKSPACE  /  NEW INSPECTION"
+
         window.navigate_to(3)
         assert window.pages.currentIndex() == 3
         assert window.topbar_title.text() == "WORKSPACE  /  GENERAL CONFIGURATION"
