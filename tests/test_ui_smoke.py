@@ -171,17 +171,15 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
 
     window = _build_window(monkeypatch, main_window)
     try:
-        assert window.pages.count() == 5
+        assert window.pages.count() == 4
         assert window.windowTitle() == "Panel Guard AI"
         assert window.minimumWidth() == 980
         assert window.minimumHeight() == 640
-        assert window.pages.count() == 5
         expected_pages = (
             window.dashboard_page,
             window.new_inspection_page,
             window.history_page,
             window.hardware_page,
-            window.about_page,
         )
         for index, expected_page in enumerate(expected_pages):
             scroll_area = window.pages.widget(index)
@@ -193,10 +191,10 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.history_page is not None
         assert window.hardware_page is not None
         assert window.about_page is not None
-        assert set(window.nav_buttons) == {0, 1, 2, 3, 4}
+        assert set(window.nav_buttons) == {0, 1, 2, 3}
         assert window.nav_buttons[0].isChecked()
-        assert "262626" in window.styleSheet()
-        assert "246FE5" in window.styleSheet()
+        assert "202832" in window.styleSheet()
+        assert "176B78" in window.styleSheet()
         assert "font-size: 10.5pt" in window.styleSheet()
         assert "font-size: 21pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
@@ -204,6 +202,10 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
 
         page = window.new_inspection_page
         assert page.feature_tabs.count() == 7
+        assert not page.feature_tabs.tabBar().isVisible()
+        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare reference", "Review findings", "Export report"}
+        assert not page.wire_mode_button.isEnabled()
+        assert page.advanced_tools.count() == 3
         assert [page.feature_tabs.tabText(i) for i in range(7)] == [
             "01  Photos", "02  OCR", "03  Reference", "04  Review",
             "05  Components", "06  Visual AI", "07  Reports",
