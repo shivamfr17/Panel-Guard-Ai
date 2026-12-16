@@ -77,7 +77,7 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
         assert all(not button.icon().isNull() for button in window.nav_buttons.values())
         assert window.back_button.text() == "←"
         assert window.menu_button.text() == "☰"
-        assert len(window.global_search.actions()) >= 1
+        assert window.global_search.isClearButtonEnabled()
 
         # The dashboard is an operations page, not a promotional link-card landing page.
         assert window.dashboard_page.findChildren(main_window.DashboardLinkCard) == []
