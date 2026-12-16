@@ -2092,7 +2092,7 @@ class NewInspectionPage(QWidget):
 
     def _open_advanced_tool(self, index: int) -> None:
         if index in (1, 2):
-            self.feature_tabs.setCurrentIndex(4 if index == 1 else 5)
+            self._focus_section(4 if index == 1 else 5)
         self.advanced_tools.blockSignals(True)
         self.advanced_tools.setCurrentIndex(0)
         self.advanced_tools.blockSignals(False)
@@ -2757,7 +2757,7 @@ class NewInspectionPage(QWidget):
             review, saved_path = result
             if self._current_image_key() == image_key:
                 self._display_qc_review(image_key, review)
-                self.feature_tabs.setCurrentIndex(3)
+                self._focus_section(3)
             count = int((review.get("summary") or {}).get("finding_count", 0))
             self.info_label.setText(
                 f"QC review saved: {count} review prompt(s) for {Path(image_key).name}. "
@@ -2794,7 +2794,7 @@ class NewInspectionPage(QWidget):
             self.vision_review_payload_by_image[image_key] = payload
             if self._current_image_key() == image_key:
                 self._display_vision_review(image_key, payload)
-                self.feature_tabs.setCurrentIndex(5)
+                self._focus_section(5)
             count = len(payload.get("observations") or [])
             self.info_label.setText(
                 f"Local Qwen3-VL review saved for {Path(image_key).name}: "
@@ -2985,7 +2985,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(7)
+                self._focus_section(7)
 
             self._update_photo_state()
             summary = batch.get("summary") or {}
@@ -3062,7 +3062,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(7)
+                self._focus_section(7)
             self._update_photo_state()
 
             succeeded = int(batch.get("success_count", 0))
@@ -3122,7 +3122,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(1)
+                self._focus_section(1)
                 self._update_photo_state()
             self.info_label.setText(
                 f"Text reading complete: {result['word_count']} words. Check important labels on the photo."
@@ -3169,7 +3169,7 @@ class NewInspectionPage(QWidget):
             self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
-                self.feature_tabs.setCurrentIndex(7)
+                self._focus_section(7)
             self.info_label.setText(
                 f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
@@ -3240,7 +3240,7 @@ class NewInspectionPage(QWidget):
             self.show_preview(current_item)
         self._display_qc_review(current_key, None)
         self._update_photo_state()
-        self.feature_tabs.setCurrentIndex(2)
+        self._focus_section(2)
 
     def compare_reference(self) -> None:
         item = self.file_list.currentItem()
@@ -3270,7 +3270,7 @@ class NewInspectionPage(QWidget):
                 self.preview_mode = "marked"
                 self.show_preview(item)
                 self._display_qc_review(image_key, None)
-            self.feature_tabs.setCurrentIndex(7)
+            self._focus_section(7)
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Comparison could not run", str(exc))
