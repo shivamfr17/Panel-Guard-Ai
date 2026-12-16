@@ -124,7 +124,9 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert page.component_button.text() == "Suggest components"
         assert page.component_button.parentWidget() is page._blueprint_sections["defects"]
         assert page.ocr_button.text() == "Read text (OCR)"
-        assert page.ocr_button.parentWidget() is page._blueprint_sections["preview"]
+        assert page.ocr_button.parentWidget().objectName() == "preview_ocr_card"
+        assert page.blueprint_compare_button.parentWidget().objectName() == "preview_ocr_card"
+        assert page.preview_photo_selector.objectName() == "preview_photo_selector"
         assert page.reference_photo_button.text() == "Upload photo"
         assert page.reference_button.text() == "Upload CSV file"
         assert page.export_pdf_button.text() == "Make a PDF report"
