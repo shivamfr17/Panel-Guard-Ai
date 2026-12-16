@@ -79,17 +79,12 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
         assert not window.menu_button.icon().isNull()
         assert len(window.global_search.actions()) >= 1
 
-        cards = window.dashboard_page.findChildren(main_window.DashboardLinkCard)
-        assert len(cards) == 4
-        assert sum(card.objectName() == "link_card_disabled" for card in cards) == 2
-        for card in cards:
-            icon_labels = [
-                label for label in card.findChildren(main_window.QLabel)
-                if label.objectName() == "link_icon"
-            ]
-            assert len(icon_labels) == 1
-            assert icon_labels[0].pixmap() is not None
-            assert not icon_labels[0].pixmap().isNull()
+        # The dashboard is an operations page, not a promotional link-card landing page.
+        assert window.dashboard_page.findChildren(main_window.DashboardLinkCard) == []
+        assert window.dashboard_page.recent_table.columnCount() == 3
+        assert window.dashboard_page.inspection_metric is not None
+        assert window.dashboard_page.photo_metric is not None
+        assert window.dashboard_page.storage_metric is not None
 
         page = window.new_inspection_page
         assert all(
@@ -104,6 +99,8 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
             page.component_button, page.vision_button, page.vision_confirm_button,
             page.vision_dismiss_button, page.vision_reopen_button,
             page.export_pdf_button, page.export_json_button,
+            page.reference_mode_button, page.quick_ocr_button,
+            page.quick_compare_button, page.quick_review_button, page.quick_report_button,
         ):
             assert not button.icon().isNull()
 
@@ -193,8 +190,8 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.about_page is not None
         assert set(window.nav_buttons) == {0, 1, 2, 3}
         assert window.nav_buttons[0].isChecked()
-        assert "202832" in window.styleSheet()
-        assert "176B78" in window.styleSheet()
+        assert "F3F6F8" in window.styleSheet()
+        assert "0F766E" in window.styleSheet()
         assert "font-size: 10.5pt" in window.styleSheet()
         assert "font-size: 21pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
@@ -206,6 +203,16 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert page.feature_tabs.tabBar().isHidden()
         assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Report"}
         assert not page.wire_mode_button.isEnabled()
+        assert "training required" in page.wire_mode_button.text()
+        assert page.reference_mode_button.isEnabled()
+        page.reference_mode_button.click()
+        assert page.feature_tabs.currentIndex() == 2
+        page.feature_tabs.setCurrentIndex(0)
+        assert page.photo_workspace.count() == 3
+        assert not page.quick_ocr_button.isEnabled()
+        assert not page.quick_compare_button.isEnabled()
+        assert not page.quick_review_button.isEnabled()
+        assert not page.quick_report_button.isEnabled()
         assert page.advanced_tools.count() == 3
         page.workflow_buttons["Read labels"].click()
         assert page.feature_tabs.currentIndex() == 1
