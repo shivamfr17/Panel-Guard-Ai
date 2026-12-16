@@ -1194,6 +1194,11 @@ class NewInspectionPage(QWidget):
             "Wire-damage detection is not available yet because this project does not have a validated wire-defect model."
         )
         workflow_bar.addWidget(self.wire_mode_button)
+        self.advanced_tools = QComboBox()
+        self.advanced_tools.addItems(["More tools…", "Component suggestions", "Local visual AI"])
+        self.advanced_tools.setToolTip("Optional model-assisted tools. Their output always needs human review.")
+        self.advanced_tools.currentIndexChanged.connect(self._open_advanced_tool)
+        workflow_bar.addWidget(self.advanced_tools)
         root.addLayout(workflow_bar)
 
         def feature_page(title: str, description: str):
@@ -1540,6 +1545,13 @@ class NewInspectionPage(QWidget):
         self.info_label.setObjectName("muted")
         self.info_label.setWordWrap(True)
         root.addWidget(self.info_label)
+
+    def _open_advanced_tool(self, index: int) -> None:
+        if index in (1, 2):
+            self.feature_tabs.setCurrentIndex(4 if index == 1 else 5)
+        self.advanced_tools.blockSignals(True)
+        self.advanced_tools.setCurrentIndex(0)
+        self.advanced_tools.blockSignals(False)
 
     @staticmethod
     def _read_saved_json(path: Path) -> dict | None:
@@ -2655,7 +2667,7 @@ class NewInspectionPage(QWidget):
 
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
-        (0, "house", "Overview"),
+        (0, "house", "Dashboard"),
         (1, "scan-line", "New inspection"),
         (2, "clock-arrow-up", "History"),
         (3, "settings", "Settings"),
@@ -2805,7 +2817,7 @@ class MainWindow(QMainWindow):
         self.global_search.returnPressed.connect(self.search_saved_inspections)
         topbar_layout.addWidget(self.global_search, 1)
 
-        self.topbar_title = QLabel("Overview")
+        self.topbar_title = QLabel("Dashboard")
         self.topbar_title.setObjectName("topbar_hint")
         self.topbar_title.setMinimumWidth(100)
         self.topbar_title.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
