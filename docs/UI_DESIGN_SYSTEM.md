@@ -68,7 +68,7 @@ Keep inspection identifiers and numeric evidence aligned consistently. Do not us
 ```
 
 - Navigation rail: dark slate, fixed 200 px expanded width; may collapse to a 58 px icon rail.
-- Top bar: brand, breadcrumb and global inspection search. Avoid duplicate page titles or promotional content.
+- Top bar: brand, breadcrumb and global inspection search. Inside New inspection, extend the breadcrumb to the selected feature (for example, `WORKSPACE / NEW INSPECTION / OCR WORKBENCH`). Avoid duplicate page titles or promotional content.
 - Bottom telemetry strip: engine state, processor summary, graphics summary and local database state. Use small monospace labels.
 - The telemetry strip reports detected hardware/runtime state only. A detected GPU is not proof that a particular AI model can use it.
 
@@ -164,7 +164,7 @@ GENERAL CONFIGURATION                                  [Refresh status]
 [Show technical diagnostics ▾]
 ```
 
-The four status cards are populated by existing hardware/runtime probes. Keep individual YOLO, Grounding DINO and Qwen3-VL badges. Distinguish installed package, available runtime and local model checkpoint readiness. Do not claim a trained YOLO detector is ready unless the checkpoint is present and validated. Technical diagnostics remain available in a disclosure section.
+The four status cards are populated by existing hardware/runtime probes. Keep individual YOLO, Grounding DINO and Qwen3-VL badges. The YOLO badge distinguishes PyTorch/Ultralytics runtime availability from the presence of `models/panel_components.pt`; a found checkpoint is still marked for validation and is not reported as fully ready. Grounding DINO and Qwen3-VL show their own package/local-service and model-file readiness. Do not claim a trained YOLO detector is ready unless the checkpoint class map and inference are validated. Technical diagnostics remain available in a disclosure section.
 
 ## 10. Implementation boundaries
 
