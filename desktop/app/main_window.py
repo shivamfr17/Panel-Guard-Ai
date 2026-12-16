@@ -1994,6 +1994,102 @@ class NewInspectionPage(QWidget):
         root.addWidget(self.workflow_scroll, 1)
         self._focus_section(0)
 
+    def _focus_section(self, index: int) -> None:
+        """Scroll the single-page workspace to the requested workflow section."""
+        if index not in self._section_widgets:
+            return
+        self.feature_tabs.setCurrentIndex(index)
+        self.workflow_scroll.ensureWidgetVisible(self._section_widgets[index], 0, 14)
+
+    def _show_reference_photo(self, path: Path | None) -> None:
+        self.reference_photo_path = Path(path) if path is not None else None
+        if self.reference_photo_path is None or not self.reference_photo_path.is_file():
+            self.reference_photo_label.setText("No reference photograph uploaded.")
+            self.reference_photo_preview.setPixmap(QPixmap())
+            self.reference_photo_preview.setText("Reference photograph preview")
+            return
+        self.reference_photo_label.setText(
+            f"Saved reference photograph: {self.reference_photo_path.name}"
+        )
+        pixmap = QPixmap(str(self.reference_photo_path))
+        if pixmap.isNull():
+            self.reference_photo_preview.setPixmap(QPixmap())
+            self.reference_photo_preview.setText("Reference preview unavailable")
+            return
+        self.reference_photo_preview.setText("")
+        self.reference_photo_preview.setPixmap(
+            pixmap.scaled(
+                560, 180, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+
+    def choose_reference_photo(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Choose reference panel photograph", "",
+            "Images (*.jpg *.jpeg *.png *.bmp *.webp)"
+        )
+        if not path:
+            return
+        if not self._ensure_inspection_workspace():
+            return
+        try:
+            saved = import_original_image(
+                path, self.inspection_folder / "references" / "photos"
+            )
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Reference photograph could not be saved", str(exc))
+            return
+        self._show_reference_photo(saved)
+        self.info_label.setText(
+            f"Reference photograph saved: {saved.name}. It is available for manual visual comparison."
+        )
+
+    def _update_wire_findings(self, proposals) -> None:
+        """Show wire-related model candidates with their image-space coordinates."""
+        self.wire_findings_table.setRowCount(0)
+        wire_terms = ("wire", "cable", "conductor", "insulation", "exposed", "cut", "damaged")
+        for proposal in proposals:
+            def value(name, default=""):
+                return proposal.get(name, default) if isinstance(proposal, dict) else getattr(proposal, name, default)
+            class_name = str(value("class_name", "") or "")
+            display_name = str(value("display_name", "") or class_name or "Candidate region")
+            phrase = str(value("predicted_phrase", "") or class_name or display_name)
+            combined = f"{class_name} {display_name} {phrase}".lower()
+            if not any(term in combined for term in wire_terms):
+                continue
+            try:
+                confidence = float(value("confidence", 0.0))
+                score_text = f"{confidence * 100:.1f}%" if confidence <= 1 else f"{confidence:.1f}%"
+            except (TypeError, ValueError):
+                score_text = "Not available"
+            coordinates = []
+            for key in ("x1", "y1", "x2", "y2"):
+                try:
+                    coordinates.append(str(round(float(value(key)), 1)))
+                except (TypeError, ValueError):
+                    coordinates.append("?")
+            row_values = [
+                display_name,
+                phrase,
+                score_text,
+                "x1, y1, x2, y2 = " + ", ".join(coordinates),
+            ]
+            row = self.wire_findings_table.rowCount()
+            self.wire_findings_table.insertRow(row)
+            for column, text in enumerate(row_values):
+                self.wire_findings_table.setItem(row, column, QTableWidgetItem(text))
+        if self.wire_findings_table.rowCount() == 0:
+            self.wire_findings_table.setRowCount(1)
+            values = [
+                "No wire candidate returned",
+                "Check the original photo manually",
+                "—",
+                "No model coordinates available",
+            ]
+            for column, text in enumerate(values):
+                self.wire_findings_table.setItem(0, column, QTableWidgetItem(text))
+
     def _open_advanced_tool(self, index: int) -> None:
         if index in (1, 2):
             self.feature_tabs.setCurrentIndex(4 if index == 1 else 5)
@@ -2126,6 +2222,16 @@ class NewInspectionPage(QWidget):
 
         self.reference_path = None
         self._pending_reference_source = None
+        self._show_reference_photo(None)
+        saved_reference_photo_dir = folder / "references" / "photos"
+        if saved_reference_photo_dir.is_dir():
+            saved_reference_photos = [
+                path for path in saved_reference_photo_dir.iterdir()
+                if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+            ]
+            if saved_reference_photos:
+                latest_reference_photo = max(saved_reference_photos, key=lambda path: path.stat().st_mtime)
+                self._show_reference_photo(latest_reference_photo)
         try:
             saved_reference = load_reference_document(folder)
             if saved_reference is not None:
@@ -2404,11 +2510,14 @@ class NewInspectionPage(QWidget):
             return
         for widget in (
             self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button, self.reference_button,
-            self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
+            self.reference_photo_button, self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
             self.export_pdf_button, self.export_json_button,
         ):
             widget.setEnabled(False)
         busy_button.setText(busy_text)
+        self.processing_status_label.setText("PROCESSING · LOCAL WORKER RUNNING")
+        self.processing_progress.setRange(0, 0)
+        self.processing_progress.setFormat("Processing locally…")
         self.info_label.setText("Working locally. The window remains responsive.")
         worker = TaskWorker(task, self, pass_progress=pass_progress)
         worker.progress.connect(self._handle_task_progress)
@@ -2428,14 +2537,28 @@ class NewInspectionPage(QWidget):
         self.info_label.setText(
             f"Photo {index}/{total} · {stage} · {filename} — processing locally."
         )
+        self.processing_status_label.setText(f"PROCESSING · {stage.upper()} · {filename}")
+        self.processing_progress.setRange(0, 100)
+        self.processing_progress.setValue(
+            max(0, min(100, int(index * 100 / total))) if total else 0
+        )
+        self.processing_progress.setFormat(f"Photo {index} of {total}")
 
     @Slot(object)
     def _handle_task_success(self, result) -> None:
+        self.processing_status_label.setText("COMPLETE · RESULTS SAVED LOCALLY")
+        self.processing_progress.setRange(0, 100)
+        self.processing_progress.setValue(100)
+        self.processing_progress.setFormat("Processing complete")
         if self._worker_success_callback is not None:
             self._worker_success_callback(result)
 
     @Slot(str)
     def _handle_task_failure(self, message: str) -> None:
+        self.processing_status_label.setText("FAILED · REVIEW THE ERROR MESSAGE")
+        self.processing_progress.setRange(0, 100)
+        self.processing_progress.setValue(0)
+        self.processing_progress.setFormat("Processing failed")
         if self._worker_failure_callback is not None:
             self._worker_failure_callback(message)
 
@@ -2454,6 +2577,7 @@ class NewInspectionPage(QWidget):
         self.add_button.setEnabled(True)
         self.file_list.setEnabled(True)
         self.reference_button.setEnabled(True)
+        self.reference_photo_button.setEnabled(True)
         self._update_photo_state()
 
     def _invalidate_saved_review(self, image_key: str, *, clear_comparison: bool = False) -> None:
@@ -3025,6 +3149,7 @@ class NewInspectionPage(QWidget):
 
         def on_success(result):
             proposals, overlay_path, detector_name = result
+            self._update_wire_findings(proposals)
             try:
                 save_component_suggestions(
                     image_key, proposals, output_dir, overlay_path,
