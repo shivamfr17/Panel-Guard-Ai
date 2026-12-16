@@ -2492,23 +2492,36 @@ class NewInspectionPage(QWidget):
             return content
 
         # 1. Upload image.
-        upload = add_section("upload", "Upload image")
+        upload = add_section("upload", "Upload panel photographs")
+        upload_intro = QLabel(
+            "Start by choosing panel photographs from this computer or transfer them from your phone. "
+            "After a successful upload, Panel Guard AI opens the preview automatically."
+        )
+        upload_intro.setWordWrap(True)
+        upload_intro.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        upload_intro.setStyleSheet(
+            "background: transparent; color: #475569; font-size: 14px; padding: 8px 18px;"
+        )
+        upload.addWidget(upload_intro)
+
         upload_row = QHBoxLayout()
-        upload_row.setSpacing(36)
+        upload_row.setSpacing(22)
         upload_row.addStretch(1)
-        self.add_button.setText("Upload image\nfrom local device\nChoose file")
+        self.add_button.setText("Choose photos\\nfrom this computer\\nJPG · PNG · WEBP · BMP")
+        self.add_button.setToolTip("Open the file picker and import one or more panel photographs.")
         self.add_button.setIcon(QIcon())
         self.add_button.setStyleSheet(tile_style)
-        self.add_button.setMinimumSize(280, 210)
-        self.add_button.setMaximumSize(390, 270)
+        self.add_button.setMinimumSize(300, 205)
+        self.add_button.setMaximumSize(430, 260)
         self.add_button.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.phone_button.setText("Upload image\nfrom camera / mobile photo\nShow QR code")
+        self.phone_button.setText("Send from phone\\nScan a QR code\\nSame Wi-Fi network")
+        self.phone_button.setToolTip("Open a temporary QR connection for transferring photos from your phone.")
         self.phone_button.setIcon(QIcon())
         self.phone_button.setStyleSheet(tile_style)
-        self.phone_button.setMinimumSize(280, 210)
-        self.phone_button.setMaximumSize(390, 270)
+        self.phone_button.setMinimumSize(300, 205)
+        self.phone_button.setMaximumSize(430, 260)
         self.phone_button.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
@@ -2517,65 +2530,202 @@ class NewInspectionPage(QWidget):
         upload_row.addStretch(1)
         upload.addStretch(1)
         upload.addLayout(upload_row)
+        self.upload_status_label = QLabel("No photographs added yet.")
+        self.upload_status_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.upload_status_label.setWordWrap(True)
+        self.upload_status_label.setStyleSheet(
+            "background: transparent; color: #475569; font-size: 12px; padding: 8px;"
+        )
+        upload.addWidget(self.upload_status_label)
         upload.addStretch(1)
 
-        # 2. Image preview.
+        # 2. Image preview: photo workspace on the left, readable OCR panel on the right.
         preview_layout = add_section("preview", "Image preview")
-        self.selected_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        preview_layout.addWidget(self.selected_label)
-        self.preview_scroll.setMinimumHeight(230)
-        self.preview_scroll.setMaximumHeight(470)
+
+        preview_toolbar = QHBoxLayout()
+        preview_toolbar.setSpacing(10)
+        self.preview_photo_selector = QComboBox()
+        self.preview_photo_selector.setObjectName("preview_photo_selector")
+        self.preview_photo_selector.setMinimumWidth(220)
+        self.preview_photo_selector.setMaximumWidth(420)
+        self.preview_photo_selector.setSizePolicy(
+            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
+        )
+        self.preview_photo_selector.setToolTip("Switch between photographs in this inspection.")
+        self.preview_photo_selector.currentIndexChanged.connect(self._select_preview_photo)
+
+        self.preview_add_button = QPushButton("Add photos")
+        set_button_icon(self.preview_add_button, "image-plus", 18)
+        self.preview_add_button.setObjectName("secondary")
+        self.preview_add_button.setToolTip("Open the file picker to add more panel photographs.")
+        self.preview_add_button.clicked.connect(self.add_photographs)
+
+        self.preview_phone_button = QPushButton("Send from phone")
+        set_button_icon(self.preview_phone_button, "smartphone", 18)
+        self.preview_phone_button.setObjectName("secondary")
+        self.preview_phone_button.setToolTip("Receive more photographs from a phone using a temporary QR code.")
+        self.preview_phone_button.clicked.connect(self.connect_phone)
+
+        preview_toolbar.addWidget(QLabel("PHOTO"))
+        preview_toolbar.addWidget(self.preview_photo_selector, 1)
+        preview_toolbar.addWidget(self.preview_add_button)
+        preview_toolbar.addWidget(self.preview_phone_button)
+        preview_layout.addLayout(preview_toolbar)
+
+        preview_workspace = QSplitter(Qt.Orientation.Horizontal)
+        preview_workspace.setObjectName("preview_workspace_splitter")
+        preview_workspace.setChildrenCollapsible(False)
+        preview_workspace.setHandleWidth(8)
+
+        image_card = QFrame()
+        image_card.setObjectName("preview_image_card")
+        image_card.setStyleSheet(
+            "QFrame#preview_image_card { background: #F1F5F9; border: 1px solid #D7DEE7; border-radius: 12px; }"
+        )
+        image_card_layout = QVBoxLayout(image_card)
+        image_card_layout.setContentsMargins(14, 12, 14, 12)
+        image_card_layout.setSpacing(10)
+
+        image_card_header = QHBoxLayout()
+        image_heading = QLabel("PHOTOGRAPH")
+        image_heading.setStyleSheet("background: transparent; color: #334155; font-size: 11px; font-weight: 750; letter-spacing: 0.6px;")
+        image_card_header.addWidget(image_heading)
+        image_card_header.addStretch(1)
+
+        self.selected_label = QLabel("No photograph selected")
+        self.selected_label.setObjectName("muted")
+        self.selected_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.selected_label.setWordWrap(True)
+        image_card_header.addWidget(self.selected_label, 2)
+        image_card_layout.addLayout(image_card_header)
+
+        preview_modes = QHBoxLayout()
+        self.original_preview_button = QPushButton("Original")
+        set_button_icon(self.original_preview_button, "image", 16)
+        self.original_preview_button.setObjectName("secondary")
+        self.original_preview_button.setCheckable(True)
+        self.original_preview_button.clicked.connect(lambda: self._set_preview_mode("original"))
+        self.marked_preview_button = QPushButton("Marked result")
+        set_button_icon(self.marked_preview_button, "scan-line", 16)
+        self.marked_preview_button.setObjectName("secondary")
+        self.marked_preview_button.setCheckable(True)
+        self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
+        preview_modes.addWidget(self.original_preview_button)
+        preview_modes.addWidget(self.marked_preview_button)
+        preview_modes.addStretch(1)
+        image_card_layout.addLayout(preview_modes)
+
+        self.preview_scroll.setWidgetResizable(False)
+        self.preview_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.preview_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.preview_scroll.setMinimumHeight(320)
+        self.preview_scroll.setMaximumHeight(16777215)
         self.preview_scroll.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.preview_scroll.setStyleSheet(image_area_style)
-        self.preview.setStyleSheet(image_label_style)
-        preview_layout.addWidget(self.preview_scroll, 1)
-
-        self.preview_ocr_text = QLabel(" ")
-        self.preview_ocr_text.setObjectName("muted")
-        self.preview_ocr_text.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.preview_ocr_text.setWordWrap(True)
-        self.preview_ocr_text.setStyleSheet(
-            "background: transparent; color: #333333; font-size: 13px; padding: 2px;"
+        self.preview_scroll.setStyleSheet(
+            "QScrollArea { background: #D8E0E8; border: none; border-radius: 9px; }"
+            "QScrollArea > QWidget > QWidget { background: #D8E0E8; }"
         )
-        preview_layout.addWidget(self.preview_ocr_text)
+        self.preview.setStyleSheet(
+            "QLabel#preview_frame { background: #D8E0E8; border: none; border-radius: 9px; color: #334155; }"
+        )
+        image_card_layout.addWidget(self.preview_scroll, 1)
+
+        preview_image_footer = QHBoxLayout()
+        self.preview_legend = QLabel(
+            "<span style='color:#16834A;font-weight:700'>■ MATCHED</span> &nbsp; "
+            "<span style='color:#C43D3D;font-weight:700'>■ NOT IN LIST</span> &nbsp; "
+            "<span style='color:#B66B0A;font-weight:700'>■ CHECK</span>"
+        )
+        self.preview_legend.setTextFormat(Qt.TextFormat.RichText)
+        self.preview_legend.setWordWrap(True)
+        preview_image_footer.addWidget(self.preview_legend, 1)
 
         preview_zoom = QHBoxLayout()
-        preview_zoom.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+        self.preview_zoom_out_button.setToolTip("Zoom out")
+        self.preview_zoom_in_button.setToolTip("Zoom in")
         for control in (
             self.preview_zoom_out_button, self.preview_zoom_label,
-            self.preview_zoom_in_button, self.preview_fit_button,
+            self.preview_zoom_in_button, self.preview_rotate_button, self.preview_fit_button,
         ):
-            control.setStyleSheet(zoom_style)
+            control.setMinimumHeight(32)
             preview_zoom.addWidget(control)
-        preview_layout.addLayout(preview_zoom)
+        preview_image_footer.addLayout(preview_zoom)
+        image_card_layout.addLayout(preview_image_footer)
+        preview_workspace.addWidget(image_card)
 
-        preview_actions = QHBoxLayout()
-        preview_actions.setSpacing(46)
-        preview_actions.addStretch(1)
+        ocr_card = QFrame()
+        ocr_card.setObjectName("preview_ocr_card")
+        ocr_card.setStyleSheet(
+            "QFrame#preview_ocr_card { background: #FFFFFF; border: 1px solid #D7DEE7; border-radius: 12px; }"
+        )
+        ocr_card_layout = QVBoxLayout(ocr_card)
+        ocr_card_layout.setContentsMargins(16, 14, 16, 14)
+        ocr_card_layout.setSpacing(10)
+
+        ocr_heading = QLabel("EXTRACTED TEXT")
+        ocr_heading.setStyleSheet("background: transparent; color: #0F172A; font-size: 13px; font-weight: 800; letter-spacing: 0.5px;")
+        ocr_card_layout.addWidget(ocr_heading)
+        ocr_subtitle = QLabel(
+            "Text recognized from the selected photograph. Verify important labels against the original image."
+        )
+        ocr_subtitle.setWordWrap(True)
+        ocr_subtitle.setStyleSheet("background: transparent; color: #64748B; font-size: 11px;")
+        ocr_card_layout.addWidget(ocr_subtitle)
+
+        self.preview_ocr_text = QLabel(
+            "No OCR result yet. Choose “Read text (OCR)” to extract visible labels from this photograph."
+        )
+        self.preview_ocr_text.setObjectName("preview_ocr_text")
+        self.preview_ocr_text.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
+        self.preview_ocr_text.setWordWrap(True)
+        self.preview_ocr_text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.preview_ocr_text.setStyleSheet(
+            "QLabel#preview_ocr_text { background: transparent; color: #334155; font-size: 12px; padding: 4px; }"
+        )
+        preview_ocr_scroll = QScrollArea()
+        preview_ocr_scroll.setObjectName("preview_ocr_scroll")
+        preview_ocr_scroll.setWidgetResizable(True)
+        preview_ocr_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        preview_ocr_scroll.setStyleSheet(
+            "QScrollArea { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; }"
+            "QScrollArea > QWidget > QWidget { background: #F8FAFC; }"
+        )
+        preview_ocr_scroll.setWidget(self.preview_ocr_text)
+        ocr_card_layout.addWidget(preview_ocr_scroll, 1)
+
+        ocr_tip = QLabel("OCR can misread small, blurred or angled labels. Treat the extracted text as a draft, not verified data.")
+        ocr_tip.setWordWrap(True)
+        ocr_tip.setStyleSheet("background: transparent; color: #64748B; font-size: 10px;")
+        ocr_card_layout.addWidget(ocr_tip)
+
         self.ocr_button.setText("Read text (OCR)")
-        self.ocr_button.setIcon(QIcon())
-        self.ocr_button.setStyleSheet(action_style)
-        self.ocr_button.setMaximumWidth(300)
-
-        self.component_button.setText("Suggest components")
-        self.component_button.setIcon(QIcon())
-        self.component_button.setStyleSheet(action_style)
-        self.component_button.setMaximumWidth(340)
-        self.component_button.clicked.connect(
-            lambda _checked=False: self._focus_blueprint_section("defects")
+        self.ocr_button.setObjectName("preview_primary_action")
+        self.ocr_button.setMinimumHeight(44)
+        self.ocr_button.setStyleSheet(
+            "QPushButton#preview_primary_action { color: white; background: #0F766E; border: none; border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 700; }"
+            "QPushButton#preview_primary_action:hover { background: #115E59; }"
+            "QPushButton#preview_primary_action:disabled { background: #CBD5E1; color: #64748B; }"
         )
         self.blueprint_compare_button = QPushButton("Compare with reference")
-        self.blueprint_compare_button.setStyleSheet(action_style)
-        self.blueprint_compare_button.setMaximumWidth(380)
+        self.blueprint_compare_button.setObjectName("preview_secondary_action")
+        self.blueprint_compare_button.setMinimumHeight(42)
+        self.blueprint_compare_button.setStyleSheet(
+            "QPushButton#preview_secondary_action { color: #0F172A; background: #E2E8F0; border: 1px solid #CBD5E1; border-radius: 8px; padding: 9px 12px; font-size: 12px; font-weight: 650; }"
+            "QPushButton#preview_secondary_action:hover { background: #CBD5E1; }"
+        )
+        self.blueprint_compare_button.setToolTip("Open the reference page to add an approved CSV/Excel list and reference photograph.")
         self.blueprint_compare_button.clicked.connect(
             lambda _checked=False: self._focus_blueprint_section("reference")
         )
-        preview_actions.addWidget(self.ocr_button, 1)
-        preview_actions.addWidget(self.blueprint_compare_button, 1)
-        preview_actions.addStretch(1)
-        preview_layout.addLayout(preview_actions)
+        ocr_card_layout.addWidget(self.ocr_button)
+        ocr_card_layout.addWidget(self.blueprint_compare_button)
+        preview_workspace.addWidget(ocr_card)
+        preview_workspace.setStretchFactor(0, 7)
+        preview_workspace.setStretchFactor(1, 4)
+        preview_workspace.setSizes([760, 420])
+        preview_layout.addWidget(preview_workspace, 1)
 
         # 3. Defects image view.
         defects_layout = add_section("defects", "Defects")
@@ -3226,8 +3376,14 @@ class NewInspectionPage(QWidget):
         item.setData(Qt.ItemDataRole.UserRole, str(path))
         self.file_list.addItem(item)
         self._update_photo_state()
-        if self.file_list.currentRow() < 0:
-            self.file_list.setCurrentItem(item)
+        self.file_list.setCurrentItem(item)
+        self._sync_preview_photo_selector()
+        self._focus_blueprint_section("preview")
+        if hasattr(self, "upload_status_label"):
+            self.upload_status_label.setText(
+                f"{self.file_list.count()} photograph(s) in this inspection. "
+                f"Opened preview for {path.name}."
+            )
         if self.mobile_transfer_status is not None:
             self.mobile_transfer_status.setText(
                 f"Received {path.name}\nYou can send more photos or close this window."
@@ -3318,9 +3474,14 @@ class NewInspectionPage(QWidget):
             self.mobile_transfer_status = None
 
     def add_photographs(self) -> None:
+        # Bring the app forward before opening the system picker. On Windows,
+        # this prevents the dialog from appearing behind the main window.
+        self.raise_()
+        self.activateWindow()
+        QApplication.processEvents()
         paths, _ = QFileDialog.getOpenFileNames(
-            self, "Select panel photographs", "",
-            "Images (*.jpg *.jpeg *.png *.bmp *.webp)"
+            self, "Choose panel photographs", "",
+            "Panel photographs (*.jpg *.jpeg *.png *.bmp *.webp);;All files (*.*)"
         )
         if not paths:
             return
@@ -3329,6 +3490,7 @@ class NewInspectionPage(QWidget):
             return
 
         imported, errors = 0, []
+        last_added_row = -1
         for source in paths:
             try:
                 saved = import_original_image(source, self.inspection_folder / "originals")
@@ -3336,17 +3498,31 @@ class NewInspectionPage(QWidget):
                 item = QListWidgetItem(saved.name)
                 item.setData(Qt.ItemDataRole.UserRole, str(saved))
                 self.file_list.addItem(item)
+                last_added_row = self.file_list.count() - 1
                 imported += 1
             except (OSError, ValueError, sqlite3.Error) as exc:
                 errors.append(f"{source}: {exc}")
 
         self._update_photo_state()
-        if self.file_list.count() and self.file_list.currentRow() < 0:
-            self.file_list.setCurrentRow(0)
+        if imported and last_added_row >= 0:
+            # Always select the newest import, even when an older photo was
+            # already selected, then show it immediately instead of requiring
+            # the user to navigate to Preview manually.
+            self.file_list.setCurrentRow(last_added_row)
+            self._sync_preview_photo_selector()
+            if hasattr(self, "upload_status_label"):
+                self.upload_status_label.setText(
+                    f"{self.file_list.count()} photograph(s) in this inspection. "
+                    f"Opened preview for {self.file_list.item(last_added_row).text()}."
+                )
+            self._focus_blueprint_section("preview")
+
         if errors:
             QMessageBox.warning(self, "Some photos were not imported", "\n".join(errors[:8]))
         elif imported:
-            self.info_label.setText(f"Added {imported} photo(s). Select one and read its visible labels.")
+            self.info_label.setText(
+                f"Added {imported} photo(s). The new photograph is open in Image preview."
+            )
 
     def _update_photo_state(self) -> None:
         count = self.file_list.count()
@@ -3354,6 +3530,16 @@ class NewInspectionPage(QWidget):
         self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
         self.ocr_button.setEnabled(count > 0)
         self.batch_ocr_button.setEnabled(count > 0)
+        if hasattr(self, "preview_photo_selector"):
+            self.preview_photo_selector.setEnabled(count > 0)
+        if hasattr(self, "preview_add_button"):
+            self.preview_add_button.setEnabled(
+                self._worker is None or not self._worker.isRunning()
+            )
+        if hasattr(self, "preview_phone_button"):
+            self.preview_phone_button.setEnabled(
+                self._worker is None or not self._worker.isRunning()
+            )
         self.full_batch_button.setEnabled(count > 0)
         self.component_button.setEnabled(count > 0)
         self.vision_button.setEnabled(count > 0)
@@ -3401,6 +3587,7 @@ class NewInspectionPage(QWidget):
         for widget in (
             self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button, self.reference_button,
             self.reference_photo_button, self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
+            self.preview_add_button, self.preview_phone_button, self.preview_photo_selector,
             self.export_pdf_button, self.export_json_button,
         ):
             widget.setEnabled(False)
@@ -4403,13 +4590,41 @@ class NewInspectionPage(QWidget):
         if current is not None:
             self.show_preview(current)
 
+    def _sync_preview_photo_selector(self) -> None:
+        selector = getattr(self, "preview_photo_selector", None)
+        if selector is None:
+            return
+        current_row = self.file_list.currentRow()
+        selector.blockSignals(True)
+        selector.clear()
+        for index in range(self.file_list.count()):
+            item = self.file_list.item(index)
+            selector.addItem(item.text(), index)
+        selector.setCurrentIndex(current_row if 0 <= current_row < selector.count() else -1)
+        selector.blockSignals(False)
+        selector.setEnabled(selector.count() > 0)
+
+    def _select_preview_photo(self, selector_index: int) -> None:
+        if selector_index < 0:
+            return
+        row = self.preview_photo_selector.itemData(selector_index)
+        if row is None:
+            return
+        row = int(row)
+        if 0 <= row < self.file_list.count() and row != self.file_list.currentRow():
+            self.file_list.setCurrentRow(row)
+
     def show_preview(self, current, previous=None) -> None:
         if current is None:
             self._preview_image_key = None
-            self.selected_label.setText("No photo selected")
+            self.selected_label.setText("No photograph selected")
             self.preview.setPixmap(QPixmap())
-            self.preview.setText("Add a cabinet photograph to begin.")
+            self.preview.setText("Choose photos from the upload screen to begin.")
             self.preview.setMinimumSize(0, 220)
+            self.preview_ocr_text.setText(
+                "No photograph selected. Choose or add a panel photograph to read its visible labels."
+            )
+            self._sync_preview_photo_selector()
             self.results.clear()
             self.comparison_results.clear()
             self.component_results.clear()
@@ -4456,7 +4671,12 @@ class NewInspectionPage(QWidget):
         ))
         if hasattr(self, "preview_ocr_text"):
             extracted = self.ocr_text_by_image.get(image_key, "").strip()
-            self.preview_ocr_text.setText(extracted if extracted else "Your paragraph text")
+            self.preview_ocr_text.setText(
+                extracted if extracted else
+                "No OCR result yet.\\n\\nChoose “Read text (OCR)” to extract visible labels from this photograph. "
+                "The original image remains unchanged."
+            )
+        self._sync_preview_photo_selector()
         self.comparison_results.setHtml(self.comparison_output_by_image.get(
             image_key,
             "<html><body><p>No reference check is available for this photo yet.</p></body></html>",
