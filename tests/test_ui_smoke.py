@@ -84,7 +84,7 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
             frame.objectName() in {"home_hero", "link_card", "link_card_disabled", "favorite_card", "profile_card"}
             for frame in window.dashboard_page.findChildren(main_window.QFrame)
         )
-        assert window.dashboard_page.recent_table.columnCount() == 5
+        assert window.dashboard_page.recent_table.columnCount() == 6
         assert window.dashboard_page.inspection_metric is not None
         assert window.dashboard_page.photo_metric is not None
         assert window.dashboard_page.storage_metric is not None
@@ -566,10 +566,10 @@ def test_history_status_filter_and_export_menu(monkeypatch, qapp):
         ]
         page._apply_filter()
         assert page.records.rowCount() == 4
-        assert page.records.cellWidget(0, 2).objectName() == "status_warning"
-        assert page.records.cellWidget(1, 2).objectName() == "status_ready"
-        assert page.records.cellWidget(2, 2).objectName() == "status_warning"
-        assert page.records.cellWidget(3, 2).objectName() == "status_error"
+        assert page.records.cellWidget(0, 3).objectName() == "status_warning"
+        assert page.records.cellWidget(1, 3).objectName() == "status_ready"
+        assert page.records.cellWidget(2, 3).objectName() == "status_warning"
+        assert page.records.cellWidget(3, 3).objectName() == "status_error"
 
         page.status_filter.setCurrentIndex(3)
         assert page.records.rowCount() == 1
