@@ -641,9 +641,9 @@ class DashboardPage(QWidget):
         tiles = QHBoxLayout()
         tiles.setSpacing(14)
         tile_specs = (
-            ("New inspection\\n\\nUpload and inspect a panel photograph", "image-plus", self.on_new_inspection),
-            ("Inspection history\\n\\nOpen a saved inspection", "clock-arrow-up", self.on_history),
-            ("Settings\\n\\nHardware, storage and local configuration", "settings", self.on_settings),
+            ("New inspection\n\nUpload and inspect a panel photograph", "image-plus", self.on_new_inspection),
+            ("Inspection history\n\nOpen a saved inspection", "clock-arrow-up", self.on_history),
+            ("Settings\n\nHardware, storage and local configuration", "settings", self.on_settings),
         )
         self.home_tiles = []
         for label, icon_name, callback in tile_specs:
@@ -2280,7 +2280,7 @@ class NewInspectionPage(QWidget):
         upload_row = QHBoxLayout()
         upload_row.setSpacing(36)
         upload_row.addStretch(1)
-        self.add_button.setText("Upload image\\nfrom local device\\nChoose file")
+        self.add_button.setText("Upload image\nfrom local device\nChoose file")
         self.add_button.setIcon(QIcon())
         self.add_button.setStyleSheet(tile_style)
         self.add_button.setMinimumSize(280, 210)
@@ -2288,7 +2288,7 @@ class NewInspectionPage(QWidget):
         self.add_button.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.phone_button.setText("Upload image\\nfrom camera / mobile photo\\nShow QR code")
+        self.phone_button.setText("Upload image\nfrom camera / mobile photo\nShow QR code")
         self.phone_button.setIcon(QIcon())
         self.phone_button.setStyleSheet(tile_style)
         self.phone_button.setMinimumSize(280, 210)
@@ -2433,15 +2433,6 @@ class NewInspectionPage(QWidget):
         self.reference_label.setStyleSheet(muted_style)
         reference_layout.addWidget(self.reference_photo_label)
         reference_layout.addWidget(self.reference_label)
-        self.blueprint_reference_run_button = QPushButton("Compare with reference")
-        self.blueprint_reference_run_button.setObjectName("primary")
-        self.blueprint_reference_run_button.setMinimumHeight(42)
-        self.blueprint_reference_run_button.clicked.connect(
-            self._start_blueprint_reference_check
-        )
-        reference_layout.addWidget(
-            self.blueprint_reference_run_button, 0, Qt.AlignmentFlag.AlignHCenter
-        )
         reference_layout.addStretch(1)
 
         # 6. Processing.
@@ -2582,7 +2573,7 @@ class NewInspectionPage(QWidget):
             self.feature_tabs.setCurrentIndex(tab_index)
 
     def _focus_section(self, index: int) -> None:
-        """Map existing processing callbacks onto the matching standalone workflow screen."""
+        """Map existing task callbacks onto their standalone workflow screen."""
         section_map = {
             0: "upload",
             1: "preview",
@@ -2595,8 +2586,13 @@ class NewInspectionPage(QWidget):
             8: "report",
         }
         key = section_map.get(index)
-        if key is not None:
-            self._focus_blueprint_section(key)
+        if key is None:
+            return
+        if 0 <= index < self.feature_tabs.count():
+            self.feature_tabs.setCurrentIndex(index)
+        page = self._blueprint_sections.get(key)
+        if page is not None:
+            self.blueprint_stack.setCurrentWidget(page)
 
     def _show_reference_photo(self, path: Path | None) -> None:
         self.reference_photo_path = Path(path) if path is not None else None
@@ -2967,7 +2963,7 @@ class NewInspectionPage(QWidget):
             QMessageBox.critical(
                 self, "Could not create inspection",
                 "The local workspace could not be created. Check available storage "
-                "and folder permissions, then try again.\\n\\n"
+                "and folder permissions, then try again.\n\n"
                 f"{type(exc).__name__}: {exc}",
             )
             return False
@@ -2985,7 +2981,7 @@ class NewInspectionPage(QWidget):
                 QMessageBox.warning(
                     self, "Reference was not saved",
                     "The inspection was created, but the reference could not be copied. "
-                    "Choose it again.\\n\\n" f"{exc}",
+                    "Choose it again.\n\n" f"{exc}",
                 )
         return True
 
@@ -3003,7 +2999,7 @@ class NewInspectionPage(QWidget):
             self.file_list.setCurrentItem(item)
         if self.mobile_transfer_status is not None:
             self.mobile_transfer_status.setText(
-                f"Received {path.name}\\nYou can send more photos or close this window."
+                f"Received {path.name}\nYou can send more photos or close this window."
             )
         self.info_label.setText(f"Received photo from phone: {path.name}")
 
@@ -3052,8 +3048,8 @@ class NewInspectionPage(QWidget):
         ))
         dialog_layout.addWidget(qr_label)
         instructions = QLabel(
-            "1. Connect your phone and PC to the same Wi-Fi.\\n"
-            "2. Scan this QR code with your phone camera.\\n"
+            "1. Connect your phone and PC to the same Wi-Fi.\n"
+            "2. Scan this QR code with your phone camera.\n"
             "3. Select photos in the page that opens and tap Send."
         )
         instructions.setWordWrap(True)
@@ -3069,7 +3065,7 @@ class NewInspectionPage(QWidget):
         copy_button.clicked.connect(lambda: QApplication.clipboard().setText(url))
         dialog_layout.addWidget(copy_button)
         self.mobile_transfer_status = QLabel(
-            "Waiting for your phone…\\nThe receiver closes when you close this window."
+            "Waiting for your phone…\nThe receiver closes when you close this window."
         )
         self.mobile_transfer_status.setWordWrap(True)
         self.mobile_transfer_status.setObjectName("muted")
