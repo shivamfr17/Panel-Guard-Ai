@@ -58,17 +58,17 @@ Transfers happen directly between the phone and desktop on the local network; ph
 ## Recommended simple workflow
 
 1. Open **New inspection**, enter an inspection name and add the panel photographs.
-2. Choose **Read labels** and run OCR or **Process entire inspection**.
-3. If you have an approved CSV/XLSX list, choose **Compare**, select the file and run comparison.
-4. Choose **Review** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
-5. Use **More tools** only if the optional local model dependencies have been installed and are ready.
-6. Choose **Report** and export the PDF or JSON record.
+2. Select **Read labels** in the feature panel. Run OCR on the selected photograph or all photographs.
+3. Select **Reference comparison** to choose an approved CSV/XLSX list and compare the extracted labels.
+4. Select **Review findings** to inspect prompts and record reviewer decisions.
+5. Open **Component suggestions** or **Visual AI** only when their local model dependencies are installed and ready.
+6. Select **Reports** to export the PDF or JSON record. Use **Back to photos** to return to the photograph workspace.
 
 ## Resume a saved inspection
 
 1. Open **History** and select the inspection, or double-click it in **Dashboard → Recent inspections**.
 2. Choose **Open inspection**. Panel Guard AI restores photographs and available saved OCR, reference comparison, component suggestions, Qwen3-VL review and QC decisions without rerunning models.
-3. Use the workflow bar to return to the task you need.
+3. Open the needed feature from the photograph page. Each feature page has a **Back to photos** action.
 
 Missing or invalid photographs/results are reported as warnings; other available photographs remain accessible. You can rename a workspace from History or by editing its name in the inspection workspace.
 
