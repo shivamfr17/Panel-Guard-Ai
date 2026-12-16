@@ -2347,7 +2347,6 @@ class NewInspectionPage(QWidget):
         self.ocr_button.setStyleSheet(action_style)
         self.ocr_button.setMaximumWidth(300)
 
-        # This runs the existing component proposer. It does not classify damaged wires.
         self.component_button.setText("Suggest components")
         self.component_button.setIcon(QIcon())
         self.component_button.setStyleSheet(action_style)
@@ -2362,7 +2361,6 @@ class NewInspectionPage(QWidget):
             lambda _checked=False: self._focus_blueprint_section("reference")
         )
         preview_actions.addWidget(self.ocr_button, 1)
-        preview_actions.addWidget(self.component_button, 1)
         preview_actions.addWidget(self.blueprint_compare_button, 1)
         preview_actions.addStretch(1)
         preview_layout.addLayout(preview_actions)
@@ -2381,6 +2379,7 @@ class NewInspectionPage(QWidget):
         self.wire_status.setWordWrap(True)
         self.wire_status.setStyleSheet(muted_style)
         defects_layout.addWidget(self.wire_status)
+        defects_layout.addWidget(self.component_button, 0, Qt.AlignmentFlag.AlignHCenter)
         self.wire_preview_scroll.setMinimumHeight(230)
         self.wire_preview_scroll.setMaximumHeight(470)
         self.wire_preview_scroll.setSizePolicy(
