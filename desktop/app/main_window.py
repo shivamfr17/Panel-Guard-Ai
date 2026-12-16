@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QIcon, QPainter, QPixmap
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -1111,6 +1111,9 @@ class NewInspectionPage(QWidget):
         self._busy_button = None
         self._normal_button_text = ""
         self.preview_mode = "marked"
+        self._ocr_workbench_pixmap = QPixmap()
+        self._ocr_edits_dirty = False
+        self._ocr_loading_table = False
         self._mobile_receiver = None
         self.mobile_transfer_status = None
         self.mobile_photo_received.connect(self._register_mobile_photo)
@@ -2052,6 +2055,7 @@ class NewInspectionPage(QWidget):
         count = self.file_list.count()
         self.count_label.setText(f"{count} photograph(s)")
         self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
+        self._refresh_ocr_thumbnails()
         self.ocr_button.setEnabled(count > 0)
         self.batch_ocr_button.setEnabled(count > 0)
         self.full_batch_button.setEnabled(count > 0)
@@ -2065,6 +2069,10 @@ class NewInspectionPage(QWidget):
         can_export = count > 0 and self.inspection_folder is not None
         self.export_pdf_button.setEnabled(can_export)
         self.export_json_button.setEnabled(can_export)
+        has_ocr = current_key in self.ocr_results_by_image
+        self.copy_ocr_button.setEnabled(has_ocr and self.ocr_words_table.rowCount() > 0)
+        self.export_ocr_button.setEnabled(has_ocr and self.ocr_words_table.rowCount() > 0)
+        self.save_ocr_edits_button.setEnabled(has_ocr and self._ocr_edits_dirty)
 
     def export_active_report(self, format_name: str) -> None:
         if self.inspection_folder is None or self.file_list.count() == 0:
