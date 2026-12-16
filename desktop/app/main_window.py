@@ -1446,7 +1446,7 @@ class NewInspectionPage(QWidget):
         self.save_ocr_edits_button.clicked.connect(self.save_ocr_edits)
         self.copy_ocr_button = QPushButton("Copy")
         self.copy_ocr_button.setObjectName("secondary")
-        set_button_icon(self.copy_ocr_button, "copy", 15)
+        set_button_icon(self.copy_ocr_button, "clipboard-check", 15)
         self.copy_ocr_button.setEnabled(False)
         self.copy_ocr_button.clicked.connect(self.copy_ocr_text)
         self.export_ocr_button = QPushButton("Export CSV")
