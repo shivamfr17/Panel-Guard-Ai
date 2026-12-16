@@ -50,13 +50,18 @@ def validate_model_class_map(names: Any) -> None:
         str(value).strip().lower().replace("-", "_").replace(" ", "_")
         for value in ordered
     ]
-    if normalised != COMPONENT_CLASSES:
+    if not normalised:
+        raise RuntimeError("The YOLO checkpoint contains no classes.")
+    if len(normalised) != len(set(normalised)):
+        raise RuntimeError("The YOLO checkpoint contains duplicate class names.")
+    unknown = [name for name in normalised if name not in COMPONENT_CLASSES]
+    if unknown:
         raise RuntimeError(
-            "The YOLO checkpoint class map does not match Panel Guard AI's "
-            f"canonical {len(COMPONENT_CLASSES)}-class taxonomy. "
-            "Use weights trained with desktop/services/component_catalog.py; "
-            "unverified class ordering is not allowed."
+            "The YOLO checkpoint contains unsupported Panel Guard AI classes: "
+            + ", ".join(unknown)
         )
+    # Subsets are valid: class IDs are interpreted using the exact order stored
+    # in the checkpoint. Never compare a subset against the full catalog order.
 
 
 def detect_components(
