@@ -135,8 +135,16 @@ def app_icon(name: str, size: int = 20) -> QIcon:
     return QIcon(icon_pixmap(name, size))
 
 
-def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
-    button.setIcon(app_icon(name, size))
+def set_button_icon(
+    button: QPushButton, name: str, size: int = 18, color: str | None = None
+) -> None:
+    pixmap = icon_pixmap(name, size)
+    if color:
+        painter = QPainter(pixmap)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
+        painter.fillRect(pixmap.rect(), QColor(color))
+        painter.end()
+    button.setIcon(QIcon(pixmap))
     button.setIconSize(QSize(size, size))
 
 
@@ -612,50 +620,104 @@ class DashboardPage(QWidget):
             QLabel#home_title {
                 color: #FFFFFF; background: transparent;
                 font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 21pt; font-weight: 650;
+                font-size: 22pt; font-weight: 650;
+            }
+            QLabel#home_subtitle {
+                color: #D6E2F4; background: transparent;
+                font-family: "Segoe UI", Arial, sans-serif;
+                font-size: 9.5pt; font-weight: 400;
             }
             QPushButton#home_tile {
                 color: rgba(255,255,255,0);
-                background: rgba(8, 39, 112, 225);
-                border: 1px solid rgba(255,255,255,35);
-                border-radius: 12px;
+                background: rgba(8, 39, 112, 238);
+                border: 1px solid rgba(255,255,255,42);
+                border-radius: 13px;
                 text-align: left;
                 padding: 0;
-                min-height: 142px;
+                min-height: 186px;
             }
             QPushButton#home_tile:hover {
-                background: rgba(5, 29, 91, 245);
-                border-color: rgba(255,255,255,85);
+                background: rgba(5, 29, 91, 250);
+                border-color: rgba(255,255,255,100);
+            }
+            QWidget#home_tile_text_column,
+            QWidget#home_workflow_step {
+                background-color: transparent;
+                border: none;
             }
             QLabel#home_tile_icon {
                 color: #E8EEF6;
                 background: rgba(255,255,255,18);
-                border: 1px solid rgba(255,255,255,28);
-                border-radius: 10px;
+                border: 1px solid rgba(255,255,255,35);
+                border-radius: 11px;
             }
             QLabel#home_tile_title {
                 color: #FFFFFF; background: transparent;
                 font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 11.5pt; font-weight: 650;
+                font-size: 12pt; font-weight: 650;
             }
             QLabel#home_tile_description {
-                color: #D6E2F4; background: transparent;
+                color: #DCE7F7; background: transparent;
                 font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 9pt; font-weight: 400;
+                font-size: 9.5pt; font-weight: 400;
+            }
+            QFrame#home_workflow_panel {
+                background: rgba(12, 24, 45, 170);
+                border: 1px solid rgba(255,255,255,35);
+                border-radius: 13px;
+            }
+            QLabel#home_workflow_heading {
+                color: #FFFFFF; background: transparent;
+                font-size: 9pt; font-weight: 700;
+                letter-spacing: 0.7px;
+            }
+            QLabel#home_workflow_subtitle {
+                color: #B9CBE4; background: transparent;
+                font-size: 8.5pt; font-weight: 400;
+            }
+            QLabel#home_step_number {
+                color: #EAF2FF;
+                background: rgba(67, 112, 185, 120);
+                border: 1px solid rgba(180,205,245,80);
+                border-radius: 15px;
+                font-size: 8.5pt; font-weight: 700;
+            }
+            QLabel#home_step_title {
+                color: #FFFFFF; background: transparent;
+                font-size: 9.5pt; font-weight: 650;
+            }
+            QLabel#home_step_description {
+                color: #B9CBE4; background: transparent;
+                font-size: 8pt; font-weight: 400;
+            }
+            QFrame#home_workflow_separator {
+                background: rgba(214,226,244,55);
+                border: none; max-width: 1px;
+            }
+            QLabel#home_offline_note {
+                color: #B9CBE4; background: transparent;
+                font-size: 8pt; font-weight: 600;
+                letter-spacing: 0.35px;
             }
         """)
 
         home_layout = QVBoxLayout(shell)
-        home_layout.setContentsMargins(30, 22, 30, 24)
+        home_layout.setContentsMargins(30, 22, 30, 22)
         home_layout.setSpacing(10)
 
         brand = QLabel("Panel Guard AI")
         brand.setObjectName("home_brand")
         page_title = QLabel("Home")
         page_title.setObjectName("home_title")
+        page_subtitle = QLabel(
+            "A local workspace for panel photographs, label comparison and inspection review."
+        )
+        page_subtitle.setObjectName("home_subtitle")
+        page_subtitle.setWordWrap(True)
         home_layout.addWidget(brand)
         home_layout.addWidget(page_title)
-        home_layout.addSpacing(18)
+        home_layout.addWidget(page_subtitle)
+        home_layout.addStretch(1)
 
         tiles = QHBoxLayout()
         tiles.setSpacing(14)
@@ -672,7 +734,7 @@ class DashboardPage(QWidget):
             tile.setToolTip(f"{title_text} — {description_text}")
             tile.setCursor(Qt.CursorShape.PointingHandCursor)
             tile.setMinimumWidth(0)
-            tile.setFixedHeight(146)
+            tile.setFixedHeight(190)
             tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
             # Separate labels provide distinct font sizes and safe word wrapping.
@@ -688,7 +750,10 @@ class DashboardPage(QWidget):
             icon_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
             text_column = QWidget(tile)
+            text_column.setObjectName("home_tile_text_column")
             text_column.setMinimumWidth(0)
+            text_column.setAutoFillBackground(False)
+            text_column.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
             text_column.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
             text_layout = QVBoxLayout(text_column)
             text_layout.setContentsMargins(0, 0, 0, 0)
@@ -716,6 +781,7 @@ class DashboardPage(QWidget):
             tile.title_label = title_label
             tile.description_label = description_label
             tile.icon_label = icon_label
+            tile.text_column = text_column
 
             if callable(callback):
                 tile.clicked.connect(callback)
@@ -726,6 +792,85 @@ class DashboardPage(QWidget):
             self.home_tiles.append(tile)
         home_layout.addLayout(tiles)
         home_layout.addStretch(1)
+
+        workflow_panel = QFrame()
+        workflow_panel.setObjectName("home_workflow_panel")
+        workflow_panel.setFixedHeight(176)
+        workflow_layout = QVBoxLayout(workflow_panel)
+        workflow_layout.setContentsMargins(22, 16, 22, 16)
+        workflow_layout.setSpacing(14)
+
+        workflow_header = QHBoxLayout()
+        workflow_heading = QLabel("INSPECTION WORKFLOW")
+        workflow_heading.setObjectName("home_workflow_heading")
+        workflow_caption = QLabel("From original photograph to reviewed report")
+        workflow_caption.setObjectName("home_workflow_subtitle")
+        workflow_header.addWidget(workflow_heading)
+        workflow_header.addStretch(1)
+        workflow_header.addWidget(workflow_caption)
+        workflow_layout.addLayout(workflow_header)
+
+        step_row = QHBoxLayout()
+        step_row.setSpacing(14)
+        self.home_workflow_steps = []
+        workflow_steps = (
+            ("Upload photograph", "Choose the panel images to inspect"),
+            ("Read visible labels", "Extract printed text with OCR"),
+            ("Compare CSV reference", "Check labels against expected values"),
+            ("Review and export", "Check findings and create a PDF report"),
+        )
+        for index, (step_title_text, step_description_text) in enumerate(workflow_steps, start=1):
+            step_widget = QWidget(workflow_panel)
+            step_widget.setObjectName("home_workflow_step")
+            step_widget.setAutoFillBackground(False)
+            step_layout = QHBoxLayout(step_widget)
+            step_layout.setContentsMargins(0, 2, 0, 2)
+            step_layout.setSpacing(10)
+
+            number = QLabel(f"{index:02d}")
+            number.setObjectName("home_step_number")
+            number.setFixedSize(30, 30)
+            number.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+            step_text = QWidget(step_widget)
+            step_text.setObjectName("home_workflow_step")
+            step_text.setMinimumWidth(0)
+            step_text.setAutoFillBackground(False)
+            text_layout = QVBoxLayout(step_text)
+            text_layout.setContentsMargins(0, 0, 0, 0)
+            text_layout.setSpacing(4)
+
+            step_title = QLabel(step_title_text)
+            step_title.setObjectName("home_step_title")
+            step_title.setWordWrap(True)
+            step_description = QLabel(step_description_text)
+            step_description.setObjectName("home_step_description")
+            step_description.setWordWrap(True)
+            step_description.setMinimumWidth(0)
+            text_layout.addWidget(step_title)
+            text_layout.addWidget(step_description)
+
+            step_layout.addWidget(number, 0, Qt.AlignmentFlag.AlignTop)
+            step_layout.addWidget(step_text, 1)
+            step_row.addWidget(step_widget, 1)
+            self.home_workflow_steps.append(step_title)
+
+            if index < len(workflow_steps):
+                separator = QFrame(workflow_panel)
+                separator.setObjectName("home_workflow_separator")
+                separator.setFixedWidth(1)
+                separator.setFixedHeight(48)
+                step_row.addWidget(separator, 0, Qt.AlignmentFlag.AlignVCenter)
+
+        workflow_layout.addLayout(step_row, 1)
+        home_layout.addWidget(workflow_panel)
+
+        offline_note = QLabel(
+            "OFFLINE-FIRST  ·  ORIGINAL PHOTOS AND REPORTS STAY ON THIS DEVICE"
+        )
+        offline_note.setObjectName("home_offline_note")
+        offline_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        home_layout.addWidget(offline_note)
 
         layout.addWidget(shell, 1)
 
@@ -4469,14 +4614,14 @@ class MainWindow(QMainWindow):
         topbar_layout.setSpacing(8)
 
         self.back_button = QPushButton()
-        set_button_icon(self.back_button, "arrow-left")
+        set_button_icon(self.back_button, "arrow-left", color="#334155")
         self.back_button.setObjectName("topbar_icon")
         self.back_button.setToolTip("Back to the previous workspace")
         self.back_button.clicked.connect(self.go_back)
         topbar_layout.addWidget(self.back_button)
 
         self.menu_button = QPushButton()
-        set_button_icon(self.menu_button, "menu")
+        set_button_icon(self.menu_button, "menu", color="#334155")
         self.menu_button.setObjectName("topbar_icon")
         self.menu_button.setToolTip("Expand or collapse navigation")
         self.menu_button.clicked.connect(self.toggle_sidebar)
