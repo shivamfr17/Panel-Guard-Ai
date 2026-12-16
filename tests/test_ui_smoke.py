@@ -661,12 +661,19 @@ def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, mo
     from desktop.app import main_window
 
     folder = tmp_path / "inspection-demo"
-    copied_photo = tmp_path / "saved-panel.jpg"
+    copied_photos = {
+        "source-panel.jpg": tmp_path / "saved-panel.jpg",
+        "second-panel.png": tmp_path / "saved-panel-2.png",
+    }
     created = []
+    selected_paths = iter([
+        (["source-panel.jpg"], ""),
+        (["second-panel.png"], ""),
+    ])
     monkeypatch.setattr(
         main_window.QFileDialog,
         "getOpenFileNames",
-        lambda *args, **kwargs: (["source-panel.jpg"], ""),
+        lambda *args, **kwargs: next(selected_paths),
     )
     monkeypatch.setattr(main_window, "create_inspection_folder", lambda: folder)
     monkeypatch.setattr(
@@ -679,19 +686,36 @@ def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, mo
     monkeypatch.setattr(
         main_window,
         "import_original_image",
-        lambda source, destination: copied_photo,
+        lambda source, destination: copied_photos[source],
     )
     monkeypatch.setattr(main_window, "add_inspection_photo", lambda *args: None)
 
     page = main_window.NewInspectionPage()
     try:
         page.title_input.setText("  MCC Line 1 Control Panel  ")
-        page.add_photographs()
+        # Exercise the actual visible upload button, not only the slot method.
+        page.add_button.click()
 
         assert created == [("inspection-demo", str(folder), "MCC Line 1 Control Panel")]
         assert page.current_inspection_title == "MCC Line 1 Control Panel"
         assert page.title_input.text() == "MCC Line 1 Control Panel"
         assert page.file_list.count() == 1
+        assert page.file_list.currentRow() == 0
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
+        assert page.preview_photo_selector.count() == 1
+        assert page.preview_photo_selector.currentText() == "saved-panel.jpg"
+        assert "No OCR result yet" in page.preview_ocr_text.text()
+
+        page.preview_add_button.click()
+        assert page.file_list.count() == 2
+        assert page.file_list.currentRow() == 1
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
+        assert page.preview_photo_selector.count() == 2
+        assert page.preview_photo_selector.currentText() == "saved-panel-2.png"
+
+        page.preview_photo_selector.setCurrentIndex(0)
+        assert page.file_list.currentRow() == 0
+        assert page.preview_photo_selector.currentText() == "saved-panel.jpg"
     finally:
         page.close()
 
