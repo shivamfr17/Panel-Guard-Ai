@@ -206,6 +206,16 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Report"}
         assert not page.wire_mode_button.isEnabled()
         assert page.advanced_tools.count() == 3
+        page.workflow_buttons["Read labels"].click()
+        assert page.feature_tabs.currentIndex() == 1
+        page.workflow_buttons["Compare"].click()
+        assert page.feature_tabs.currentIndex() == 2
+        page.advanced_tools.setCurrentIndex(1)
+        assert page.feature_tabs.currentIndex() == 4
+        assert page.advanced_tools.currentIndex() == 0
+        page.advanced_tools.setCurrentIndex(2)
+        assert page.feature_tabs.currentIndex() == 5
+        assert page.advanced_tools.currentIndex() == 0
         assert [page.feature_tabs.tabText(i) for i in range(7)] == [
             "01  Photos", "02  OCR", "03  Reference", "04  Review",
             "05  Components", "06  Visual AI", "07  Reports",
