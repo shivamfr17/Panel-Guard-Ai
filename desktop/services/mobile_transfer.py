@@ -105,7 +105,9 @@ def _safe_filename(value: str) -> str:
     suffix = Path(name).suffix.lower()
     if suffix not in ALLOWED_SUFFIXES:
         raise ValueError("Unsupported image format. Send JPG, PNG, WEBP or BMP.")
-    return name[:150]
+    suffix = Path(name).suffix
+    stem = Path(name).stem[:120]
+    return f"{stem}{suffix}"
 
 
 class MobileTransferServer:
@@ -192,7 +194,7 @@ class MobileTransferServer:
                     temporary_path = None
                     try:
                         with tempfile.NamedTemporaryFile(
-                            mode="wb", prefix="incoming_", suffix=Path(filename).suffix,
+                            mode="wb", prefix=f"incoming_{Path(filename).stem[:60]}_", suffix=Path(filename).suffix,
                             dir=upload_dir, delete=False,
                         ) as temporary:
                             temporary_path = Path(temporary.name)
