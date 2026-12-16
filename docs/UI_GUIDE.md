@@ -1,6 +1,6 @@
 # Using the Panel Guard AI desktop app
 
-Panel Guard AI is a local engineering inspection workbench. It uses a dark navy navigation rail, a light workspace canvas, white evidence panels and compact controls. OCR, reference comparison, quality review, wire-defect review, results and reports are kept in separate workflow pages.
+Panel Guard AI is a local engineering inspection workbench. The New inspection screen follows one continuous, scrollable, photo-first workflow: upload evidence, read labels, review wire-condition availability, attach reference materials, inspect results and export a report. It uses a dark navy navigation rail, a light workspace canvas, white evidence panels and teal primary actions.
 
 ## Visual layout and navigation shell
 
@@ -30,23 +30,23 @@ The Settings page uses compact hardware/runtime status cards for CPU, GPU, Tesse
 - Normal mouse-wheel scrolling moves the content. Ctrl+mouse-wheel is intentionally ignored so an accidental key combination cannot change the apparent UI scale.
 - If any control is clipped, record the screen resolution, Windows display scaling and active page/tab in a bug report.
 
-## The inspection workflow
+## The single-page inspection workflow
 
-1. **Photos** — enter an inspection name, add photographs from the PC, or choose **Send from phone** to transfer them over the same Wi-Fi network. The original image is preserved. Use **− / +**, **Rotate** and **Fit** to inspect the preview; larger views can be panned with the scrollbars.
-2. **Read labels** — run OCR on the selected photo, all photos or the full available workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
-3. **Compare** — choose a CSV/Excel label list and compare the OCR output. Green means matched, red means not in the reference and orange means uncertain.
-4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
-5. **Wire defects** — open a dedicated page for wire-condition inspection. The scan remains unavailable until a validated defect detector is installed.
-6. **Results** — view the annotated photo, reference summary, component suggestions and saved findings for the selected photograph. The result image also supports zoom, rotation and panning.
-7. **Report** — save a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
+The New inspection screen keeps the following sections together in one vertical workspace. Use the action row at the top to jump to a section; you can also scroll through the whole sequence.
 
-Use **More tools** for optional component suggestions and local visual AI. Component boxes are candidate regions, not confirmed detections. Local visual AI requires Ollama and the exact local `qwen3-vl:2b` model. These tools always require human review.
+1. **Upload panel photographs** — enter an inspection name, choose **Upload from this device**, or choose **Send from a phone camera**. The phone action opens a temporary QR code for transfers over the same trusted Wi-Fi. Original photos are preserved. Select an image in the list and use **− / +**, **Rotate** and **Fit** to inspect it; larger views can be panned with the scrollbars.
+2. **Read all visible text** — run OCR on the selected image, all images or the full available inspection. Extracted text and confidence appear in the OCR result panel. Confidence is an OCR engine score, not a probability that a label is correct.
+3. **Scan for defects** — inspect the wire-condition status and the candidate table. Candidate wire regions, when returned by a configured local detector, include the suggested class, score and image coordinates. The current repository does not contain a validated electrical-panel wire checkpoint or labelled training dataset, so the dedicated wire scan remains unavailable. No defect is fabricated when the model is missing.
+4. **Reference inspection** — upload a reference panel photograph for manual visual context, then upload a CSV / Excel label reference for automated text matching. The reference photograph is stored with the inspection; it is not automatically compared by a vision model. The CSV/XLSX reference is copied and integrity-checked.
+5. **Supporting checks** — use Quality review for transparent QC prompts, Component suggestions for local candidate boxes, and Visual AI for optional Ollama/Qwen observations. These features remain review aids, not automatic defect declarations.
+6. **Results** — review the annotated output image, match counts, all extracted text, findings and available coordinates. Green means matched, red means not in the reference and orange means uncertain / manual check. These colours describe OCR-to-reference text matching, not electrical safety or confirmed physical defects.
+7. **Inspection report** — choose **Make PDF report** for the photo-first report or **Export JSON report** for the detailed technical record. Reports use analyses already saved; exporting does not rerun models.
 
-**Wire condition detection is not available yet.** The current project does not have a validated wire-defect model, so the interface marks this mode as planned rather than presenting OCR or general component detection as wire-damage detection.
+The Results section includes a processing status and progress bar. CPU fallback is available for the core local workflow; GPU acceleration is optional and depends on the installed runtime and model. A detected GPU does not prove that a particular model is ready.
 
 ## Send photographs from a phone
 
-1. Open **New inspection → Photos** on the desktop and choose **Send from phone**. A temporary receiver starts and displays a QR code.
+1. Open **New inspection** and choose **Upload from a phone camera**. A temporary receiver starts and displays a QR code.
 2. Connect the phone and PC to the same trusted private Wi-Fi network. Scan the QR code with the phone camera, or copy the displayed link into the phone browser.
 3. Select one or more JPG, JPEG, PNG, WEBP or BMP photographs on the phone and tap **Send selected photos**.
 4. Successfully received photographs appear in the desktop photo list and are saved in the current inspection. You can send more while the connection window remains open.
@@ -56,14 +56,13 @@ Transfers happen directly between the phone and desktop on the local network; ph
 
 ## Recommended simple workflow
 
-1. Open **New inspection**, enter an inspection name and add the panel photographs.
-2. Choose **Read labels** and run OCR or **Process entire inspection**.
-3. If you have an approved CSV/XLSX list, choose **Compare**, select the file and run comparison.
-4. Choose **Review** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
-5. Use **More tools** only if the optional local model dependencies have been installed and are ready.
-6. Open **Wire defects** to see whether the validated wire-condition scan is available in this build.
-7. Choose **Results** to review the annotated image, counts, component suggestions and coordinates.
-8. Choose **Report** and export the PDF or JSON record.
+1. Open **New inspection**, enter an inspection name and upload the panel photographs.
+2. Read the visible labels with OCR.
+3. Upload a reference panel photograph and an approved CSV/XLSX label list, then compare.
+4. Review wire-scan availability and the QC prompts; do not treat an unavailable model as a clean defect scan.
+5. Use optional component suggestions or local visual AI only when their local runtimes and models are ready.
+6. Review the annotated result image, the colour legend, extracted text and coordinates.
+7. Choose **Make PDF report** or export the JSON record.
 
 ## Resume a saved inspection
 
