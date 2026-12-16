@@ -565,6 +565,11 @@ class InspectionHistoryPage(QWidget):
         )
         self.search.textChanged.connect(self._apply_filter)
         top.addWidget(self.search, 1)
+        self.status_filter = QComboBox()
+        self.status_filter.addItems(["All statuses", "In progress", "Complete", "Needs review", "Failed"])
+        self.status_filter.setMinimumWidth(142)
+        self.status_filter.currentIndexChanged.connect(self._apply_filter)
+        top.addWidget(self.status_filter)
         self.open_button = QPushButton("Open inspection")
         set_button_icon(self.open_button, "folder-open")
         self.open_button.setEnabled(False)
@@ -577,20 +582,25 @@ class InspectionHistoryPage(QWidget):
         self.rename_button.setToolTip("Change the name of the selected inspection workspace.")
         self.rename_button.clicked.connect(self.rename_selected)
         top.addWidget(self.rename_button)
+        # Legacy direct actions remain hidden; the operator sees one grouped Export menu.
         self.export_pdf_button = QPushButton("Export PDF")
-        set_button_icon(self.export_pdf_button, "file-text")
-        self.export_pdf_button.setObjectName("secondary")
         self.export_pdf_button.setEnabled(False)
-        self.export_pdf_button.setToolTip("Export the selected workspace with photographs and saved findings.")
         self.export_pdf_button.clicked.connect(lambda: self.export_selected("pdf"))
-        top.addWidget(self.export_pdf_button)
+        self.export_pdf_button.hide()
         self.export_json_button = QPushButton("Export JSON")
-        set_button_icon(self.export_json_button, "braces")
-        self.export_json_button.setObjectName("secondary")
         self.export_json_button.setEnabled(False)
-        self.export_json_button.setToolTip("Export machine-readable inspection data.")
         self.export_json_button.clicked.connect(lambda: self.export_selected("json"))
-        top.addWidget(self.export_json_button)
+        self.export_json_button.hide()
+        self.export_menu = QMenu(self)
+        self.export_pdf_action = self.export_menu.addAction("Export PDF…")
+        self.export_pdf_action.triggered.connect(self.export_pdf_button.click)
+        self.export_json_action = self.export_menu.addAction("Export JSON…")
+        self.export_json_action.triggered.connect(self.export_json_button.click)
+        self.export_button = QPushButton("Export  ▾")
+        self.export_button.setObjectName("secondary")
+        self.export_button.setMenu(self.export_menu)
+        self.export_button.setEnabled(False)
+        top.addWidget(self.export_button)
         self.refresh_button = QPushButton("Refresh")
         set_button_icon(self.refresh_button, "refresh-cw")
         self.refresh_button.setObjectName("secondary")
@@ -637,13 +647,25 @@ class InspectionHistoryPage(QWidget):
 
     def _apply_filter(self, _query=None) -> None:
         query = self.search.text().strip().casefold()
-        rows = [
-            row for row in self._rows
-            if not query or query in " ".join(
+        selected_status = self.status_filter.currentIndex()
+        rows = []
+        for row in self._rows:
+            status_value = str(row.get("status", "IN_PROGRESS")).upper()
+            haystack = " ".join(
                 str(row.get(key, "")) for key in
                 ("title", "status", "created_at", "photo_count")
             ).casefold()
-        ]
+            if query and query not in haystack:
+                continue
+            if selected_status == 1 and not any(token in status_value for token in ("IN_PROGRESS", "PENDING", "OPEN")):
+                continue
+            if selected_status == 2 and not any(token in status_value for token in ("COMPLETE", "COMPLETED", "PASS")):
+                continue
+            if selected_status == 3 and "REVIEW" not in status_value:
+                continue
+            if selected_status == 4 and not any(token in status_value for token in ("FAILED", "ERROR")):
+                continue
+            rows.append(row)
         self.records.setRowCount(len(rows))
         for row_index, row in enumerate(rows):
             created = str(row.get("created_at", "")).replace("T", " ")[:16]
@@ -660,6 +682,8 @@ class InspectionHistoryPage(QWidget):
                 if column == 1:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.records.setItem(row_index, column, item)
+            status_value = str(row.get("status", "IN_PROGRESS")).replace("_", " ")
+            self.records.setCellWidget(row_index, 2, status_pill(status_value, status_tone(status_value)))
         self._update_rename_button()
         self.count_label.setText(f"Showing {len(rows)} of {len(self._rows)} inspections")
 
@@ -669,6 +693,7 @@ class InspectionHistoryPage(QWidget):
         self.rename_button.setEnabled(selected)
         self.export_pdf_button.setEnabled(selected)
         self.export_json_button.setEnabled(selected)
+        self.export_button.setEnabled(selected)
 
     def open_selected(self) -> None:
         row_index = self.records.currentRow()
