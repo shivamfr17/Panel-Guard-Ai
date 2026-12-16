@@ -194,7 +194,7 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
 
         page = window.new_inspection_page
         assert page.phone_button.text() == "Send from phone"
-        assert page.feature_tabs.count() == 8
+        assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
         assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Wire defects", "Results", "Report"}
         assert not page.wire_scan_button.isEnabled()
