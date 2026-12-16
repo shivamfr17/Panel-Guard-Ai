@@ -1166,7 +1166,6 @@ class NewInspectionPage(QWidget):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         self.feature_tabs.tabBar().setUsesScrollButtons(False)
-        self.feature_tabs.tabBar().setVisible(False)
 
         workflow_bar = QHBoxLayout()
         workflow_bar.setSpacing(8)
@@ -1538,6 +1537,7 @@ class NewInspectionPage(QWidget):
         tab = self.feature_tabs.addTab(reports_page, "07  Reports")
         self.feature_tabs.setTabIcon(tab, app_icon("file-text", 18))
 
+        self.feature_tabs.tabBar().setVisible(False)
         root.addWidget(self.feature_tabs, 1)
 
         self.info_label = QLabel(
