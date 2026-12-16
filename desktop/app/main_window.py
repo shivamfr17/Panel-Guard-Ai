@@ -336,9 +336,13 @@ def make_panel(title: str, hint: str = "") -> tuple[QFrame, QVBoxLayout]:
 
 
 class MetricCard(QFrame):
-    def __init__(self, label: str, value: str, note: str) -> None:
+    def __init__(self, label: str, value: str, note: str, on_click=None) -> None:
         super().__init__()
         self.setObjectName("metric")
+        self._on_click = on_click
+        if callable(on_click):
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setToolTip("Open related work")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 12, 15, 12)
         layout.setSpacing(4)
@@ -360,6 +364,11 @@ class MetricCard(QFrame):
     def update_value(self, value: str, note: str) -> None:
         self.value_label.setText(value)
         self.note_label.setText(note)
+
+    def mousePressEvent(self, event) -> None:
+        if callable(self._on_click) and event.button() == Qt.MouseButton.LeftButton:
+            self._on_click()
+        super().mousePressEvent(event)
 
 
 class DashboardPage(QWidget):
@@ -405,15 +414,12 @@ class DashboardPage(QWidget):
         metrics.setSpacing(8)
         self.inspection_metric = MetricCard("Saved inspections", "0", "Local workspaces")
         self.photo_metric = MetricCard("Photographs", "0", "Imported originals")
-        self.review_metric = MetricCard("Needs review", "0", "Open review prompts")
-        self.storage_metric = MetricCard("Processing", "Local", "Offline-first")
-        self.review_metric.setToolTip("Open inspection history to find work requiring review.")
-        self.review_metric.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.review_metric.mousePressEvent = lambda event: on_history()
-        self.storage_metric.setToolTip("Open settings to inspect local runtime readiness.")
-        self.storage_metric.setCursor(Qt.CursorShape.PointingHandCursor)
-        if callable(on_settings):
-            self.storage_metric.mousePressEvent = lambda event: on_settings()
+        self.review_metric = MetricCard(
+            "Needs review", "0", "Workspaces requiring attention", on_click=on_history
+        )
+        self.storage_metric = MetricCard(
+            "Processing", "Local", "Offline-first", on_click=on_settings
+        )
         for metric in (
             self.inspection_metric, self.photo_metric, self.review_metric, self.storage_metric
         ):
@@ -605,9 +611,9 @@ class InspectionHistoryPage(QWidget):
         self.export_json_button.hide()
         self.export_menu = QMenu(self)
         self.export_pdf_action = self.export_menu.addAction("Export PDF…")
-        self.export_pdf_action.triggered.connect(self.export_pdf_button.click)
+        self.export_pdf_action.triggered.connect(lambda: self.export_pdf_button.click())
         self.export_json_action = self.export_menu.addAction("Export JSON…")
-        self.export_json_action.triggered.connect(self.export_json_button.click)
+        self.export_json_action.triggered.connect(lambda: self.export_json_button.click())
         self.export_button = QPushButton("Export  ▾")
         self.export_button.setObjectName("secondary")
         self.export_button.setMenu(self.export_menu)
@@ -2159,8 +2165,10 @@ class NewInspectionPage(QWidget):
         if self._worker is not None and self._worker.isRunning():
             return
         for widget in (
-            self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button, self.reference_button,
-            self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
+            self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button,
+            self.reference_button, self.compare_button, self.qc_button, self.component_button,
+            self.vision_button, self.file_list, self.ocr_thumbnail_strip,
+            self.save_ocr_edits_button, self.copy_ocr_button, self.export_ocr_button,
             self.export_pdf_button, self.export_json_button,
         ):
             widget.setEnabled(False)
@@ -2861,8 +2869,8 @@ class NewInspectionPage(QWidget):
                 image_paths, output_dir, reference_path=reference_path,
                 progress_callback=progress,
             ),
-            self.full_batch_button, "Processing inspection…",
-            "Process entire inspection", on_success, on_failure,
+            self.full_batch_button, "Processing…",
+            "Full Pipeline", on_success, on_failure,
             pass_progress=True,
         )
 
@@ -2928,7 +2936,7 @@ class NewInspectionPage(QWidget):
 
         self._start_background_task(
             lambda: run_batch_ocr(image_paths, output_dir),
-            self.batch_ocr_button, "Reading all…", "Read all photos (OCR)",
+            self.batch_ocr_button, "Reading all…", "Run All",
             on_success, on_failure,
         )
 
@@ -2967,7 +2975,7 @@ class NewInspectionPage(QWidget):
 
         self._start_background_task(
             lambda: run_tesseract_ocr(image_key, output_dir),
-            self.ocr_button, "Reading…", "Read text (OCR)", on_success, on_failure,
+            self.ocr_button, "Reading…", "Run OCR", on_success, on_failure,
         )
 
     def run_component_scan(self) -> None:
