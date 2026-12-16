@@ -174,8 +174,10 @@ QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_
 QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #E2E8F0; }
 QLabel#panel_heading { color: #1E293B; font-size: 10.5pt; font-weight: 700; }
 QLabel#panel_hint { color: #64748B; font-size: 8.5pt; }
-QPushButton { background: #0D9488; color: #FFFFFF; border: 1px solid #0D9488; border-radius: 5px; padding: 7px 11px; min-height: 28px; font-size: 9.5pt; font-weight: 650; }
-QPushButton:hover { background: #0F766E; border-color: #0F766E; }
+QPushButton { background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; border-radius: 5px; padding: 7px 11px; min-height: 28px; font-size: 9.5pt; font-weight: 650; }
+QPushButton:hover { background: #F8FAFC; border-color: #94A3B8; }
+QPushButton#primary { background: #0D9488; color: #FFFFFF; border: 1px solid #0D9488; }
+QPushButton#primary:hover { background: #0F766E; border-color: #0F766E; }
 QPushButton:disabled { background: #E2E8F0; border-color: #CBD5E1; color: #94A3B8; }
 QPushButton#secondary { background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; }
 QPushButton#secondary:hover { background: #F8FAFC; border-color: #94A3B8; }
@@ -406,6 +408,7 @@ class DashboardPage(QWidget):
         history_button.setObjectName("secondary")
         history_button.clicked.connect(on_history)
         new_button = QPushButton("New inspection")
+        new_button.setObjectName("primary")
         set_button_icon(new_button, "image-plus")
         new_button.clicked.connect(on_new_inspection)
         heading.addWidget(history_button)
@@ -597,6 +600,7 @@ class InspectionHistoryPage(QWidget):
         self.status_filter.currentIndexChanged.connect(self._apply_filter)
         top.addWidget(self.status_filter)
         self.open_button = QPushButton("Open inspection")
+        self.open_button.setObjectName("primary")
         set_button_icon(self.open_button, "folder-open")
         self.open_button.setEnabled(False)
         self.open_button.clicked.connect(self.open_selected)
@@ -1311,6 +1315,7 @@ class NewInspectionPage(QWidget):
         self.file_list.setMinimumWidth(0)
         self.file_list.currentItemChanged.connect(self.show_preview)
         self.add_button = QPushButton("Add photographs")
+        self.add_button.setObjectName("primary")
         set_button_icon(self.add_button, "image-plus")
         self.add_button.clicked.connect(self.add_photographs)
         self.phone_button = QPushButton("Send from phone")
@@ -1373,6 +1378,7 @@ class NewInspectionPage(QWidget):
         ocr_toolbar = QHBoxLayout()
         ocr_toolbar.setSpacing(6)
         self.ocr_button = QPushButton("Run OCR")
+        self.ocr_button.setObjectName("primary")
         set_button_icon(self.ocr_button, "scan-text", 16)
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
@@ -2232,6 +2238,7 @@ class NewInspectionPage(QWidget):
             busy_button.setText(self._normal_button_text)
         self.add_button.setEnabled(True)
         self.file_list.setEnabled(True)
+        self.ocr_thumbnail_strip.setEnabled(True)
         self.reference_button.setEnabled(True)
         self._update_photo_state()
 
