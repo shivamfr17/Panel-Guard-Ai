@@ -80,7 +80,10 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
         assert window.global_search.isClearButtonEnabled()
 
         # The dashboard is an operations page, not a promotional link-card landing page.
-        assert window.dashboard_page.findChildren(main_window.DashboardLinkCard) == []
+        assert not any(
+            frame.objectName() in {"home_hero", "link_card", "link_card_disabled", "favorite_card", "profile_card"}
+            for frame in window.dashboard_page.findChildren(main_window.QFrame)
+        )
         assert window.dashboard_page.recent_table.columnCount() == 3
         assert window.dashboard_page.inspection_metric is not None
         assert window.dashboard_page.photo_metric is not None
