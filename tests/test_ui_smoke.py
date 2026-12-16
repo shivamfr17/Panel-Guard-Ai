@@ -70,9 +70,9 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
 
     window = _build_window(monkeypatch, main_window)
     try:
-        assert window.sidebar.width() == 58
-        assert window.topbar_title.text() == "Dashboard"
-        assert window.global_search.placeholderText() == "Search inspections, names or dates…"
+        assert window.sidebar.width() == 202
+        assert window.topbar_title.text() == "WORKSPACE  /  DASHBOARD"
+        assert window.global_search.placeholderText() == "Search by inspection ID, name or date…"
         assert all(button.toolTip() for button in window.nav_buttons.values())
         assert all(not button.icon().isNull() for button in window.nav_buttons.values())
         assert window.back_button.text() == "←"
@@ -84,10 +84,12 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
             frame.objectName() in {"home_hero", "link_card", "link_card_disabled", "favorite_card", "profile_card"}
             for frame in window.dashboard_page.findChildren(main_window.QFrame)
         )
-        assert window.dashboard_page.recent_table.columnCount() == 3
+        assert window.dashboard_page.recent_table.columnCount() == 5
         assert window.dashboard_page.inspection_metric is not None
         assert window.dashboard_page.photo_metric is not None
         assert window.dashboard_page.storage_metric is not None
+        assert window.dashboard_page.review_metric is not None
+        assert not window.dashboard_page.workflow_guide.isVisible()
 
         page = window.new_inspection_page
         assert all(
@@ -102,16 +104,17 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
             page.component_button, page.vision_button, page.vision_confirm_button,
             page.vision_dismiss_button, page.vision_reopen_button,
             page.export_pdf_button, page.export_json_button,
+            page.save_ocr_edits_button, page.copy_ocr_button, page.export_ocr_button,
             *page.workflow_buttons.values(),
         ):
             assert not button.icon().isNull()
 
         window.toggle_sidebar()
-        assert window.sidebar.width() == 202
-        assert all(button.objectName() == "nav_text_button" for button in window.nav_buttons.values())
-        window.toggle_sidebar()
         assert window.sidebar.width() == 58
         assert all(button.objectName() == "nav_icon_button" for button in window.nav_buttons.values())
+        window.toggle_sidebar()
+        assert window.sidebar.width() == 202
+        assert all(button.objectName() == "nav_text_button" for button in window.nav_buttons.values())
     finally:
         window.close()
         qapp.processEvents()
@@ -126,7 +129,7 @@ def test_topbar_search_opens_filtered_inspection_history(monkeypatch, qapp):
         window.search_saved_inspections()
         assert window.pages.currentIndex() == 2
         assert window.history_page.search.text() == "Motor Control"
-        assert window.topbar_title.text() == "History"
+        assert window.topbar_title.text() == "WORKSPACE  /  INSPECTION HISTORY"
     finally:
         window.close()
         qapp.processEvents()
@@ -192,12 +195,12 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.about_page is not None
         assert set(window.nav_buttons) == {0, 1, 2, 3}
         assert window.nav_buttons[0].isChecked()
-        assert "background-color: #F3F6F8" in window.styleSheet()
-        assert "0F766E" in window.styleSheet()
-        assert "font-size: 10.5pt" in window.styleSheet()
-        assert "font-size: 21pt" in window.styleSheet()
+        assert "background-color: #F1F5F9" in window.styleSheet()
+        assert "#0D9488" in window.styleSheet()
+        assert "font-size: 10pt" in window.styleSheet()
+        assert "font-size: 20pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
-        assert window.dashboard_page.recent_table.columnCount() == 3
+        assert window.dashboard_page.recent_table.columnCount() == 5
 
         page = window.new_inspection_page
         assert page.phone_button.text() == "Send from phone"
@@ -234,7 +237,13 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
             "05  Components", "06  Visual AI", "07  Reports",
         ]
         assert page.file_list.count() == 0
+        assert page.ocr_words_table.columnCount() == 6
+        assert page.ocr_thumbnail_strip is not None
+        assert page.ocr_image_scroll is not None
         assert not page.ocr_button.isEnabled()
+        assert not page.batch_ocr_button.isEnabled()
+        assert not page.full_batch_button.isEnabled()
+        assert not page.save_ocr_edits_button.isEnabled()
         assert not page.batch_ocr_button.isEnabled()
         assert not page.full_batch_button.isEnabled()
         assert not page.compare_button.isEnabled()
@@ -307,7 +316,7 @@ def test_main_window_opens_saved_inspection_and_navigates_to_workspace(monkeypat
         window.open_inspection("inspection-42")
         assert opened == ["inspection-42"]
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text() == "New inspection"
+        assert window.topbar_title.text() == "WORKSPACE  /  NEW INSPECTION"
     finally:
         window.close()
         qapp.processEvents()
@@ -327,7 +336,7 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
 
         window.navigate_to(3)
         assert window.pages.currentIndex() == 3
-        assert window.topbar_title.text() == "Settings"
+        assert window.topbar_title.text() == "WORKSPACE  /  GENERAL CONFIGURATION"
         assert window.nav_buttons[3].isChecked()
         assert sum(button.isChecked() for button in window.nav_buttons.values()) == 1
     finally:
