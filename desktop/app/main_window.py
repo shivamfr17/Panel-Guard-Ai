@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import csv
 import json
 import sqlite3
 import sys
@@ -8,9 +9,12 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QIcon, QPainter, QPixmap, QTransform
+from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
+    QMenu,
+    QListView,
+    QGridLayout,
     QAbstractItemView,
     QApplication,
     QComboBox,
@@ -56,6 +60,7 @@ from desktop.services.sqlite_store import (
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.services.component_pipeline import scan_components
+from desktop.services.component_detector import configured_model_path
 from desktop.services.inspection_verdict import build_verdict, verdict_text
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
@@ -135,75 +140,219 @@ def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
 
 
 APP_STYLE = """
-QMainWindow, QWidget#root { background: #1B1D22; color: #EEF1F5; }
-QWidget { font-family: "Segoe UI", "Segoe UI Variable", Arial, sans-serif; font-size: 10pt; }
-QFrame#navigation_rail { background: #17191E; border-right: 1px solid #30343B; }
-QFrame#topbar { background: #202329; border-bottom: 1px solid #343941; }
-QFrame#brand_mark { background: #247BE5; border: none; border-radius: 7px; }
-QLabel#brand_initials { color: #FFFFFF; font-size: 14pt; font-weight: 800; }
-QLabel#brand { color: #F6F7F9; font-size: 11.5pt; font-weight: 700; }
-QLabel#brand_sub { color: #8E9AA8; font-size: 8pt; letter-spacing: 0.8px; }
-QLabel#topbar_title { color: #E9EDF2; font-size: 11pt; font-weight: 600; }
-QLabel#topbar_hint { color: #9BA7B3; font-size: 9pt; }
-QPushButton#topbar_icon { background: transparent; color: #BAC3CC; border: none; border-radius: 7px; padding: 5px; min-width: 34px; min-height: 34px; font-size: 14pt; }
-QPushButton#topbar_icon:hover { background: #30353D; }
-QLineEdit#global_search { background: #191C21; color: #EEF1F5; border: 1px solid #3B424C; border-radius: 7px; padding: 8px 13px; min-height: 28px; font-size: 10pt; }
-QLineEdit#global_search:focus { border: 1px solid #3288F4; background: #1C2026; }
-QPushButton#nav_icon_button { background: transparent; color: #AAB4BF; border: 1px solid transparent; border-radius: 7px; text-align: center; padding: 5px; min-width: 38px; max-width: 42px; min-height: 38px; max-height: 42px; font-size: 15pt; }
-QPushButton#nav_icon_button:hover { background: #292D34; color: #FFFFFF; }
-QPushButton#nav_icon_button:checked { background: #2B3850; color: #FFFFFF; border-left: 3px solid #368AF2; }
-QPushButton#nav_text_button { background: transparent; color: #B9C2CC; border: 1px solid transparent; border-radius: 7px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 10pt; }
-QPushButton#nav_text_button:hover { background: #292D34; color: #FFFFFF; }
-QPushButton#nav_text_button:checked { background: #2B3850; color: #FFFFFF; border-left: 3px solid #368AF2; }
-QLabel#nav_section { color: #75818E; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
-QFrame#rail_separator { background: #353A42; border: none; max-height: 1px; }
-QLabel#side_note { color: #B9C3CE; background: #20242A; border: 1px solid #363C45; border-radius: 8px; padding: 10px; font-size: 9pt; }
-QLabel#page_title { color: #F4F6F8; font-size: 21pt; font-weight: 650; }
-QLabel#page_subtitle { color: #A5AFBA; font-size: 10pt; }
-QLabel#muted { color: #9DA8B3; }
-QLabel#section_title { color: #E7EBEF; font-size: 12pt; font-weight: 650; }
-QLabel#metric_label { color: #A4AFBA; font-size: 9pt; font-weight: 650; }
-QLabel#metric_value { color: #F4F6F8; font-size: 21pt; font-weight: 650; }
-QLabel#metric_note { color: #98A3AE; font-size: 9pt; }
-QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #23272E; border: 1px solid #373D46; border-radius: 9px; }
-QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #3A4049; }
-QLabel#panel_heading { color: #EDF0F3; font-size: 11pt; font-weight: 650; }
-QLabel#panel_hint { color: #A2ADB8; font-size: 9pt; }
-QPushButton { background: #247BE5; color: #FFFFFF; border: 1px solid #247BE5; border-radius: 6px; padding: 9px 14px; min-height: 30px; font-size: 9.5pt; font-weight: 600; }
-QPushButton:hover { background: #3288F4; border-color: #3288F4; }
-QPushButton:disabled { background: #2B2F35; border-color: #383E47; color: #737E89; }
-QPushButton#secondary { background: #2B3038; color: #DDE3E9; border: 1px solid #434B56; }
-QPushButton#secondary:hover { background: #353B45; border-color: #596574; }
-QPushButton#secondary:checked { background: #2B3850; color: #E6F0FF; border-color: #427FC7; }
-QPushButton#subtle { background: #263448; color: #C6DFFF; border: 1px solid #3C5D84; }
-QPushButton#subtle:hover { background: #30435B; }
-QFrame#home_hero { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #286FE1, stop:0.48 #194EAA, stop:1 #222A3B); border: none; border-radius: 11px; }
-QLabel#hero_eyebrow { color: #D1E0F7; font-size: 10pt; }
-QLabel#hero_title { color: #FFFFFF; font-size: 28pt; font-weight: 650; }
-QLabel#hero_subtitle { color: #D6E2F3; font-size: 10pt; }
-QLabel#profile_status { color: #77B1FF; font-size: 9pt; font-weight: 650; }
-QLabel#preview_frame { background: #15181D; border: 1px solid #3E454F; border-radius: 7px; }
-QListWidget, QTableWidget, QLineEdit { background: #1C2026; border: 1px solid #3A414B; border-radius: 6px; padding: 7px; color: #E8EDF2; font-size: 9.5pt; selection-background-color: #31415A; selection-color: #FFFFFF; }
-QListWidget::item { padding: 9px; border-radius: 5px; }
-QListWidget::item:selected { background: #2C3A50; color: #FFFFFF; }
-QHeaderView::section { background: #2B3038; color: #D6DCE3; border: none; border-bottom: 1px solid #424953; padding: 9px; font-size: 9pt; font-weight: 650; }
-QTableWidget { gridline-color: #373D46; alternate-background-color: #252A31; }
-QTableWidget::item { padding: 7px 6px; }
-QTextEdit { background: #1C2026; border: 1px solid #3A414B; border-radius: 6px; padding: 9px; color: #E1E6EB; font-size: 9.5pt; }
-QTabWidget::pane { background: #23272E; border: 1px solid #373D46; border-radius: 7px; }
-QTabBar::tab { background: #1F2329; color: #AAB4BE; padding: 9px 13px; margin-right: 3px; border: 1px solid #373D46; border-bottom: none; border-top-left-radius: 5px; border-top-right-radius: 5px; font-size: 9pt; }
-QTabBar::tab:selected { background: #2B3038; color: #EAF2FF; font-weight: 650; border-top: 2px solid #3288F4; }
-QLabel#status { color: #9AA5B0; padding: 7px 12px; background: #17191E; border-top: 1px solid #30353C; font-size: 8.5pt; }
-QLabel#status_dot { color: #5AA0FB; font-weight: 800; }
-QLineEdit { min-height: 30px; }
-QSplitter::handle { background: #2A2E35; width: 5px; }
-QSplitter::handle:hover { background: #347DCD; }
-QScrollBar:vertical { background: #1A1D22; width: 10px; margin: 0; }
-QScrollBar::handle:vertical { background: #454C56; min-height: 28px; border-radius: 4px; }
-QScrollBar::handle:vertical:hover { background: #5A6572; }
-QScrollBar:horizontal { background: #1A1D22; height: 10px; margin: 0; }
-QScrollBar::handle:horizontal { background: #454C56; min-width: 28px; border-radius: 4px; }
+QMainWindow, QWidget#root { background: #F1F5F9; color: #111827; }
+QWidget { background-color: #F1F5F9; color: #111827; font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 10pt; }
+QLabel { background: transparent; }
+QScrollArea#workspace_scroll_area { background: #F1F5F9; border: none; }
+QScrollArea#workspace_scroll_area > QWidget > QWidget { background: #F1F5F9; }
+QFrame#navigation_rail { background: #0F172A; border-right: 1px solid #1E293B; }
+QFrame#topbar { background: #FFFFFF; border-bottom: 1px solid #CBD5E1; }
+QFrame#brand_mark { background: #0F172A; border: none; border-radius: 5px; }
+QLabel#brand_initials { color: #FFFFFF; font-size: 13pt; font-weight: 800; }
+QLabel#brand { color: #0F172A; font-size: 11pt; font-weight: 700; }
+QLabel#brand_sub { color: #64748B; font-size: 8pt; letter-spacing: 0.7px; }
+QLabel#topbar_title { color: #475569; font-size: 9pt; font-weight: 650; }
+QLabel#topbar_hint { color: #64748B; font-size: 9pt; }
+QPushButton#topbar_icon { background: transparent; color: #334155; border: none; border-radius: 4px; padding: 4px; min-width: 30px; min-height: 30px; font-size: 14pt; }
+QPushButton#topbar_icon:hover { background: #F1F5F9; }
+QLineEdit#global_search { background: #F8FAFC; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 5px; padding: 7px 10px; min-height: 26px; font-size: 9.5pt; }
+QLineEdit#global_search:focus { border: 1px solid #64748B; background: #FFFFFF; }
+QPushButton#nav_icon_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 7px 9px; min-width: 38px; max-width: 196px; min-height: 38px; max-height: 42px; font-size: 9.5pt; }
+QPushButton#nav_icon_button:hover { background: #1E293B; color: #FFFFFF; }
+QPushButton#nav_icon_button:checked { background: #1E293B; color: #FFFFFF; border-left: 3px solid #64748B; }
+QPushButton#nav_text_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 9.5pt; }
+QPushButton#nav_text_button:hover { background: #1E293B; color: #FFFFFF; }
+QPushButton#nav_text_button:checked { background: #1E293B; color: #FFFFFF; border-left: 3px solid #64748B; }
+QLabel#nav_section { color: #94A3B8; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
+QFrame#rail_separator { background: #334155; border: none; max-height: 1px; }
+QLabel#side_note { color: #CBD5E1; background: #1E293B; border: 1px solid #334155; border-radius: 5px; padding: 8px; font-size: 8pt; }
+QLabel#page_title { color: #0F172A; font-size: 19pt; font-weight: 700; }
+QLabel#page_subtitle { color: #64748B; font-size: 9.5pt; }
+QLabel#muted { color: #64748B; }
+QLabel#section_title { color: #1E293B; font-size: 11.5pt; font-weight: 700; }
+QLabel#metric_label { color: #64748B; font-size: 8.5pt; font-weight: 700; }
+QLabel#metric_value { color: #0F172A; font-size: 20pt; font-weight: 700; }
+QLabel#metric_note { color: #64748B; font-size: 8.5pt; }
+QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 5px; }
+QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #E2E8F0; }
+QLabel#panel_heading { color: #1E293B; font-size: 10.5pt; font-weight: 700; }
+QLabel#panel_hint { color: #64748B; font-size: 8.5pt; }
+QPushButton { background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; border-radius: 5px; padding: 7px 11px; min-height: 28px; font-size: 9.5pt; font-weight: 650; }
+QPushButton:hover { background: #F8FAFC; border-color: #94A3B8; }
+QPushButton#primary { background: #0D9488; color: #FFFFFF; border: 1px solid #0D9488; }
+QPushButton#primary:hover { background: #0F766E; border-color: #0F766E; }
+QPushButton:disabled { background: #E2E8F0; border-color: #CBD5E1; color: #94A3B8; }
+QPushButton#secondary { background: #FFFFFF; color: #334155; border: 1px solid #CBD5E1; }
+QPushButton#secondary:hover { background: #F8FAFC; border-color: #94A3B8; }
+QPushButton#secondary:checked { background: #E2E8F0; color: #0F172A; border-color: #94A3B8; }
+QPushButton#subtle { background: #F8FAFC; color: #334155; border: 1px solid #CBD5E1; }
+QPushButton#subtle:hover { background: #E2E8F0; }
+QLabel#preview_frame { background: #F8FAFC; border: 1px solid #CBD5E1; border-radius: 4px; color: #64748B; }
+QListWidget, QTableWidget, QLineEdit, QComboBox { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; padding: 6px; color: #0F172A; font-size: 9.5pt; selection-background-color: #E2E8F0; selection-color: #0F172A; }
+QListWidget::item { padding: 7px; border-radius: 3px; }
+QListWidget::item:selected { background: #E2E8F0; color: #0F172A; }
+QHeaderView::section { background: #E2E8F0; color: #334155; border: none; border-bottom: 1px solid #CBD5E1; padding: 8px; font-size: 8.5pt; font-weight: 700; }
+QTableWidget { gridline-color: #E2E8F0; alternate-background-color: #F8FAFC; }
+QTableWidget::item { padding: 6px 5px; }
+QTextEdit { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; padding: 8px; color: #0F172A; font-size: 9.5pt; }
+QTabWidget::pane { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 4px; }
+QTabBar::tab { background: #E2E8F0; color: #475569; padding: 8px 12px; margin-right: 2px; border: 1px solid #CBD5E1; border-bottom: none; border-top-left-radius: 4px; border-top-right-radius: 4px; font-size: 8.5pt; }
+QTabBar::tab:selected { background: #FFFFFF; color: #0F172A; font-weight: 700; }
+QLabel#status { color: #334155; padding: 6px 10px; background: #FFFFFF; border-top: 1px solid #CBD5E1; font-size: 8pt; }
+QLabel#status_dot { color: #64748B; font-weight: 800; }
+QFrame#telemetry_strip { background: #FFFFFF; border-top: 1px solid #CBD5E1; }
+QStatusBar { background: #FFFFFF; border: none; }
+QLabel#mono { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8.5pt; }
+QLabel#status_ready { color: #166534; background: #DCFCE7; border: 1px solid #86EFAC; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
+QLabel#status_warning { color: #92400E; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
+QLabel#status_error { color: #991B1B; background: #FEE2E2; border: 1px solid #FCA5A5; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
+QLabel#status_neutral { color: #475569; background: #F1F5F9; border: 1px solid #CBD5E1; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
+QLineEdit { min-height: 28px; }
+QSplitter::handle { background: #E2E8F0; width: 4px; }
+QSplitter::handle:hover { background: #94A3B8; }
+QScrollBar:vertical { background: #F1F5F9; width: 10px; margin: 0; }
+QScrollBar::handle:vertical { background: #CBD5E1; min-height: 28px; border-radius: 4px; }
+QScrollBar:horizontal { background: #F1F5F9; height: 10px; margin: 0; }
+QScrollBar::handle:horizontal { background: #CBD5E1; min-width: 28px; border-radius: 4px; }
 """
+
+
+def status_pill(text: str, tone: str = "neutral") -> QLabel:
+    """Create a compact semantic status badge; tone must be ready, warning, error or neutral."""
+    label = QLabel(text.upper())
+    label.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(tone, "status_neutral"))
+    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    return label
+
+
+def status_tone(value: str) -> str:
+    normalized = str(value or "").strip().upper().replace(" ", "_")
+    if any(token in normalized for token in ("ERROR", "FAILED", "DEFECT", "INITIALIZATION_FAILED")):
+        return "error"
+    if any(token in normalized for token in ("REVIEW", "IN_PROGRESS", "WARNING", "INCOMPLETE", "NOT_READY", "NOT_INSTALLED", "NOT_DETECTED", "NOT_RUNNING", "MISSING", "OPTIONAL")):
+        return "warning"
+    if any(token in normalized for token in ("READY", "COMPLETE", "PASS", "AVAILABLE", "CONNECTED", "DETECTED")):
+        return "ready"
+    return "neutral"
+
+
+def update_status_pill(pill: QLabel, text: str, tone: str | None = None) -> None:
+    selected = tone or status_tone(text)
+    pill.setText(text.upper())
+    pill.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(selected, "status_neutral"))
+    pill.style().unpolish(pill)
+    pill.style().polish(pill)
+
+
+class RuntimeStatusCard(QFrame):
+    """Small status tile used by the hardware and runtime configuration grid."""
+
+    def __init__(self, title: str, detail: str = "Not checked") -> None:
+        super().__init__()
+        self.setObjectName("settings_card")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(5)
+        header = QHBoxLayout()
+        self.title_label = QLabel(title.upper())
+        self.title_label.setObjectName("metric_label")
+        header.addWidget(self.title_label, 1)
+        self.badge = status_pill("NOT CHECKED", "neutral")
+        header.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignRight)
+        layout.addLayout(header)
+        self.detail_label = QLabel(detail)
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setObjectName("mono")
+        layout.addWidget(self.detail_label)
+
+    def set_state(self, status: str, detail: str, tone: str | None = None) -> None:
+        selected_tone = tone or status_tone(status)
+        self.badge.setText(str(status).upper())
+        self.badge.setObjectName({
+            "ready": "status_ready",
+            "warning": "status_warning",
+            "error": "status_error",
+        }.get(selected_tone, "status_neutral"))
+        self.badge.style().unpolish(self.badge)
+        self.badge.style().polish(self.badge)
+        self.detail_label.setText(detail)
+
+
+def status_pill(text: str, tone: str = "neutral") -> QLabel:
+    """Create a compact semantic status badge; tone must be ready, warning, error or neutral."""
+    label = QLabel(text.upper())
+    label.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(tone, "status_neutral"))
+    label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+    return label
+
+
+def status_tone(value: str) -> str:
+    normalized = str(value or "").strip().upper().replace(" ", "_")
+    if any(token in normalized for token in ("ERROR", "FAILED", "DEFECT", "INITIALIZATION_FAILED")):
+        return "error"
+    if any(token in normalized for token in ("REVIEW", "IN_PROGRESS", "WARNING", "INCOMPLETE", "NOT_READY", "NOT_INSTALLED", "NOT_DETECTED", "NOT_RUNNING", "MISSING", "OPTIONAL")):
+        return "warning"
+    if any(token in normalized for token in ("READY", "COMPLETE", "PASS", "AVAILABLE", "CONNECTED", "DETECTED")):
+        return "ready"
+    return "neutral"
+
+
+def update_status_pill(pill: QLabel, text: str, tone: str | None = None) -> None:
+    selected = tone or status_tone(text)
+    pill.setText(text.upper())
+    pill.setObjectName({
+        "ready": "status_ready",
+        "warning": "status_warning",
+        "error": "status_error",
+    }.get(selected, "status_neutral"))
+    pill.style().unpolish(pill)
+    pill.style().polish(pill)
+
+
+class RuntimeStatusCard(QFrame):
+    """Small status tile used by the hardware and runtime configuration grid."""
+
+    def __init__(self, title: str, detail: str = "Not checked") -> None:
+        super().__init__()
+        self.setObjectName("settings_card")
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 10, 12, 10)
+        layout.setSpacing(5)
+        header = QHBoxLayout()
+        self.title_label = QLabel(title.upper())
+        self.title_label.setObjectName("metric_label")
+        header.addWidget(self.title_label, 1)
+        self.badge = status_pill("NOT CHECKED", "neutral")
+        header.addWidget(self.badge, 0, Qt.AlignmentFlag.AlignRight)
+        layout.addLayout(header)
+        self.detail_label = QLabel(detail)
+        self.detail_label.setWordWrap(True)
+        self.detail_label.setObjectName("mono")
+        layout.addWidget(self.detail_label)
+
+    def set_state(self, status: str, detail: str, tone: str | None = None) -> None:
+        selected_tone = tone or status_tone(status)
+        self.badge.setText(str(status).upper())
+        self.badge.setObjectName({
+            "ready": "status_ready",
+            "warning": "status_warning",
+            "error": "status_error",
+        }.get(selected_tone, "status_neutral"))
+        self.badge.style().unpolish(self.badge)
+        self.badge.style().polish(self.badge)
+        self.detail_label.setText(detail)
 
 
 class PreventControlWheelZoom(QObject):
@@ -263,9 +412,13 @@ def make_panel(title: str, hint: str = "") -> tuple[QFrame, QVBoxLayout]:
 
 
 class MetricCard(QFrame):
-    def __init__(self, label: str, value: str, note: str) -> None:
+    def __init__(self, label: str, value: str, note: str, on_click=None) -> None:
         super().__init__()
         self.setObjectName("metric")
+        self._on_click = on_click
+        if callable(on_click):
+            self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self.setToolTip("Open related work")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(15, 12, 15, 12)
         layout.setSpacing(4)
@@ -283,97 +436,142 @@ class MetricCard(QFrame):
         layout.addWidget(heading)
         layout.addWidget(self.value_label)
         layout.addWidget(self.note_label)
+        if callable(on_click):
+            for child in (heading, self.value_label, self.note_label):
+                child.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
 
     def update_value(self, value: str, note: str) -> None:
         self.value_label.setText(value)
         self.note_label.setText(note)
 
+    def mousePressEvent(self, event) -> None:
+        if callable(self._on_click) and event.button() == Qt.MouseButton.LeftButton:
+            self._on_click()
+        super().mousePressEvent(event)
+
 
 class DashboardPage(QWidget):
-    def __init__(self, on_new_inspection, on_history, on_open_inspection=None) -> None:
+    """Operations dashboard with actionable metrics and a compact work queue."""
+
+    def __init__(
+        self, on_new_inspection, on_history, on_open_inspection=None, on_settings=None,
+    ) -> None:
         super().__init__()
+        self.on_new_inspection = on_new_inspection
+        self.on_history = on_history
         self.on_open_inspection = on_open_inspection
+        self.on_settings = on_settings
+
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 16)
+        layout.setContentsMargins(20, 16, 20, 16)
         layout.setSpacing(12)
 
-        hero = QFrame()
-        hero.setObjectName("home_hero")
-        hero_layout = QHBoxLayout(hero)
-        hero_layout.setContentsMargins(28, 22, 28, 22)
-        hero_layout.setSpacing(20)
-        hero_copy = QVBoxLayout()
-        hero_copy.setSpacing(6)
-        eyebrow = QLabel("PANEL GUARD AI  ·  LOCAL DESKTOP WORKSPACE")
-        eyebrow.setObjectName("hero_eyebrow")
-        hero_title = QLabel("Panel inspection workspace")
-        hero_title.setObjectName("hero_title")
-        hero_subtitle = QLabel(
-            "Capture a panel photo, review findings and save a clear inspection record."
-        )
-        hero_subtitle.setObjectName("hero_subtitle")
-        hero_subtitle.setWordWrap(True)
-        hero_copy.addWidget(eyebrow)
-        hero_copy.addWidget(hero_title)
-        hero_copy.addWidget(hero_subtitle)
-        hero_layout.addLayout(hero_copy, 1)
+        heading = QHBoxLayout()
+        titles = QVBoxLayout()
+        page_title = QLabel("Inspection overview")
+        page_title.setObjectName("page_title")
+        subtitle = QLabel("Local inspection activity and outstanding review work.")
+        subtitle.setObjectName("page_subtitle")
+        titles.addWidget(page_title)
+        titles.addWidget(subtitle)
+        heading.addLayout(titles, 1)
 
-        hero_actions = QVBoxLayout()
-        hero_actions.setSpacing(8)
-        start_button = QPushButton("Start inspection")
-        set_button_icon(start_button, "image-plus")
-        start_button.setMinimumWidth(190)
-        start_button.setMinimumHeight(40)
-        start_button.clicked.connect(on_new_inspection)
-        history_button = QPushButton("Browse history")
-        set_button_icon(history_button, "clock-arrow-up")
+        self.last_refresh_label = QLabel("LOCAL DATABASE")
+        self.last_refresh_label.setObjectName("mono")
+        heading.addWidget(self.last_refresh_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        history_button = QPushButton("Inspection history")
         history_button.setObjectName("secondary")
-        history_button.setMinimumHeight(38)
         history_button.clicked.connect(on_history)
-        hero_actions.addWidget(start_button)
-        hero_actions.addWidget(history_button)
-        hero_layout.addLayout(hero_actions)
-        layout.addWidget(hero)
+        new_button = QPushButton("New inspection")
+        new_button.setObjectName("primary")
+        set_button_icon(new_button, "image-plus")
+        new_button.clicked.connect(on_new_inspection)
+        heading.addWidget(history_button)
+        heading.addWidget(new_button)
+        layout.addLayout(heading)
 
         metrics = QHBoxLayout()
         metrics.setSpacing(8)
-        self.inspection_metric = MetricCard("Inspections", "0", "Saved workspaces")
-        self.photo_metric = MetricCard("Photographs", "0", "Original images")
-        self.storage_metric = MetricCard("Storage", "Local", "Files stay on this PC")
-        metrics.addWidget(self.inspection_metric)
-        metrics.addWidget(self.photo_metric)
-        metrics.addWidget(self.storage_metric)
+        self.inspection_metric = MetricCard("Saved inspections", "0", "Local workspaces")
+        self.photo_metric = MetricCard("Photographs", "0", "Imported originals")
+        self.review_metric = MetricCard(
+            "Needs review", "0", "Workspaces requiring attention", on_click=on_history
+        )
+        self.storage_metric = MetricCard(
+            "Processing", "Local", "Offline-first", on_click=on_settings
+        )
+        for metric in (
+            self.inspection_metric, self.photo_metric, self.review_metric, self.storage_metric
+        ):
+            metrics.addWidget(metric)
         layout.addLayout(metrics)
 
+        content = QHBoxLayout()
+        content.setSpacing(12)
         recent_panel, recent_layout = make_panel(
-            "Recent inspections", "Your latest saved workspaces."
+            "Recent inspections", "Open a workspace to continue inspection."
         )
-        header_actions = QHBoxLayout()
-        header_actions.addStretch(1)
-        view_all = QPushButton("View history")
-        set_button_icon(view_all, "clock-arrow-up")
-        view_all.setObjectName("secondary")
-        view_all.clicked.connect(on_history)
-        header_actions.addWidget(view_all)
-        recent_layout.addLayout(header_actions)
-
-        self.recent_table = QTableWidget(0, 3)
+        self.recent_table = QTableWidget(0, 6)
         self.recent_table.setMinimumWidth(0)
         self.recent_table.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.recent_table.setHorizontalHeaderLabels(["INSPECTION", "PHOTOS", "LAST UPDATED"])
+        self.recent_table.setHorizontalHeaderLabels(
+            ["INSPECTION", "ID", "PHOTOS", "STATUS", "LAST UPDATED", "ACTION"]
+        )
         self.recent_table.verticalHeader().setVisible(False)
         self.recent_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.recent_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.recent_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.recent_table.setAlternatingRowColors(True)
-        self.recent_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.recent_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.recent_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.recent_table.setMinimumHeight(260)
+        header = self.recent_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in (1, 2, 3, 4, 5):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+        self.recent_table.setMinimumHeight(330)
         self.recent_table.cellDoubleClicked.connect(self.open_recent_inspection)
-        recent_layout.addWidget(self.recent_table)
-        layout.addWidget(recent_panel, 1)
+        recent_layout.addWidget(self.recent_table, 1)
+        content.addWidget(recent_panel, 3)
+
+        status_panel, status_layout = make_panel("Inspection workflow")
+        status_top = QHBoxLayout()
+        local_ready = status_pill("Local engine", "ready")
+        status_top.addWidget(local_ready)
+        status_top.addStretch(1)
+        self.workflow_toggle = QPushButton("Workflow guide  ▾")
+        self.workflow_toggle.setObjectName("secondary")
+        self.workflow_toggle.setCheckable(True)
+        self.workflow_toggle.setChecked(False)
+        status_top.addWidget(self.workflow_toggle)
+        status_layout.addLayout(status_top)
+
+        self.workflow_guide = QFrame()
+        guide_layout = QVBoxLayout(self.workflow_guide)
+        guide_layout.setContentsMargins(0, 4, 0, 0)
+        guide_layout.setSpacing(7)
+        for index, text in enumerate((
+            "01  Import panel photographs",
+            "02  Read visible labels with OCR",
+            "03  Compare with an approved reference",
+            "04  Review findings and export",
+        ), start=1):
+            item = QLabel(text)
+            item.setObjectName("mono")
+            guide_layout.addWidget(item)
+        self.workflow_guide.setVisible(False)
+        self.workflow_toggle.toggled.connect(self.workflow_guide.setVisible)
+        status_layout.addWidget(self.workflow_guide)
+        note = QLabel(
+            "Photographs and reports remain on this computer. "
+            "AI outputs are review prompts, not electrical-safety certification."
+        )
+        note.setObjectName("panel_hint")
+        note.setWordWrap(True)
+        status_layout.addWidget(note)
+        status_layout.addStretch(1)
+        content.addWidget(status_panel, 1)
+        layout.addLayout(content, 1)
+
         self.refresh()
 
     def open_recent_inspection(self, row_index: int, _column: int = 0) -> None:
@@ -388,32 +586,63 @@ class DashboardPage(QWidget):
         try:
             rows = list_inspections(limit=500)
             total_photos = sum(int(row.get("photo_count", 0)) for row in rows)
-            self.inspection_metric.update_value(str(len(rows)), "Saved workspaces")
+            review_count = sum(
+                1 for row in rows
+                if "REVIEW" in str(row.get("status", "")).upper()
+                or "PENDING_REVIEW" in str(row.get("status", "")).upper()
+            )
+            self.inspection_metric.update_value(str(len(rows)), "Local workspaces")
             self.photo_metric.update_value(str(total_photos), "Imported originals")
+            self.review_metric.update_value(str(review_count), "Workspaces to inspect")
+            self.storage_metric.update_value("Local", "Offline-first")
+            self.last_refresh_label.setText("DATABASE  ·  CONNECTED")
             self.recent_table.setRowCount(min(8, len(rows)))
             for index, row in enumerate(rows[:8]):
                 updated = str(row.get("updated_at") or row.get("created_at") or "")
                 updated = updated.replace("T", " ")[:16]
-                values = (
-                    str(row.get("title", "Untitled inspection")),
-                    str(row.get("photo_count", 0)),
-                    updated or "—",
+                inspection_id = str(row.get("id", ""))
+                title_item = QTableWidgetItem(str(row.get("title", "Untitled inspection")))
+                title_item.setData(Qt.ItemDataRole.UserRole, inspection_id)
+                title_item.setToolTip("Double-click to open this inspection")
+                self.recent_table.setItem(index, 0, title_item)
+
+                id_item = QTableWidgetItem(inspection_id[:8].upper())
+                id_item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
+                id_item.setToolTip(inspection_id)
+                self.recent_table.setItem(index, 1, id_item)
+
+                photo_item = QTableWidgetItem(str(row.get("photo_count", 0)))
+                photo_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                photo_item.setData(Qt.ItemDataRole.UserRole, inspection_id)
+                self.recent_table.setItem(index, 2, photo_item)
+
+                status = str(row.get("status", "IN_PROGRESS")).replace("_", " ")
+                badge = status_pill(status, status_tone(status))
+                self.recent_table.setCellWidget(index, 3, badge)
+
+                time_item = QTableWidgetItem(updated or "—")
+                time_item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
+                time_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.recent_table.setItem(index, 4, time_item)
+
+                open_button = QPushButton("Open")
+                open_button.setObjectName("secondary")
+                open_button.setFixedHeight(28)
+                open_button.clicked.connect(
+                    lambda _checked=False, row_number=index: self.open_recent_inspection(row_number)
                 )
-                for column, value in enumerate(values):
-                    item = QTableWidgetItem(value)
-                    if column == 0:
-                        item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
-                    if column == 1:
-                        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                    self.recent_table.setItem(index, column, item)
+                self.recent_table.setCellWidget(index, 5, open_button)
+
             if not rows:
                 self.recent_table.setRowCount(1)
                 self.recent_table.setItem(0, 0, QTableWidgetItem("No inspections saved yet"))
-                self.recent_table.setItem(0, 1, QTableWidgetItem("—"))
-                self.recent_table.setItem(0, 2, QTableWidgetItem("—"))
+                for column in (1, 2, 3, 4, 5):
+                    self.recent_table.setItem(0, column, QTableWidgetItem("—"))
         except (OSError, RuntimeError, sqlite3.Error) as exc:
             self.inspection_metric.update_value("—", "Database unavailable")
             self.photo_metric.update_value("—", "Could not load photos")
+            self.review_metric.update_value("—", "Could not load review state")
+            self.last_refresh_label.setText("DATABASE  ·  ERROR")
             self.recent_table.setRowCount(1)
             self.recent_table.setItem(0, 0, QTableWidgetItem(str(exc)))
 
@@ -618,31 +847,67 @@ class InspectionHistoryPage(QWidget):
 
 
 class HardwareDiagnosticsPage(QWidget):
+    diagnostics_updated = Signal(object, object)
+
     def __init__(self) -> None:
         super().__init__()
         self._worker = None
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 16)
-        layout.setSpacing(10)
-
-        title = QLabel("General Configuration")
-        title.setObjectName("page_title")
-        subtitle = QLabel("Local inspection data, system compatibility and optional AI components.")
-        subtitle.setObjectName("page_subtitle")
-        layout.addWidget(title)
-        layout.addWidget(subtitle)
-
         self._backup_restore_worker = None
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(12)
+
+        header = QHBoxLayout()
+        titles = QVBoxLayout()
+        title = QLabel("General configuration")
+        title.setObjectName("page_title")
+        subtitle = QLabel("Hardware and local runtime readiness. No cloud processing is required.")
+        subtitle.setObjectName("page_subtitle")
+        titles.addWidget(title)
+        titles.addWidget(subtitle)
+        header.addLayout(titles, 1)
+        self.refresh_button = QPushButton("Refresh status")
+        self.refresh_button.setObjectName("secondary")
+        set_button_icon(self.refresh_button, "refresh-cw", 16)
+        self.refresh_button.clicked.connect(self.refresh)
+        header.addWidget(self.refresh_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(header)
+
+        # Two-by-two hardware and runtime status grid.
+        self.cpu_card = RuntimeStatusCard("CPU", "Not checked")
+        self.gpu_card = RuntimeStatusCard("GPU", "Not checked")
+        self.ocr_card = RuntimeStatusCard("Tesseract OCR", "Not checked")
+        self.ai_card = RuntimeStatusCard("Optional AI models", "Runtime checks not yet run")
+        self.ai_badges = {}
+        ai_badge_row = QHBoxLayout()
+        for key, label in (
+            ("yolo", "YOLO"),
+            ("grounding", "Grounding DINO"),
+            ("qwen", "Qwen3-VL"),
+        ):
+            badge = status_pill(f"{label} · NOT CHECKED", "neutral")
+            self.ai_badges[key] = badge
+            ai_badge_row.addWidget(badge)
+        ai_badge_row.addStretch(1)
+        self.ai_card.layout().addLayout(ai_badge_row)
+
+        status_grid = QGridLayout()
+        status_grid.setHorizontalSpacing(10)
+        status_grid.setVerticalSpacing(10)
+        status_grid.addWidget(self.cpu_card, 0, 0)
+        status_grid.addWidget(self.gpu_card, 0, 1)
+        status_grid.addWidget(self.ocr_card, 1, 0)
+        status_grid.addWidget(self.ai_card, 1, 1)
+        layout.addLayout(status_grid)
 
         storage_panel = QFrame()
         storage_panel.setObjectName("settings_card")
         storage_layout = QHBoxLayout(storage_panel)
-        storage_layout.setContentsMargins(18, 14, 18, 14)
-        storage_layout.setSpacing(16)
+        storage_layout.setContentsMargins(14, 12, 14, 12)
+        storage_layout.setSpacing(12)
         storage_icon = QLabel()
-        storage_icon.setFixedSize(32, 32)
-        storage_icon.setPixmap(icon_pixmap("archive", 28))
-        storage_icon.setToolTip("Inspection data backup and restore")
+        storage_icon.setFixedSize(28, 28)
+        storage_icon.setPixmap(icon_pixmap("archive", 24))
         storage_layout.addWidget(storage_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         storage_copy = QVBoxLayout()
         storage_title = QLabel("Inspection data")
@@ -653,95 +918,46 @@ class HardwareDiagnosticsPage(QWidget):
         storage_description.setObjectName("panel_hint")
         storage_description.setWordWrap(True)
         self.storage_status = QLabel(
-            "Backups include the local database and inspection files. Restore will not overwrite existing data."
+            "Backups include the local database and inspection files. Restore never overwrites existing data."
         )
-        self.storage_status.setWordWrap(True)
         self.storage_status.setObjectName("muted")
+        self.storage_status.setWordWrap(True)
         storage_copy.addWidget(storage_title)
         storage_copy.addWidget(storage_description)
         storage_copy.addWidget(self.storage_status)
-
         storage_actions = QHBoxLayout()
         self.backup_button = QPushButton("Create backup")
-        set_button_icon(self.backup_button, "archive")
         self.backup_button.setObjectName("secondary")
-        self.backup_button.setToolTip("Create a checksummed backup of the local database, photographs and saved results.")
+        set_button_icon(self.backup_button, "archive", 16)
+        self.backup_button.setToolTip("Create a checksummed backup of the database, photographs and saved results.")
         self.backup_button.clicked.connect(self._choose_backup_destination)
         self.restore_button = QPushButton("Restore backup")
-        set_button_icon(self.restore_button, "upload")
         self.restore_button.setObjectName("secondary")
-        self.restore_button.setToolTip("Restore into an empty app profile only. Existing inspection data is never overwritten.")
+        set_button_icon(self.restore_button, "upload", 16)
+        self.restore_button.setToolTip("Restore only into an empty app profile.")
         self.restore_button.clicked.connect(self._choose_backup_source)
         storage_actions.addWidget(self.backup_button)
         storage_actions.addWidget(self.restore_button)
         storage_layout.addLayout(storage_copy, 1)
-        storage_layout.addLayout(storage_actions, 0)
+        storage_layout.addLayout(storage_actions)
         layout.addWidget(storage_panel)
 
-        system_row = QFrame()
-        system_row.setObjectName("settings_card")
-        system_row_layout = QHBoxLayout(system_row)
-        system_row_layout.setContentsMargins(18, 14, 18, 14)
-        system_icon = QLabel()
-        system_icon.setFixedSize(32, 32)
-        system_icon.setPixmap(icon_pixmap("cpu", 28))
-        system_icon.setToolTip("Hardware and graphics")
-        system_row_layout.addWidget(system_icon, 0, Qt.AlignmentFlag.AlignVCenter)
-        system_row_copy = QVBoxLayout()
-        system_row_title = QLabel("System and graphics")
-        system_row_title.setObjectName("panel_heading")
-        system_row_description = QLabel(
-            "Refresh the hardware scan and check which local processing backends are ready."
-        )
-        system_row_description.setObjectName("panel_hint")
-        system_row_description.setWordWrap(True)
-        system_row_copy.addWidget(system_row_title)
-        system_row_copy.addWidget(system_row_description)
-        self.refresh_button = QPushButton("Refresh system check")
-        set_button_icon(self.refresh_button, "refresh-cw")
-        self.refresh_button.setObjectName("secondary")
-        self.refresh_button.clicked.connect(self.refresh)
-        system_row_layout.addLayout(system_row_copy, 1)
-        system_row_layout.addWidget(self.refresh_button, 0)
-        layout.addWidget(system_row)
-
-        ai_row = QFrame()
-        ai_row.setObjectName("settings_card")
-        ai_row_layout = QHBoxLayout(ai_row)
-        ai_row_layout.setContentsMargins(18, 14, 18, 14)
-        ai_icon = QLabel()
-        ai_icon.setFixedSize(32, 32)
-        ai_icon.setPixmap(icon_pixmap("brain-circuit", 28))
-        ai_icon.setToolTip("Optional AI components")
-        ai_row_layout.addWidget(ai_icon, 0, Qt.AlignmentFlag.AlignVCenter)
-        ai_copy = QVBoxLayout()
-        ai_title = QLabel("Optional local AI components")
-        ai_title.setObjectName("panel_heading")
-        ai_description = QLabel(
-            "YOLO, Grounding DINO and Qwen3-VL use local runtimes and model files. "
-            "They are not downloaded automatically."
-        )
-        ai_description.setObjectName("panel_hint")
-        ai_description.setWordWrap(True)
-        ai_copy.addWidget(ai_title)
-        ai_copy.addWidget(ai_description)
-        ai_state = QLabel("OPTIONAL")
-        ai_state.setObjectName("profile_status")
-        ai_row_layout.addLayout(ai_copy, 1)
-        ai_row_layout.addWidget(ai_state, 0)
-        layout.addWidget(ai_row)
-
-        system_panel, system_layout = make_panel(
-            "System diagnostics", "Current hardware and local runtime status."
-        )
+        self.details_toggle = QPushButton("Show technical diagnostics  ▾")
+        self.details_toggle.setObjectName("secondary")
+        self.details_toggle.setCheckable(True)
+        self.details_toggle.setChecked(False)
+        layout.addWidget(self.details_toggle)
         self.details = QTextEdit()
         self.details.setMinimumWidth(0)
         self.details.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.details.setReadOnly(True)
-        self.details.setMinimumHeight(340)
-        self.details.setPlainText("Select Refresh system check to inspect this computer.")
-        system_layout.addWidget(self.details)
-        layout.addWidget(system_panel, 1)
+        self.details.setMinimumHeight(220)
+        self.details.setObjectName("mono")
+        self.details.setPlainText("Select Refresh status to inspect this computer.")
+        self.details.setVisible(False)
+        self.details_toggle.toggled.connect(self.details.setVisible)
+        layout.addWidget(self.details)
+        layout.addStretch(1)
 
     def refresh(self) -> None:
         if (
@@ -753,6 +969,12 @@ class HardwareDiagnosticsPage(QWidget):
         self.backup_button.setEnabled(False)
         self.restore_button.setEnabled(False)
         self.refresh_button.setText("Checking…")
+        self.cpu_card.set_state("CHECKING", "Reading processor and memory information.", "warning")
+        self.gpu_card.set_state("CHECKING", "Enumerating graphics adapters.", "warning")
+        self.ocr_card.set_state("CHECKING", "Checking Tesseract and English language data.", "warning")
+        self.ai_card.set_state("CHECKING", "Checking optional local model runtimes.", "warning")
+        for key, label in (("yolo", "YOLO"), ("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL")):
+            update_status_pill(self.ai_badges[key], f"{label} · CHECKING", "warning")
         self.details.setPlainText(
             "Checking CPU, memory, graphics adapter, Tesseract and optional AI runtimes…"
         )
@@ -797,10 +1019,80 @@ class HardwareDiagnosticsPage(QWidget):
         for check in checks:
             lines.extend(["", f"{check.name}: {check.status}"])
             lines.extend(f"- {detail}" for detail in check.details)
+
+        self.cpu_card.set_state(
+            "AVAILABLE" if report.processors else "NOT DETECTED",
+            f"{report.processors} logical cores  ·  {ram_text} RAM  ·  {report.operating_system}",
+        )
+        gpu_detail = f"{report.graphics_type}  ·  " + (
+            "; ".join(report.graphics_adapters) if report.graphics_adapters
+            else "No adapter found; CPU fallback remains available."
+        )
+        self.gpu_card.set_state(
+            "DETECTED" if report.graphics_adapters else "CPU FALLBACK",
+            gpu_detail,
+            "ready" if report.graphics_adapters else "warning",
+        )
+        checks_by_name = {check.name: check for check in checks}
+        tesseract = checks_by_name.get("Tesseract OCR")
+        if tesseract:
+            self.ocr_card.set_state(
+                tesseract.status,
+                " · ".join(tesseract.details[:2]) if tesseract.details else tesseract.name,
+            )
+
+        optional = (
+            ("yolo", "YOLO", checks_by_name.get("YOLO / PyTorch")),
+            ("grounding", "Grounding DINO", checks_by_name.get("Grounding DINO")),
+            ("qwen", "Qwen3-VL", checks_by_name.get("Ollama / Qwen3-VL 2B")),
+        )
+        ready_count = 0
+        ai_details = []
+        yolo_path = configured_model_path()
+        for key, label, check in optional:
+            if check is None:
+                update_status_pill(self.ai_badges[key], f"{label} · NOT CHECKED", "neutral")
+                ai_details.append(f"{label}: not checked")
+                continue
+            if key == "yolo":
+                # A working PyTorch/Ultralytics runtime is not the same as a trained
+                # electrical-panel checkpoint. Never label YOLO ready without weights.
+                if not check.available:
+                    badge_text, badge_tone = "YOLO · RUNTIME NOT READY", status_tone(check.status)
+                elif yolo_path.is_file():
+                    badge_text, badge_tone = "YOLO · CHECKPOINT FOUND", "warning"
+                else:
+                    badge_text, badge_tone = "YOLO · WEIGHTS MISSING", "warning"
+                update_status_pill(self.ai_badges[key], badge_text, badge_tone)
+                ai_details.append(
+                    f"YOLO runtime: {check.status}; trained checkpoint: "
+                    f"{'found, class map checked at inference' if yolo_path.is_file() else 'missing'} ({yolo_path})"
+                )
+                continue
+
+            ready_count += int(bool(check.available))
+            short = "READY" if check.available else (
+                "ERROR" if "FAILED" in check.status or "ERROR" in check.status else "NOT READY"
+            )
+            update_status_pill(
+                self.ai_badges[key], f"{label} · {short}",
+                "ready" if check.available else status_tone(check.status),
+            )
+            ai_details.append(f"{label}: {check.status}")
+
+        ai_state = f"{ready_count}/3 OPTIONAL READY"
+        self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 3 else "warning")
+        self.diagnostics_updated.emit(report, checks)
         self.details.setPlainText("\n".join(lines))
 
     @Slot(str)
     def _show_failure(self, message: str) -> None:
+        self.cpu_card.set_state("CHECK FAILED", message, "error")
+        self.gpu_card.set_state("CHECK FAILED", message, "error")
+        self.ocr_card.set_state("CHECK FAILED", message, "error")
+        self.ai_card.set_state("CHECK FAILED", message, "error")
+        for key, label in (("yolo", "YOLO"), ("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL")):
+            update_status_pill(self.ai_badges[key], f"{label} · CHECK FAILED", "error")
         self.details.setPlainText(f"System check could not complete:\n{message}")
 
     @Slot()
@@ -937,6 +1229,7 @@ class AboutPage(QWidget):
 
 class NewInspectionPage(QWidget):
     mobile_photo_received = Signal(str, str)
+    breadcrumb_changed = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
@@ -951,11 +1244,7 @@ class NewInspectionPage(QWidget):
         self.ocr_text_by_image = {}
         self.ocr_html_by_image = {}
         self.comparison_output_by_image = {}
-        self.comparison_payload_by_image = {}
         self.component_output_by_image = {}
-        self.component_overlay_by_image = {}
-        self.component_count_by_image = {}
-        self.result_overlay_mode_by_image = {}
         self.vision_review_html_by_image = {}
         self.vision_review_payload_by_image = {}
         self.qc_review_payload_by_image = {}
@@ -965,11 +1254,9 @@ class NewInspectionPage(QWidget):
         self._busy_button = None
         self._normal_button_text = ""
         self.preview_mode = "marked"
-        self._preview_image_key = None
-        self.preview_zoom = 1.0
-        self.preview_rotation = 0
-        self.result_zoom = 1.0
-        self.result_rotation = 0
+        self._ocr_workbench_pixmap = QPixmap()
+        self._ocr_edits_dirty = False
+        self._ocr_loading_table = False
         self._mobile_receiver = None
         self.mobile_transfer_status = None
         self.mobile_photo_received.connect(self._register_mobile_photo)
@@ -978,22 +1265,23 @@ class NewInspectionPage(QWidget):
         root.setContentsMargins(18, 16, 18, 14)
         root.setSpacing(10)
 
+        self.photos_overview = QWidget()
+        overview_layout = QVBoxLayout(self.photos_overview)
+        overview_layout.setContentsMargins(0, 0, 0, 0)
+        overview_layout.setSpacing(8)
+
         header = QHBoxLayout()
         titles = QVBoxLayout()
-        title = QLabel("Start an inspection")
+        title = QLabel("New inspection")
         title.setObjectName("page_title")
-        subtitle = QLabel("Add a photo, choose an available check, and review the evidence.")
+        subtitle = QLabel("Add panel photographs and choose a task.")
         subtitle.setObjectName("page_subtitle")
         titles.addWidget(title)
         titles.addWidget(subtitle)
         header.addLayout(titles, 1)
-        self.session_label = QLabel("READY FOR PHOTOS")
-        self.session_label.setStyleSheet(
-            "color: #A9D76A; background: #27351E; border: 1px solid #465C31; "
-            "border-radius: 4px; padding: 6px 9px; font-size: 8pt; font-weight: 800;"
-        )
+        self.session_label = status_pill("NO PHOTOS", "neutral")
         header.addWidget(self.session_label, 0, Qt.AlignmentFlag.AlignVCenter)
-        root.addLayout(header)
+        overview_layout.addLayout(header)
 
         name_row = QHBoxLayout()
         name_label = QLabel("INSPECTION NAME")
@@ -1006,7 +1294,7 @@ class NewInspectionPage(QWidget):
         self.title_input.editingFinished.connect(self._save_inspection_title)
         name_row.addWidget(name_label)
         name_row.addWidget(self.title_input, 1)
-        root.addLayout(name_row)
+        overview_layout.addLayout(name_row)
 
         summary = QHBoxLayout()
         summary.setSpacing(7)
@@ -1018,9 +1306,10 @@ class NewInspectionPage(QWidget):
         summary.addSpacing(12)
         summary.addWidget(self.reference_label)
         summary.addStretch(1)
-        root.addLayout(summary)
+        overview_layout.addLayout(summary)
+        root.addWidget(self.photos_overview)
 
-        # Workflow-first workspace: task pages stay internal and users navigate with a short action bar.
+        # Each workflow is a separate full page inside the inspection workspace.
         self.feature_tabs = QTabWidget()
         self.feature_tabs.setDocumentMode(True)
         self.feature_tabs.setMovable(False)
@@ -1031,47 +1320,36 @@ class NewInspectionPage(QWidget):
         )
         self.feature_tabs.tabBar().setUsesScrollButtons(False)
 
-        workflow_bar = QHBoxLayout()
-        workflow_bar.setSpacing(8)
-        workflow_actions = (
-            ("Photos", 0, "image"),
-            ("Read labels", 1, "scan-text"),
-            ("Compare", 2, "file-spreadsheet"),
-            ("Review", 3, "clipboard-check"),
-            ("Wire defects", 6, "scan-line"),
-            ("Results", 7, "scan-line"),
-            ("Report", 8, "file-text"),
-        )
         self.workflow_buttons = {}
-        for label, page_index, icon_name in workflow_actions:
-            action = QPushButton(label)
-            action.setObjectName("secondary")
-            set_button_icon(action, icon_name, 16)
-            action.clicked.connect(
-                lambda _checked=False, target=page_index: self.feature_tabs.setCurrentIndex(target)
-            )
-            workflow_bar.addWidget(action)
-            self.workflow_buttons[label] = action
-        self.advanced_tools = QComboBox()
-        self.advanced_tools.addItems(["More tools…", "Component suggestions", "Local visual AI"])
-        self.advanced_tools.setToolTip("Optional model-assisted tools. Their output always needs human review.")
-        self.advanced_tools.currentIndexChanged.connect(self._open_advanced_tool)
-        workflow_bar.addWidget(self.advanced_tools)
-        root.addLayout(workflow_bar)
+        self.feature_back_buttons = []
 
         def feature_page(title: str, description: str):
             page = QWidget()
+            page.setObjectName("feature_page")
             page.setMinimumWidth(0)
             page.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             page_layout = QVBoxLayout(page)
-            page_layout.setContentsMargins(18, 16, 18, 16)
+            page_layout.setContentsMargins(20, 18, 20, 18)
             page_layout.setSpacing(12)
-            heading = QLabel(title)
-            heading.setObjectName("page_title")
+
+            page_header = QHBoxLayout()
+            title_label = QLabel(title)
+            title_label.setObjectName("page_title")
+            page_header.addWidget(title_label, 1)
+            if title != "Photographs":
+                back_button = QPushButton("←  Back to photos")
+                back_button.setObjectName("secondary")
+                back_button.setMinimumHeight(36)
+                back_button.clicked.connect(
+                    lambda _checked=False: self.feature_tabs.setCurrentIndex(0)
+                )
+                self.feature_back_buttons.append(back_button)
+                page_header.addWidget(back_button, 0, Qt.AlignmentFlag.AlignVCenter)
+            page_layout.addLayout(page_header)
+
             subtitle = QLabel(description)
             subtitle.setObjectName("page_subtitle")
             subtitle.setWordWrap(True)
-            page_layout.addWidget(heading)
             page_layout.addWidget(subtitle)
             return page, page_layout
 
@@ -1088,7 +1366,7 @@ class NewInspectionPage(QWidget):
 
         # 1. Photos: import and choose the photograph. No analysis controls here.
         photos_page, photos_layout = feature_page(
-            "Photographs", "Add the panel photographs you want to inspect. Select one image to preview it."
+            "Photographs", "Add panel photographs and select one to preview."
         )
         photo_workspace = QSplitter(Qt.Orientation.Horizontal)
         photo_workspace.setChildrenCollapsible(True)
@@ -1097,6 +1375,7 @@ class NewInspectionPage(QWidget):
         self.file_list.setMinimumWidth(0)
         self.file_list.currentItemChanged.connect(self.show_preview)
         self.add_button = QPushButton("Add photographs")
+        self.add_button.setObjectName("primary")
         set_button_icon(self.add_button, "image-plus")
         self.add_button.clicked.connect(self.add_photographs)
         self.phone_button = QPushButton("Send from phone")
@@ -1110,7 +1389,7 @@ class NewInspectionPage(QWidget):
         photo_workspace.addWidget(photo_panel)
 
         preview_panel, preview_layout = make_panel(
-            "Photo preview", "The original image is preserved. Open Results to review annotations."
+            "Photo preview", "Original and marked photographs."
         )
         self.selected_label = QLabel("No photograph selected")
         self.selected_label.setObjectName("muted")
@@ -1135,34 +1414,6 @@ class NewInspectionPage(QWidget):
         preview_modes.addWidget(self.marked_preview_button)
         preview_modes.addStretch(1)
         preview_layout.addLayout(preview_modes)
-        preview_tools = QHBoxLayout()
-        self.preview_zoom_out_button = QPushButton("−")
-        self.preview_zoom_out_button.setObjectName("secondary")
-        self.preview_zoom_out_button.setFixedWidth(36)
-        self.preview_zoom_out_button.setToolTip("Zoom out")
-        self.preview_zoom_out_button.clicked.connect(lambda: self._change_preview_zoom(-0.2))
-        self.preview_zoom_label = QLabel("100%")
-        self.preview_zoom_label.setObjectName("muted")
-        self.preview_zoom_label.setMinimumWidth(42)
-        self.preview_zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_zoom_in_button = QPushButton("+")
-        self.preview_zoom_in_button.setObjectName("secondary")
-        self.preview_zoom_in_button.setFixedWidth(36)
-        self.preview_zoom_in_button.setToolTip("Zoom in")
-        self.preview_zoom_in_button.clicked.connect(lambda: self._change_preview_zoom(0.2))
-        self.preview_rotate_button = QPushButton("Rotate")
-        self.preview_rotate_button.setObjectName("secondary")
-        self.preview_rotate_button.clicked.connect(self._rotate_preview)
-        self.preview_fit_button = QPushButton("Fit")
-        self.preview_fit_button.setObjectName("secondary")
-        self.preview_fit_button.clicked.connect(self._reset_preview_transform)
-        for control in (
-            self.preview_zoom_out_button, self.preview_zoom_label,
-            self.preview_zoom_in_button, self.preview_rotate_button, self.preview_fit_button,
-        ):
-            preview_tools.addWidget(control)
-        preview_tools.addStretch(1)
-        preview_layout.addLayout(preview_tools)
         self.preview_legend = QLabel(
             "<span style='color:#23A662;font-weight:700'>■ MATCHED</span> &nbsp; "
             "<span style='color:#DC4848;font-weight:700'>■ NOT IN LIST</span> &nbsp; "
@@ -1171,12 +1422,7 @@ class NewInspectionPage(QWidget):
         self.preview_legend.setTextFormat(Qt.TextFormat.RichText)
         self.preview_legend.setWordWrap(True)
         preview_layout.addWidget(self.preview_legend)
-        self.preview_scroll = QScrollArea()
-        self.preview_scroll.setWidgetResizable(False)
-        self.preview_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.preview_scroll.setWidget(self.preview)
-        preview_layout.addWidget(self.preview_scroll, 1)
+        preview_layout.addWidget(self.preview, 1)
         photo_workspace.addWidget(preview_panel)
         photo_workspace.setStretchFactor(0, 1)
         photo_workspace.setStretchFactor(1, 3)
@@ -1185,36 +1431,154 @@ class NewInspectionPage(QWidget):
         tab = self.feature_tabs.addTab(photos_page, "01  Photos")
         self.feature_tabs.setTabIcon(tab, app_icon("image", 18))
 
-        # 2. OCR: one task, one result area.
+        # 2. OCR workbench: single-row actions, evidence viewport and editable text grid.
         ocr_page, ocr_layout = feature_page(
-            "Read text (OCR)", "Extract visible text from the selected photograph, or process every photograph."
+            "OCR workbench", "Review extracted panel labels against the source photograph."
         )
-        self.ocr_button = QPushButton("Read selected photo")
-        set_button_icon(self.ocr_button, "scan-text")
+        ocr_toolbar = QHBoxLayout()
+        ocr_toolbar.setSpacing(6)
+        self.ocr_button = QPushButton("Run OCR")
+        self.ocr_button.setObjectName("primary")
+        set_button_icon(self.ocr_button, "scan-text", 16)
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
-        self.batch_ocr_button = QPushButton("Read all photos")
-        set_button_icon(self.batch_ocr_button, "images")
+        self.batch_ocr_button = QPushButton("Run All")
         self.batch_ocr_button.setObjectName("secondary")
+        set_button_icon(self.batch_ocr_button, "images", 16)
         self.batch_ocr_button.setToolTip("Run OCR on every imported photograph.")
         self.batch_ocr_button.setEnabled(False)
         self.batch_ocr_button.clicked.connect(self.run_batch_ocr)
-        self.full_batch_button = QPushButton("Process entire inspection")
-        set_button_icon(self.full_batch_button, "clipboard-check")
-        self.full_batch_button.setToolTip("Run OCR, reference comparison when configured, and QC across every photo.")
+        self.full_batch_button = QPushButton("Full Pipeline")
+        self.full_batch_button.setObjectName("secondary")
+        set_button_icon(self.full_batch_button, "clipboard-check", 16)
+        self.full_batch_button.setToolTip("Run OCR, approved-reference comparison and QC for all photos.")
         self.full_batch_button.clicked.connect(self.run_full_batch_inspection)
         self.full_batch_button.setEnabled(False)
-        add_feature_action(ocr_layout, self.ocr_button, "Reads text and saves word positions and OCR confidence.")
-        add_feature_action(ocr_layout, self.batch_ocr_button, "Use this when you want OCR on every imported photograph.")
-        add_feature_action(ocr_layout, self.full_batch_button, "Runs the complete available workflow for all photographs.")
+        for action in (self.ocr_button, self.batch_ocr_button, self.full_batch_button):
+            action.setMinimumHeight(34)
+            ocr_toolbar.addWidget(action)
+        ocr_toolbar.addStretch(1)
+        self.ocr_engine_label = status_pill("Tesseract · Local", "ready")
+        ocr_toolbar.addWidget(self.ocr_engine_label)
+        ocr_layout.addLayout(ocr_toolbar)
+
+        ocr_splitter = QSplitter(Qt.Orientation.Horizontal)
+        ocr_splitter.setChildrenCollapsible(False)
+
+        evidence_panel, evidence_layout = make_panel(
+            "Panel image", "OCR boxes are drawn on a derived copy. The imported original is unchanged."
+        )
+        evidence_header = QHBoxLayout()
+        self.ocr_image_name = QLabel("No photograph selected")
+        self.ocr_image_name.setObjectName("mono")
+        evidence_header.addWidget(self.ocr_image_name, 1)
+        self.ocr_zoom_combo = QComboBox()
+        self.ocr_zoom_combo.addItems(["50%", "75%", "100%", "125%", "150%", "200%"])
+        self.ocr_zoom_combo.setCurrentText("100%")
+        self.ocr_zoom_combo.setMaximumWidth(90)
+        self.ocr_zoom_combo.currentTextChanged.connect(self._apply_ocr_zoom)
+        evidence_header.addWidget(QLabel("ZOOM"))
+        evidence_header.addWidget(self.ocr_zoom_combo)
+        evidence_layout.addLayout(evidence_header)
+        self.ocr_image_scroll = QScrollArea()
+        self.ocr_image_scroll.setWidgetResizable(False)
+        self.ocr_image_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.ocr_image_scroll.setMinimumSize(0, 260)
+        self.ocr_image_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.ocr_image_view = QLabel("Select a photograph and run OCR.")
+        self.ocr_image_view.setObjectName("preview_frame")
+        self.ocr_image_view.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.ocr_image_view.setMinimumSize(480, 280)
+        self.ocr_image_view.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
+        self.ocr_image_scroll.setWidget(self.ocr_image_view)
+        evidence_layout.addWidget(self.ocr_image_scroll, 1)
+
+        thumbnails_header = QHBoxLayout()
+        thumbnails_header.addWidget(QLabel("PHOTO STRIP"))
+        self.ocr_thumbnail_count = QLabel("0 photos")
+        self.ocr_thumbnail_count.setObjectName("mono")
+        thumbnails_header.addStretch(1)
+        thumbnails_header.addWidget(self.ocr_thumbnail_count)
+        evidence_layout.addLayout(thumbnails_header)
+        self.ocr_thumbnail_strip = QListWidget()
+        self.ocr_thumbnail_strip.setViewMode(QListView.ViewMode.IconMode)
+        self.ocr_thumbnail_strip.setFlow(QListView.Flow.LeftToRight)
+        self.ocr_thumbnail_strip.setWrapping(False)
+        self.ocr_thumbnail_strip.setMovement(QListView.Movement.Static)
+        self.ocr_thumbnail_strip.setIconSize(QSize(84, 52))
+        self.ocr_thumbnail_strip.setGridSize(QSize(112, 82))
+        self.ocr_thumbnail_strip.setFixedHeight(96)
+        self.ocr_thumbnail_strip.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.ocr_thumbnail_strip.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.ocr_thumbnail_strip.itemClicked.connect(self._select_ocr_thumbnail)
+        evidence_layout.addWidget(self.ocr_thumbnail_strip)
+        ocr_splitter.addWidget(evidence_panel)
+
+        text_panel, text_layout = make_panel(
+            "Extracted text", "Edit OCR readings before comparing them with an approved reference."
+        )
+        result_actions = QHBoxLayout()
+        self.save_ocr_edits_button = QPushButton("Save edits")
+        self.save_ocr_edits_button.setObjectName("secondary")
+        set_button_icon(self.save_ocr_edits_button, "check", 15)
+        self.save_ocr_edits_button.setEnabled(False)
+        self.save_ocr_edits_button.clicked.connect(self.save_ocr_edits)
+        self.copy_ocr_button = QPushButton("Copy")
+        self.copy_ocr_button.setObjectName("secondary")
+        set_button_icon(self.copy_ocr_button, "clipboard-check", 15)
+        self.copy_ocr_button.setEnabled(False)
+        self.copy_ocr_button.clicked.connect(self.copy_ocr_text)
+        self.export_ocr_button = QPushButton("Export CSV")
+        self.export_ocr_button.setObjectName("secondary")
+        set_button_icon(self.export_ocr_button, "download", 15)
+        self.export_ocr_button.setEnabled(False)
+        self.export_ocr_button.clicked.connect(self.export_ocr_csv)
+        result_actions.addWidget(self.save_ocr_edits_button)
+        result_actions.addWidget(self.copy_ocr_button)
+        result_actions.addWidget(self.export_ocr_button)
+        text_layout.addLayout(result_actions)
+
+        self.ocr_words_table = QTableWidget(0, 6)
+        self.ocr_words_table.setMinimumWidth(0)
+        self.ocr_words_table.setHorizontalHeaderLabels(
+            ["TEXT", "CONFIDENCE", "X", "Y", "W", "H"]
+        )
+        self.ocr_words_table.verticalHeader().setVisible(False)
+        self.ocr_words_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.ocr_words_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.ocr_words_table.setEditTriggers(
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.EditKeyPressed
+        )
+        self.ocr_words_table.setAlternatingRowColors(True)
+        self.ocr_words_table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.Stretch
+        )
+        for column in range(1, 6):
+            self.ocr_words_table.horizontalHeader().setSectionResizeMode(
+                column, QHeaderView.ResizeMode.ResizeToContents
+            )
+        self.ocr_words_table.itemChanged.connect(self._mark_ocr_edits_dirty)
+        text_layout.addWidget(self.ocr_words_table, 1)
+        self.ocr_table_note = QLabel(
+            "Confidence is Tesseract's engine score, not the probability that a reading is correct."
+        )
+        self.ocr_table_note.setObjectName("panel_hint")
+        self.ocr_table_note.setWordWrap(True)
+        text_layout.addWidget(self.ocr_table_note)
+        ocr_splitter.addWidget(text_panel)
+        ocr_splitter.setStretchFactor(0, 3)
+        ocr_splitter.setStretchFactor(1, 2)
+        ocr_splitter.setSizes([660, 440])
+        ocr_layout.addWidget(ocr_splitter, 1)
+
+        # Retain the legacy HTML output for compatibility with saved-result workflows;
+        # the visible OCR results are rendered in the editable workbench table above.
         self.results = QTextEdit()
-        self.results.setMinimumWidth(0)
-        self.results.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.results.setReadOnly(True)
-        self.results.setPlaceholderText("OCR results will appear here after you run text recognition.")
-        ocr_results_panel, ocr_results_layout = make_panel("Extracted text", "Results for the selected photograph.")
-        ocr_results_layout.addWidget(self.results)
-        ocr_layout.addWidget(ocr_results_panel, 1)
+        self.results.hide()
         tab = self.feature_tabs.addTab(ocr_page, "02  OCR")
         self.feature_tabs.setTabIcon(tab, app_icon("scan-text", 18))
 
@@ -1414,126 +1778,7 @@ class NewInspectionPage(QWidget):
         tab = self.feature_tabs.addTab(vision_page, "06  Visual AI")
         self.feature_tabs.setTabIcon(tab, app_icon("brain-circuit", 18))
 
-        # 7. Wire inspection has a dedicated page; the detector remains unavailable until validated weights exist.
-        wire_page, wire_layout = feature_page(
-            "Wire defect inspection",
-            "Choose this mode to inspect wires for cracks, cuts or disconnections."
-        )
-        wire_panel, wire_panel_layout = make_panel(
-            "Wire condition scan",
-            "This mode is reserved for a validated wire-defect detector."
-        )
-        wire_status = QLabel(
-            "Wire-defect detection is not available in this build. No validated defect model is installed, "
-            "so the app will not label wires as cracked, cut or disconnected."
-        )
-        wire_status.setWordWrap(True)
-        wire_status.setObjectName("muted")
-        wire_panel_layout.addWidget(wire_status)
-        self.wire_scan_button = QPushButton("Wire scan unavailable")
-        self.wire_scan_button.setObjectName("secondary")
-        self.wire_scan_button.setEnabled(False)
-        self.wire_scan_button.setToolTip(
-            "A validated, locally installed wire-defect model is required before this scan can run."
-        )
-        wire_panel_layout.addWidget(self.wire_scan_button, 0, Qt.AlignmentFlag.AlignLeft)
-        wire_hint = QLabel(
-            "You can still use Compare for reference-label checking. It compares OCR text and does not verify physical connections."
-        )
-        wire_hint.setWordWrap(True)
-        wire_hint.setObjectName("muted")
-        wire_panel_layout.addWidget(wire_hint)
-        wire_layout.addWidget(wire_panel)
-        wire_layout.addStretch(1)
-        tab = self.feature_tabs.addTab(wire_page, "07  Wire defects")
-        self.feature_tabs.setTabIcon(tab, app_icon("scan-line", 18))
-
-        # 8. Consolidated result screen with the annotated photo and saved findings.
-        result_page, result_layout = feature_page(
-            "Inspection results", "Review the marked image and saved findings for the selected photograph."
-        )
-        result_metrics = QHBoxLayout()
-        result_metrics.setSpacing(8)
-        self.result_match_metric = MetricCard("Reference matches", "—", "Run reference inspection")
-        self.result_mismatch_metric = MetricCard("Not in reference", "—", "OCR lines needing attention")
-        self.result_review_metric = MetricCard("Needs review", "—", "Uncertain reference readings")
-        self.result_suggestion_metric = MetricCard("Visual suggestions", "—", "Candidate regions for review")
-        for metric in (
-            self.result_match_metric, self.result_mismatch_metric,
-            self.result_review_metric, self.result_suggestion_metric,
-        ):
-            result_metrics.addWidget(metric, 1)
-        result_layout.addLayout(result_metrics)
-
-        result_splitter = QSplitter(Qt.Orientation.Horizontal)
-        result_splitter.setChildrenCollapsible(True)
-        result_image_panel, result_image_layout = make_panel(
-            "Annotated image", "The original photo is kept unchanged. Annotations are saved separately."
-        )
-        result_toolbar = QHBoxLayout()
-        result_toolbar.addStretch(1)
-        self.result_zoom_out_button = QPushButton("−")
-        self.result_zoom_out_button.setObjectName("secondary")
-        self.result_zoom_out_button.setFixedWidth(36)
-        self.result_zoom_out_button.setToolTip("Zoom out")
-        self.result_zoom_out_button.clicked.connect(lambda: self._change_result_zoom(-0.2))
-        self.result_zoom_label = QLabel("100%")
-        self.result_zoom_label.setObjectName("muted")
-        self.result_zoom_label.setMinimumWidth(42)
-        self.result_zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.result_zoom_in_button = QPushButton("+")
-        self.result_zoom_in_button.setObjectName("secondary")
-        self.result_zoom_in_button.setFixedWidth(36)
-        self.result_zoom_in_button.setToolTip("Zoom in")
-        self.result_zoom_in_button.clicked.connect(lambda: self._change_result_zoom(0.2))
-        self.result_rotate_button = QPushButton("Rotate")
-        self.result_rotate_button.setObjectName("secondary")
-        self.result_rotate_button.clicked.connect(self._rotate_result_image)
-        self.result_fit_button = QPushButton("Fit")
-        self.result_fit_button.setObjectName("secondary")
-        self.result_fit_button.clicked.connect(self._reset_result_image)
-        for control in (
-            self.result_zoom_out_button, self.result_zoom_label,
-            self.result_zoom_in_button, self.result_rotate_button, self.result_fit_button,
-        ):
-            result_toolbar.addWidget(control)
-        result_image_layout.addLayout(result_toolbar)
-        self.result_image_label = QLabel("Add a photograph to view its inspection results.")
-        self.result_image_label.setObjectName("preview_frame")
-        self.result_image_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.result_image_label.setMinimumSize(0, 280)
-        self.result_image_label.setWordWrap(True)
-        self.result_image_scroll = QScrollArea()
-        self.result_image_scroll.setWidgetResizable(False)
-        self.result_image_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.result_image_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.result_image_scroll.setWidget(self.result_image_label)
-        result_image_layout.addWidget(self.result_image_scroll, 1)
-        result_splitter.addWidget(result_image_panel)
-
-        result_detail_panel, result_detail_layout = make_panel(
-            "Findings", "Labels, reference checks and visual suggestions for this photo."
-        )
-        self.result_details = QTextEdit()
-        self.result_details.setReadOnly(True)
-        self.result_details.setMinimumWidth(0)
-        self.result_details.setPlaceholderText("Run an inspection step to populate findings.")
-        result_detail_layout.addWidget(self.result_details, 1)
-        result_splitter.addWidget(result_detail_panel)
-        result_splitter.setStretchFactor(0, 3)
-        result_splitter.setStretchFactor(1, 2)
-        result_splitter.setSizes([700, 460])
-        result_layout.addWidget(result_splitter, 1)
-        result_note = QLabel(
-            "OCR and model suggestions are review prompts. They do not verify physical wire connections or electrical safety."
-        )
-        result_note.setObjectName("muted")
-        result_note.setWordWrap(True)
-        result_layout.addWidget(result_note)
-        tab = self.feature_tabs.addTab(result_page, "08  Results")
-        self.feature_tabs.setTabIcon(tab, app_icon("scan-line", 18))
-
-        # 9. Reports are kept on their own page, away from inspection actions.
+        # 7. Reports are kept on their own page, away from inspection actions.
         reports_page, reports_layout = feature_page(
             "Export reports", "Create a report from results already saved for this inspection."
         )
@@ -1550,25 +1795,76 @@ class NewInspectionPage(QWidget):
         add_feature_action(reports_layout, self.export_pdf_button, "A photo-first report with a plain-language summary.")
         add_feature_action(reports_layout, self.export_json_button, "A detailed machine-readable inspection record.")
         reports_layout.addStretch(1)
-        tab = self.feature_tabs.addTab(reports_page, "09  Reports")
+        tab = self.feature_tabs.addTab(reports_page, "07  Reports")
         self.feature_tabs.setTabIcon(tab, app_icon("file-text", 18))
+
+        # The photo landing page only offers navigation. Each selected feature opens
+        # its own page with its own controls and a clear return action.
+        tools_panel, tools_layout = make_panel("Open a feature")
+        feature_navigation = (
+            ("Read labels", 1, "scan-text"),
+            ("Reference comparison", 2, "file-spreadsheet"),
+            ("Review findings", 3, "clipboard-check"),
+            ("Component suggestions", 4, "boxes"),
+            ("Visual AI", 5, "brain-circuit"),
+            ("Reports", 6, "file-text"),
+        )
+        for label, page_index, icon_name in feature_navigation:
+            nav_button = QPushButton(label)
+            nav_button.setObjectName("secondary")
+            nav_button.setMinimumHeight(38)
+            set_button_icon(nav_button, icon_name, 17)
+            nav_button.clicked.connect(
+                lambda _checked=False, target=page_index: self.feature_tabs.setCurrentIndex(target)
+            )
+            tools_layout.addWidget(nav_button)
+            self.workflow_buttons[label] = nav_button
+
+        self.wire_mode_button = QPushButton("Defect detection · not trained")
+        self.wire_mode_button.setObjectName("secondary")
+        self.wire_mode_button.setEnabled(False)
+        self.wire_mode_button.setToolTip(
+            "Unavailable until a labelled defect dataset and a validated model are ready."
+        )
+        self.wire_mode_button.setMinimumHeight(36)
+        tools_layout.addWidget(self.wire_mode_button)
+        tools_layout.addStretch(1)
+
+        self.photo_workspace = photo_workspace
+        photo_workspace.addWidget(tools_panel)
+        photo_workspace.setStretchFactor(0, 1)
+        photo_workspace.setStretchFactor(1, 3)
+        photo_workspace.setStretchFactor(2, 1)
+        photo_workspace.setSizes([220, 660, 250])
 
         self.feature_tabs.tabBar().setVisible(False)
         root.addWidget(self.feature_tabs, 1)
 
-        self.info_label = QLabel(
-            "Available now: label reading, reference comparison and human review. Wire-defect scanning has its own page and remains unavailable until a validated detector is installed."
-        )
+        self.info_label = QLabel("")
         self.info_label.setObjectName("muted")
         self.info_label.setWordWrap(True)
         root.addWidget(self.info_label)
 
-    def _open_advanced_tool(self, index: int) -> None:
-        if index in (1, 2):
-            self.feature_tabs.setCurrentIndex(4 if index == 1 else 5)
-        self.advanced_tools.blockSignals(True)
-        self.advanced_tools.setCurrentIndex(0)
-        self.advanced_tools.blockSignals(False)
+        self.feature_tabs.currentChanged.connect(self._on_feature_page_changed)
+        self._on_feature_page_changed(0)
+
+    def _on_feature_page_changed(self, index: int) -> None:
+        """Show setup only on the photo landing page and keep the global breadcrumb in sync."""
+        self.photos_overview.setVisible(index == 0)
+        labels = (
+            "NEW INSPECTION",
+            "OCR WORKBENCH",
+            "REFERENCE COMPARISON",
+            "REVIEW FINDINGS",
+            "COMPONENT SUGGESTIONS",
+            "VISUAL AI",
+            "REPORTS",
+        )
+        section = labels[index] if 0 <= index < len(labels) else "NEW INSPECTION"
+        breadcrumb = "WORKSPACE  /  NEW INSPECTION"
+        if index > 0:
+            breadcrumb += "  /  " + section
+        self.breadcrumb_changed.emit(breadcrumb)
 
     @staticmethod
     def _read_saved_json(path: Path) -> dict | None:
@@ -1601,11 +1897,7 @@ class NewInspectionPage(QWidget):
         self.ocr_text_by_image.clear()
         self.ocr_html_by_image.clear()
         self.comparison_output_by_image.clear()
-        self.comparison_payload_by_image.clear()
         self.component_output_by_image.clear()
-        self.component_overlay_by_image.clear()
-        self.component_count_by_image.clear()
-        self.result_overlay_mode_by_image.clear()
         self.vision_review_html_by_image.clear()
         self.vision_review_payload_by_image.clear()
         self.qc_review_payload_by_image.clear()
@@ -1613,6 +1905,7 @@ class NewInspectionPage(QWidget):
         self.active_inspection_id = str(inspection_id)
         self.current_inspection_title = str(row.get("title") or "Untitled inspection")
         self.title_input.setText(self.current_inspection_title)
+        self.feature_tabs.setCurrentIndex(0)
 
         warnings = []
         loaded = 0
@@ -1640,33 +1933,23 @@ class NewInspectionPage(QWidget):
                 self.ocr_results_by_image[str(resolved)] = str(ocr_path)
                 self.ocr_text_by_image[str(resolved)] = str(ocr_payload.get("text") or "")
                 self.ocr_html_by_image[str(resolved)] = render_ocr_result_html(ocr_payload)
-                self.result_overlay_mode_by_image[str(resolved)] = "ocr"
 
             comparison_path = results_dir / f"{stem}_ocr_reference_comparison.json"
             comparison_payload = self._read_saved_json(comparison_path)
             if comparison_payload is not None:
-                self.comparison_payload_by_image[str(resolved)] = comparison_payload
                 self.comparison_output_by_image[str(resolved)] = render_comparison_result_html(
-                    comparison_payload, comparison_path, ocr_path
+                    comparison_payload, comparison_path
                 )
-                self.result_overlay_mode_by_image[str(resolved)] = "comparison"
 
             component_path = results_dir / f"{stem}_component_suggestions.json"
             component_payload = self._read_saved_json(component_path)
             if component_payload is not None and isinstance(component_payload.get("proposals"), list):
                 overlay_name = Path(str(component_payload.get("overlay_image") or "")).name
                 overlay_path = results_dir / overlay_name if overlay_name else None
-                if overlay_path is not None and overlay_path.is_file():
-                    self.component_overlay_by_image[str(resolved)] = str(overlay_path)
-                proposals = component_payload["proposals"]
-                self.component_count_by_image[str(resolved)] = len(proposals)
                 self.component_output_by_image[str(resolved)] = render_component_result_html(
-                    proposals,
+                    component_payload["proposals"],
                     overlay_path if overlay_path and overlay_path.is_file() else None,
-                    str(component_payload.get("detector") or "Unknown"),
                 )
-                if str(resolved) not in self.result_overlay_mode_by_image:
-                    self.result_overlay_mode_by_image[str(resolved)] = "components"
 
             try:
                 vision_payload = load_vision_review(
@@ -1926,7 +2209,12 @@ class NewInspectionPage(QWidget):
     def _update_photo_state(self) -> None:
         count = self.file_list.count()
         self.count_label.setText(f"{count} photograph(s)")
-        self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
+        update_status_pill(
+            self.session_label,
+            "READY FOR REVIEW" if count else "NO PHOTOS",
+            "ready" if count else "neutral",
+        )
+        self._refresh_ocr_thumbnails()
         self.ocr_button.setEnabled(count > 0)
         self.batch_ocr_button.setEnabled(count > 0)
         self.full_batch_button.setEnabled(count > 0)
@@ -1940,6 +2228,10 @@ class NewInspectionPage(QWidget):
         can_export = count > 0 and self.inspection_folder is not None
         self.export_pdf_button.setEnabled(can_export)
         self.export_json_button.setEnabled(can_export)
+        has_ocr = current_key in self.ocr_results_by_image
+        self.copy_ocr_button.setEnabled(has_ocr and self.ocr_words_table.rowCount() > 0)
+        self.export_ocr_button.setEnabled(has_ocr and self.ocr_words_table.rowCount() > 0)
+        self.save_ocr_edits_button.setEnabled(has_ocr and self._ocr_edits_dirty)
 
     def export_active_report(self, format_name: str) -> None:
         if self.inspection_folder is None or self.file_list.count() == 0:
@@ -1972,8 +2264,10 @@ class NewInspectionPage(QWidget):
         if self._worker is not None and self._worker.isRunning():
             return
         for widget in (
-            self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button, self.reference_button,
-            self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
+            self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button,
+            self.reference_button, self.compare_button, self.qc_button, self.component_button,
+            self.vision_button, self.file_list, self.ocr_thumbnail_strip,
+            self.save_ocr_edits_button, self.copy_ocr_button, self.export_ocr_button,
             self.export_pdf_button, self.export_json_button,
         ):
             widget.setEnabled(False)
@@ -2022,8 +2316,234 @@ class NewInspectionPage(QWidget):
             busy_button.setText(self._normal_button_text)
         self.add_button.setEnabled(True)
         self.file_list.setEnabled(True)
+        self.ocr_thumbnail_strip.setEnabled(True)
         self.reference_button.setEnabled(True)
         self._update_photo_state()
+
+    def _refresh_ocr_thumbnails(self) -> None:
+        """Rebuild the compact photo strip from original local images."""
+        if not hasattr(self, "ocr_thumbnail_strip"):
+            return
+        self.ocr_thumbnail_strip.blockSignals(True)
+        self.ocr_thumbnail_strip.clear()
+        for index in range(self.file_list.count()):
+            photo = self.file_list.item(index)
+            path = str(photo.data(Qt.ItemDataRole.UserRole) or "")
+            pixmap = QPixmap(path)
+            if pixmap.isNull():
+                continue
+            icon = QIcon(pixmap.scaled(
+                QSize(84, 52), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
+            thumb = QListWidgetItem(icon, Path(path).name)
+            thumb.setData(Qt.ItemDataRole.UserRole, path)
+            thumb.setToolTip(path)
+            self.ocr_thumbnail_strip.addItem(thumb)
+        self.ocr_thumbnail_count.setText(f"{self.file_list.count()} photos")
+        current_path = self._current_image_key()
+        for index in range(self.ocr_thumbnail_strip.count()):
+            if self.ocr_thumbnail_strip.item(index).data(Qt.ItemDataRole.UserRole) == current_path:
+                self.ocr_thumbnail_strip.setCurrentRow(index)
+                break
+        self.ocr_thumbnail_strip.blockSignals(False)
+
+    def _select_ocr_thumbnail(self, item) -> None:
+        path = str(item.data(Qt.ItemDataRole.UserRole) or "")
+        for index in range(self.file_list.count()):
+            current = self.file_list.item(index)
+            if str(current.data(Qt.ItemDataRole.UserRole) or "") == path:
+                self.file_list.setCurrentRow(index)
+                return
+
+    def _apply_ocr_zoom(self, zoom_text: str) -> None:
+        if self._ocr_workbench_pixmap.isNull():
+            return
+        try:
+            factor = max(0.5, min(2.0, float(zoom_text.rstrip("%")) / 100.0))
+        except ValueError:
+            factor = 1.0
+        width = max(1, int(self._ocr_workbench_pixmap.width() * factor))
+        height = max(1, int(self._ocr_workbench_pixmap.height() * factor))
+        scaled = self._ocr_workbench_pixmap.scaled(
+            width, height, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        self.ocr_image_view.setFixedSize(scaled.size())
+        self.ocr_image_view.setPixmap(scaled)
+
+    def _refresh_ocr_workbench(self, image_key: str | None) -> None:
+        """Load the selected photo's OCR boxes and editable word rows."""
+        self._ocr_edits_dirty = False
+        self.ocr_words_table.blockSignals(True)
+        self.ocr_words_table.setRowCount(0)
+        self._ocr_workbench_pixmap = QPixmap()
+        if not image_key:
+            self.ocr_image_name.setText("NO PHOTOGRAPH")
+            self.ocr_image_view.setPixmap(QPixmap())
+            self.ocr_image_view.setText("Select a photograph to view OCR evidence.")
+            self.ocr_image_view.setFixedSize(480, 280)
+            self.ocr_words_table.blockSignals(False)
+            self.save_ocr_edits_button.setEnabled(False)
+            self.copy_ocr_button.setEnabled(False)
+            self.export_ocr_button.setEnabled(False)
+            return
+
+        source_path = Path(image_key)
+        json_path = self.ocr_results_by_image.get(image_key)
+        if json_path is None and self.inspection_folder is not None:
+            candidate = self.inspection_folder / "results" / f"{source_path.stem}_ocr.json"
+            json_path = str(candidate) if candidate.is_file() else None
+
+        payload = self._read_saved_json(Path(str(json_path))) if json_path else None
+        annotated = (
+            self.inspection_folder / "results" / f"{source_path.stem}_ocr_annotated.png"
+            if self.inspection_folder is not None else None
+        )
+        image_to_show = annotated if annotated and annotated.is_file() else source_path
+        self._ocr_workbench_pixmap = QPixmap(str(image_to_show))
+        self.ocr_image_name.setText(
+            f"{source_path.name}  ·  " + ("OCR BOX OVERLAY" if annotated and annotated.is_file() and payload else "SOURCE IMAGE")
+        )
+        if self._ocr_workbench_pixmap.isNull():
+            self.ocr_image_view.setPixmap(QPixmap())
+            self.ocr_image_view.setText("Image preview unavailable")
+            self.ocr_image_view.setFixedSize(480, 280)
+        else:
+            self._apply_ocr_zoom(self.ocr_zoom_combo.currentText())
+
+        words = payload.get("words", []) if isinstance(payload, dict) else []
+        for row_index, word in enumerate(words):
+            self.ocr_words_table.insertRow(row_index)
+            text_item = QTableWidgetItem(str(word.get("text", "")))
+            text_item.setData(Qt.ItemDataRole.UserRole, row_index)
+            confidence = float(word.get("confidence", 0) or 0)
+            confidence_text = QTableWidgetItem(f"{confidence:.1f}%")
+            tone = "ready" if confidence >= 80 else "warning" if confidence >= 50 else "error"
+            colour = {
+                "ready": QColor("#DCFCE7"),
+                "warning": QColor("#FEF3C7"),
+                "error": QColor("#FEE2E2"),
+            }[tone]
+            confidence_text.setBackground(colour)
+            confidence_text.setForeground(QColor("#334155"))
+            confidence_text.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            box = word.get("box", {}) if isinstance(word, dict) else {}
+            coordinates = (
+                box.get("x", 0), box.get("y", 0),
+                box.get("width", 0), box.get("height", 0),
+            )
+            self.ocr_words_table.setItem(row_index, 0, text_item)
+            self.ocr_words_table.setItem(row_index, 1, confidence_text)
+            for column, value in enumerate(coordinates, start=2):
+                coordinate_item = QTableWidgetItem(str(value))
+                coordinate_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                coordinate_item.setData(Qt.ItemDataRole.FontRole, QFont("Consolas", 8))
+                self.ocr_words_table.setItem(row_index, column, coordinate_item)
+
+        self.ocr_words_table.blockSignals(False)
+        self.save_ocr_edits_button.setEnabled(False)
+        has_words = bool(words)
+        self.copy_ocr_button.setEnabled(has_words)
+        self.export_ocr_button.setEnabled(has_words)
+        self.ocr_table_note.setText(
+            f"{len(words)} text regions · {payload.get('engine', 'Tesseract') if payload else 'Tesseract'}"
+            " · Confidence is an engine score, not a probability."
+            if payload else "No saved OCR result for this photograph. Run OCR to extract text."
+        )
+
+    def _mark_ocr_edits_dirty(self, item) -> None:
+        if self._ocr_loading_table or item.column() != 0:
+            return
+        self._ocr_edits_dirty = True
+        self.save_ocr_edits_button.setEnabled(True)
+
+    def save_ocr_edits(self) -> None:
+        image_key = self._current_image_key()
+        if not image_key:
+            return
+        json_path = self.ocr_results_by_image.get(image_key)
+        if not json_path or not Path(json_path).is_file():
+            QMessageBox.information(self, "OCR result unavailable", "Run OCR on this photograph before saving edits.")
+            return
+        payload = self._read_saved_json(Path(json_path))
+        if not isinstance(payload, dict) or not isinstance(payload.get("words"), list):
+            QMessageBox.warning(self, "OCR result unavailable", "The saved OCR result could not be read.")
+            return
+        for row in range(self.ocr_words_table.rowCount()):
+            text_item = self.ocr_words_table.item(row, 0)
+            if text_item is None:
+                continue
+            word_index = text_item.data(Qt.ItemDataRole.UserRole)
+            if isinstance(word_index, int) and 0 <= word_index < len(payload["words"]):
+                payload["words"][word_index]["text"] = text_item.text().strip()
+
+        line_groups = {}
+        for word in payload["words"]:
+            key = (
+                word.get("block", 0),
+                word.get("paragraph", 0),
+                word.get("line", 0),
+            )
+            line_groups.setdefault(key, []).append(str(word.get("text", "")).strip())
+        payload["text"] = "\n".join(
+            " ".join(value for value in values if value)
+            for values in line_groups.values()
+        )
+        try:
+            Path(json_path).write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+        except OSError as exc:
+            QMessageBox.warning(self, "Could not save OCR edits", str(exc))
+            return
+        self.ocr_text_by_image[image_key] = payload["text"]
+        self.ocr_html_by_image[image_key] = render_ocr_result_html(payload)
+        self.results.setHtml(self.ocr_html_by_image[image_key])
+        self._invalidate_saved_review(image_key, clear_comparison=True)
+        self.comparison_results.setHtml(
+            "<html><body><p>OCR text was edited. Re-run reference comparison to refresh results.</p></body></html>"
+        )
+        self._display_qc_review(image_key, None)
+        self._ocr_edits_dirty = False
+        self.save_ocr_edits_button.setEnabled(False)
+        self.info_label.setText("OCR corrections saved. Reference comparison can now use the edited readings.")
+
+    def copy_ocr_text(self) -> None:
+        values = []
+        for row in range(self.ocr_words_table.rowCount()):
+            item = self.ocr_words_table.item(row, 0)
+            if item and item.text().strip():
+                values.append(item.text().strip())
+        QApplication.clipboard().setText(" ".join(values))
+        self.info_label.setText(f"Copied {len(values)} OCR text region(s) to the clipboard.")
+
+    def export_ocr_csv(self) -> None:
+        image_key = self._current_image_key()
+        if not image_key or self.ocr_words_table.rowCount() == 0:
+            return
+        default_name = Path(image_key).stem + "_ocr.csv"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export OCR rows", str(Path.home() / default_name), "CSV file (*.csv)"
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+        try:
+            with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(["text", "confidence_percent", "x", "y", "width", "height"])
+                for row in range(self.ocr_words_table.rowCount()):
+                    writer.writerow([
+                        self.ocr_words_table.item(row, column).text()
+                        if self.ocr_words_table.item(row, column) else ""
+                        for column in range(6)
+                    ])
+        except OSError as exc:
+            QMessageBox.warning(self, "OCR export failed", str(exc))
+            return
+        self.info_label.setText(f"OCR rows exported: {Path(path).name}")
 
     def _invalidate_saved_review(self, image_key: str, *, clear_comparison: bool = False) -> None:
         """Remove derived QC output; old reviewer decisions remain fingerprinted in the audit store."""
@@ -2040,13 +2560,6 @@ class NewInspectionPage(QWidget):
             comparison_path.unlink(missing_ok=True)
             overlay_path.unlink(missing_ok=True)
             self.comparison_output_by_image.pop(image_key, None)
-            self.comparison_payload_by_image.pop(image_key, None)
-            if self.result_overlay_mode_by_image.get(image_key) == "comparison":
-                self.result_overlay_mode_by_image[image_key] = (
-                    "components" if self.component_overlay_by_image.get(image_key) else "ocr"
-                )
-            if self._current_image_key() == image_key:
-                self._refresh_results_view(image_key)
 
     def _invalidate_vision_review(self, image_key: str) -> None:
         """Remove stale visual output when its OCR/reference context changes."""
@@ -2386,7 +2899,6 @@ class NewInspectionPage(QWidget):
                     self.ocr_text_by_image.pop(image_key, None)
                     self.ocr_html_by_image.pop(image_key, None)
                     self.comparison_output_by_image.pop(image_key, None)
-                    self.comparison_payload_by_image.pop(image_key, None)
                     self.qc_review_payload_by_image.pop(image_key, None)
                     continue
                 self._invalidate_vision_review(image_key)
@@ -2394,20 +2906,14 @@ class NewInspectionPage(QWidget):
                 self.ocr_results_by_image[image_key] = ocr_result["json_path"]
                 self.ocr_text_by_image[image_key] = ocr_result.get("text", "")
                 self.ocr_html_by_image[image_key] = render_ocr_result_html(ocr_result)
-                self.result_overlay_mode_by_image[image_key] = (
-                    "components" if self.component_overlay_by_image.get(image_key) else "ocr"
-                )
 
                 comparison = item.get("comparison")
                 if comparison:
-                    self.comparison_payload_by_image[image_key] = comparison["report"]
                     self.comparison_output_by_image[image_key] = render_comparison_result_html(
-                        comparison["report"], comparison["path"], ocr_result["json_path"]
+                        comparison["report"], comparison["path"]
                     )
-                    self.result_overlay_mode_by_image[image_key] = "comparison"
                 else:
                     self.comparison_output_by_image.pop(image_key, None)
-                    self.comparison_payload_by_image.pop(image_key, None)
 
                 qc = item.get("qc")
                 if qc:
@@ -2430,7 +2936,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(7)
+                self.feature_tabs.setCurrentIndex(1)
 
             self._update_photo_state()
             summary = batch.get("summary") or {}
@@ -2468,8 +2974,8 @@ class NewInspectionPage(QWidget):
                 image_paths, output_dir, reference_path=reference_path,
                 progress_callback=progress,
             ),
-            self.full_batch_button, "Processing inspection…",
-            "Process entire inspection", on_success, on_failure,
+            self.full_batch_button, "Processing…",
+            "Full Pipeline", on_success, on_failure,
             pass_progress=True,
         )
 
@@ -2492,9 +2998,6 @@ class NewInspectionPage(QWidget):
                 self.ocr_results_by_image[image_key] = result["json_path"]
                 self.ocr_text_by_image[image_key] = result["text"]
                 self.ocr_html_by_image[image_key] = render_ocr_result_html(result)
-                self.result_overlay_mode_by_image[image_key] = (
-                    "components" if self.component_overlay_by_image.get(image_key) else "ocr"
-                )
 
             current_key = self._current_image_key()
             if current_key in self.ocr_html_by_image:
@@ -2507,7 +3010,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(7)
+                self.feature_tabs.setCurrentIndex(1)
             self._update_photo_state()
 
             succeeded = int(batch.get("success_count", 0))
@@ -2538,7 +3041,7 @@ class NewInspectionPage(QWidget):
 
         self._start_background_task(
             lambda: run_batch_ocr(image_paths, output_dir),
-            self.batch_ocr_button, "Reading all…", "Read all photos (OCR)",
+            self.batch_ocr_button, "Reading all…", "Run All",
             on_success, on_failure,
         )
 
@@ -2555,8 +3058,6 @@ class NewInspectionPage(QWidget):
             self.ocr_results_by_image[image_key] = result["json_path"]
             self.ocr_text_by_image[image_key] = result["text"]
             self.ocr_html_by_image[image_key] = render_ocr_result_html(result)
-            self.result_overlay_mode_by_image[image_key] = "ocr"
-            self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.results.setHtml(self.ocr_html_by_image[image_key])
                 self.comparison_results.setHtml(
@@ -2579,7 +3080,7 @@ class NewInspectionPage(QWidget):
 
         self._start_background_task(
             lambda: run_tesseract_ocr(image_key, output_dir),
-            self.ocr_button, "Reading…", "Read text (OCR)", on_success, on_failure,
+            self.ocr_button, "Reading…", "Run OCR", on_success, on_failure,
         )
 
     def run_component_scan(self) -> None:
@@ -2606,14 +3107,15 @@ class NewInspectionPage(QWidget):
                 )
             output_text = render_component_result_html(proposals, overlay_path, detector_name)
             self.component_output_by_image[image_key] = output_text
-            self.component_overlay_by_image[image_key] = str(overlay_path)
-            self.component_count_by_image[image_key] = len(proposals)
-            if self.result_overlay_mode_by_image.get(image_key) != "comparison":
-                self.result_overlay_mode_by_image[image_key] = "components"
-            self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
-                self.feature_tabs.setCurrentIndex(7)
+                self.feature_tabs.setCurrentIndex(4)
+                overlay = QPixmap(str(overlay_path))
+                if not overlay.isNull():
+                    self.preview.setPixmap(overlay.scaled(
+                        self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                        Qt.TransformationMode.SmoothTransformation,
+                    ))
             self.info_label.setText(
                 f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
@@ -2704,218 +3206,17 @@ class NewInspectionPage(QWidget):
             create_comparison_overlay(image_key, ocr_json, report, overlay_path)
             self._invalidate_saved_review(image_key)
             self._invalidate_vision_review(image_key)
-            html = render_comparison_result_html(report, report_path, ocr_json)
+            html = render_comparison_result_html(report, report_path)
             self.comparison_output_by_image[image_key] = html
-            self.comparison_payload_by_image[image_key] = report
-            self.result_overlay_mode_by_image[image_key] = "comparison"
             self.comparison_results.setHtml(html)
-            self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.preview_mode = "marked"
                 self.show_preview(item)
                 self._display_qc_review(image_key, None)
-            self.feature_tabs.setCurrentIndex(7)
+            self.feature_tabs.setCurrentIndex(2)
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Comparison could not run", str(exc))
-
-    @staticmethod
-    def _html_body_fragment(document: str) -> str:
-        start = document.find("<body>")
-        end = document.rfind("</body>")
-        if start >= 0 and end > start:
-            return document[start + len("<body>"):end]
-        return document
-
-    def _result_html_body(self, image_key: str | None) -> str:
-        if image_key is None:
-            return (
-                "<html><head><style>" + RESULT_HTML_STYLES + "</style></head><body>"
-                "<p class='muted'>Add a photograph to begin an inspection.</p></body></html>"
-            )
-
-        sections = []
-        sources = (
-            ("Reference comparison", self.comparison_output_by_image.get(image_key)),
-            ("Visual suggestions", self.component_output_by_image.get(image_key)),
-            ("Text read from the photo", self.ocr_html_by_image.get(image_key)),
-            ("Visual review", self.vision_review_html_by_image.get(image_key)),
-        )
-        for title, document in sources:
-            if document:
-                sections.append(
-                    "<h2>" + escape(title) + "</h2>"
-                    + self._html_body_fragment(document)
-                )
-
-        qc_payload = self.qc_review_payload_by_image.get(image_key)
-        if qc_payload:
-            summary = qc_payload.get("summary") or {}
-            total = int(summary.get("finding_count", 0) or 0)
-            reviewed = int(summary.get("reviewed_count", 0) or 0)
-            open_count = int(summary.get("open_count", max(0, total - reviewed)) or 0)
-            sections.insert(
-                0,
-                "<h2>Quality review</h2><p>" + escape(
-                    f"{total} prompt(s) · {reviewed} reviewed · {open_count} open."
-                ) + "</p>",
-            )
-
-        if not sections:
-            sections.append(
-                "<p class='muted'>No inspection findings have been saved for this photo yet. "
-                "Read labels or compare against a reference to create review details.</p>"
-            )
-        sections.append(
-            "<div class='warning'><b>Scope:</b> Current results cover visible label reading, "
-            "reference matching and optional component suggestions. Wire-defect detection is "
-            "not available in this build. These results do not verify physical connections or safety.</div>"
-        )
-        return (
-            "<html><head><meta charset='utf-8'><style>" + RESULT_HTML_STYLES
-            + "</style></head><body>" + "".join(sections) + "</body></html>"
-        )
-
-    def _result_image_path(self, image_key: str) -> Path:
-        source = Path(image_key)
-        mode = self.result_overlay_mode_by_image.get(image_key)
-        results_dir = self.inspection_folder / "results" if self.inspection_folder else None
-        candidates = []
-        if results_dir is not None and mode == "comparison":
-            candidates.append(results_dir / f"{source.stem}_comparison_overlay.png")
-        if mode == "components":
-            component_overlay = self.component_overlay_by_image.get(image_key)
-            if component_overlay:
-                candidates.append(Path(component_overlay))
-        if results_dir is not None:
-            candidates.append(results_dir / f"{source.stem}_ocr_annotated.png")
-            candidates.append(results_dir / f"{source.stem}_comparison_overlay.png")
-        candidates.append(source)
-        return next((path for path in candidates if path.is_file()), source)
-
-    @staticmethod
-    def _draw_image_in_scroll(label: QLabel, scroll: QScrollArea, image_path: Path,
-                              zoom: float, rotation: int) -> None:
-        pixmap = QPixmap(str(image_path))
-        if pixmap.isNull():
-            label.setPixmap(QPixmap())
-            label.setText("Image preview unavailable")
-            label.setMinimumSize(0, 0)
-            label.setMaximumSize(16777215, 16777215)
-            label.resize(scroll.viewport().size())
-            return
-
-        if rotation:
-            pixmap = pixmap.transformed(
-                QTransform().rotate(rotation), Qt.TransformationMode.SmoothTransformation
-            )
-        viewport = scroll.viewport().size()
-        available = QSize(max(1, viewport.width() - 12), max(1, viewport.height() - 12))
-        fit_size = pixmap.size().scaled(available, Qt.AspectRatioMode.KeepAspectRatio)
-        target_size = QSize(
-            max(1, int(fit_size.width() * zoom)),
-            max(1, int(fit_size.height() * zoom)),
-        )
-        label.setText("")
-        label.setMinimumSize(0, 0)
-        label.setMaximumSize(16777215, 16777215)
-        label.setFixedSize(target_size)
-        label.setPixmap(pixmap.scaled(
-            target_size, Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        ))
-
-    def _refresh_results_view(self, image_key: str | None = None) -> None:
-        image_key = image_key or self._current_image_key()
-        if image_key is None:
-            self.result_image_label.setPixmap(QPixmap())
-            self.result_image_label.setText("Add a photograph to view its inspection results.")
-            self.result_image_label.setMinimumSize(0, 280)
-            self.result_details.setHtml(self._result_html_body(None))
-            self.result_match_metric.update_value("—", "No reference comparison")
-            self.result_mismatch_metric.update_value("—", "No reference comparison")
-            self.result_review_metric.update_value("—", "No saved review prompts")
-            self.result_suggestion_metric.update_value("—", "No component suggestions")
-            return
-
-        source = Path(image_key)
-        self._draw_image_in_scroll(
-            self.result_image_label, self.result_image_scroll,
-            self._result_image_path(image_key), self.result_zoom, self.result_rotation,
-        )
-        self.result_zoom_label.setText(f"{int(self.result_zoom * 100)}%")
-        self.result_details.setHtml(self._result_html_body(image_key))
-
-        comparison = self.comparison_payload_by_image.get(image_key) or {}
-        summary = comparison.get("summary") or {}
-        if comparison:
-            matched = int(summary.get("matched_count", 0) or 0)
-            expected = int(summary.get("expected_count", 0) or 0)
-            extra = int(summary.get("unmatched_ocr_line_count", 0) or 0)
-            review = int(summary.get("review_count", 0) or 0)
-            self.result_match_metric.update_value(f"{matched}/{expected}", "Reference labels matched")
-            self.result_mismatch_metric.update_value(str(extra), "Extra OCR lines to check")
-            self.result_review_metric.update_value(str(review), "Expected labels needing review")
-        else:
-            self.result_match_metric.update_value("—", "Run a reference comparison")
-            self.result_mismatch_metric.update_value("—", "No reference comparison")
-            self.result_review_metric.update_value("—", "No reference review prompts")
-
-        suggestion_count = self.component_count_by_image.get(image_key, 0)
-        self.result_suggestion_metric.update_value(
-            str(suggestion_count), "Unconfirmed component suggestions"
-        )
-        self.result_image_label.setToolTip(source.name)
-
-    def _change_preview_zoom(self, amount: float) -> None:
-        self.preview_zoom = min(3.0, max(0.4, self.preview_zoom + amount))
-        self.preview_zoom_label.setText(f"{int(self.preview_zoom * 100)}%")
-        current = self.file_list.currentItem()
-        if current is not None:
-            self._render_current_preview(current)
-
-    def _rotate_preview(self) -> None:
-        self.preview_rotation = (self.preview_rotation + 90) % 360
-        current = self.file_list.currentItem()
-        if current is not None:
-            self._render_current_preview(current)
-
-    def _reset_preview_transform(self) -> None:
-        self.preview_zoom = 1.0
-        self.preview_rotation = 0
-        self.preview_zoom_label.setText("100%")
-        current = self.file_list.currentItem()
-        if current is not None:
-            self._render_current_preview(current)
-
-    def _change_result_zoom(self, amount: float) -> None:
-        self.result_zoom = min(3.0, max(0.4, self.result_zoom + amount))
-        self._refresh_results_view()
-
-    def _rotate_result_image(self) -> None:
-        self.result_rotation = (self.result_rotation + 90) % 360
-        self._refresh_results_view()
-
-    def _reset_result_image(self) -> None:
-        self.result_zoom = 1.0
-        self.result_rotation = 0
-        self._refresh_results_view()
-
-    def _render_current_preview(self, current) -> None:
-        image_key = current.data(Qt.ItemDataRole.UserRole)
-        source_image = Path(image_key)
-        overlay_image = (
-            self.inspection_folder / "results" / f"{source_image.stem}_comparison_overlay.png"
-            if self.inspection_folder is not None else None
-        )
-        display_image = (
-            overlay_image if self.preview_mode == "marked" and overlay_image and overlay_image.is_file()
-            else source_image
-        )
-        self._draw_image_in_scroll(
-            self.preview, self.preview_scroll, display_image,
-            self.preview_zoom, self.preview_rotation,
-        )
 
     def _current_image_key(self):
         current = self.file_list.currentItem()
@@ -2931,27 +3232,20 @@ class NewInspectionPage(QWidget):
 
     def show_preview(self, current, previous=None) -> None:
         if current is None:
-            self._preview_image_key = None
             self.selected_label.setText("No photo selected")
             self.preview.setPixmap(QPixmap())
             self.preview.setText("Add a cabinet photograph to begin.")
-            self.preview.setMinimumSize(0, 220)
             self.results.clear()
             self.comparison_results.clear()
             self.component_results.clear()
             self.vision_results.clear()
-            self._refresh_results_view(None)
             self._display_vision_review(None, None)
             self._display_qc_review(None, None)
+            self._refresh_ocr_workbench(None)
             self._update_photo_state()
             return
 
         image_key = current.data(Qt.ItemDataRole.UserRole)
-        if image_key != self._preview_image_key:
-            self._preview_image_key = image_key
-            self.preview_zoom = 1.0
-            self.preview_rotation = 0
-            self.preview_zoom_label.setText("100%")
         source_image = Path(image_key)
         overlay_image = (
             self.inspection_folder / "results" / f"{source_image.stem}_comparison_overlay.png"
@@ -2971,9 +3265,16 @@ class NewInspectionPage(QWidget):
             )
         )
         display_image = overlay_image if self.preview_mode == "marked" else source_image
-        if not display_image.is_file():
-            display_image = source_image
-        self._render_current_preview(current)
+        pixmap = QPixmap(str(display_image))
+        if pixmap.isNull():
+            self.preview.setPixmap(QPixmap())
+            self.preview.setText("Preview unavailable")
+        else:
+            self.preview.setText("")
+            self.preview.setPixmap(pixmap.scaled(
+                self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
 
         self.results.setHtml(self.ocr_html_by_image.get(
             image_key,
@@ -3011,15 +3312,27 @@ class NewInspectionPage(QWidget):
             except (OSError, ValueError) as exc:
                 self.qc_review_summary.setText(f"Saved QC review could not be loaded: {exc}")
         self._display_qc_review(image_key, qc_payload)
-        self._refresh_results_view(image_key)
+        self._refresh_ocr_workbench(image_key)
         self._update_photo_state()
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        # Resize the photo preview without rebuilding OCR rows; this preserves unsaved inline edits.
         current = self.file_list.currentItem()
-        if current is not None:
-            self._render_current_preview(current)
-            self._refresh_results_view(current.data(Qt.ItemDataRole.UserRole))
+        if current is None:
+            return
+        image_path = Path(str(current.data(Qt.ItemDataRole.UserRole) or ""))
+        overlay = (
+            self.inspection_folder / "results" / f"{image_path.stem}_comparison_overlay.png"
+            if self.inspection_folder is not None else None
+        )
+        display = overlay if self.preview_mode == "marked" and overlay and overlay.is_file() else image_path
+        pixmap = QPixmap(str(display))
+        if not pixmap.isNull():
+            self.preview.setPixmap(pixmap.scaled(
+                self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
 
 
 class MainWindow(QMainWindow):
@@ -3051,8 +3364,8 @@ class MainWindow(QMainWindow):
 
         self.sidebar = QFrame()
         self.sidebar.setObjectName("navigation_rail")
-        self.sidebar.setFixedWidth(58)
-        self.sidebar_expanded = False
+        self.sidebar.setFixedWidth(202)
+        self.sidebar_expanded = True
         side_layout = QVBoxLayout(self.sidebar)
         side_layout.setContentsMargins(8, 12, 8, 12)
         side_layout.setSpacing(9)
@@ -3084,6 +3397,7 @@ class MainWindow(QMainWindow):
             lambda: self.navigate_to(1),
             lambda: self.navigate_to(2),
             self.open_inspection,
+            lambda: self.navigate_to(3),
         )
         self.new_inspection_page = NewInspectionPage()
         self.history_page = InspectionHistoryPage(self.open_inspection)
@@ -3162,23 +3476,22 @@ class MainWindow(QMainWindow):
         brand_text.addWidget(brand_caption)
         topbar_layout.addLayout(brand_text)
 
+        self.topbar_title = QLabel("WORKSPACE  /  DASHBOARD")
+        self.topbar_title.setObjectName("topbar_title")
+        self.topbar_title.setMinimumWidth(180)
+        topbar_layout.addWidget(self.topbar_title)
         topbar_layout.addStretch(1)
+
         self.global_search = QLineEdit()
         self.global_search.setObjectName("global_search")
-        self.global_search.setPlaceholderText("Search inspections, names or dates…")
+        self.global_search.setPlaceholderText("Search by inspection ID, name or date…")
         self.global_search.addAction(
             app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
         )
         self.global_search.setClearButtonEnabled(True)
-        self.global_search.setMaximumWidth(380)
+        self.global_search.setMaximumWidth(360)
         self.global_search.returnPressed.connect(self.search_saved_inspections)
         topbar_layout.addWidget(self.global_search, 1)
-
-        self.topbar_title = QLabel("Dashboard")
-        self.topbar_title.setObjectName("topbar_hint")
-        self.topbar_title.setMinimumWidth(100)
-        self.topbar_title.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        topbar_layout.addWidget(self.topbar_title)
 
         content_column.addWidget(topbar)
         content_column.addWidget(self.pages, 1)
@@ -3190,13 +3503,27 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self._navigation_history = []
-        status = QLabel(
-            "●   LOCAL MODE READY        CPU FALLBACK AVAILABLE        OPTIONAL GPU ACCELERATION"
+        self.new_inspection_page.feature_tabs.currentChanged.connect(
+            self._update_topbar_breadcrumb
         )
-        status.setObjectName("status")
-        status.setWordWrap(True)
-        status.setMinimumWidth(0)
-        self.statusBar().addWidget(status, 1)
+        telemetry = QFrame()
+        telemetry.setObjectName("telemetry_strip")
+        telemetry_layout = QHBoxLayout(telemetry)
+        telemetry_layout.setContentsMargins(10, 3, 10, 3)
+        telemetry_layout.setSpacing(18)
+        self.telemetry_engine = QLabel("ENGINE  ·  READY")
+        self.telemetry_cpu = QLabel("CPU  ·  NOT CHECKED")
+        self.telemetry_gpu = QLabel("GPU  ·  OPTIONAL")
+        self.telemetry_database = QLabel("LOCAL DB  ·  CONNECTED")
+        for label in (
+            self.telemetry_engine, self.telemetry_cpu,
+            self.telemetry_gpu, self.telemetry_database
+        ):
+            label.setObjectName("mono")
+            telemetry_layout.addWidget(label)
+        telemetry_layout.addStretch(1)
+        self.statusBar().addWidget(telemetry, 1)
+        self.hardware_page.diagnostics_updated.connect(self._update_telemetry)
         self.navigate_to(0, record_history=False)
 
     def open_inspection(self, inspection_id: str) -> None:
@@ -3210,8 +3537,9 @@ class MainWindow(QMainWindow):
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
         button = QPushButton()
         set_button_icon(button, icon, 20)
-        button.setObjectName("nav_icon_button")
-        button.setFixedSize(40, 40)
+        button.setObjectName("nav_text_button")
+        button.setText(label)
+        button.setFixedSize(182, 42)
         button.setToolTip(label)
         button.setAccessibleName(label)
         button.setCheckable(True)
@@ -3269,8 +3597,11 @@ class MainWindow(QMainWindow):
             self._navigation_history.append(current)
             self._navigation_history = self._navigation_history[-20:]
         self.pages.setCurrentIndex(index)
-        titles = ["Dashboard", "New inspection", "History", "Settings"]
-        self.topbar_title.setText(titles[index])
+        titles = ["DASHBOARD", "NEW INSPECTION", "INSPECTION HISTORY", "GENERAL CONFIGURATION"]
+        if index == 1:
+            self._update_topbar_breadcrumb()
+        else:
+            self.topbar_title.setText("WORKSPACE  /  " + titles[index])
         for page_index, button in self.nav_buttons.items():
             button.setChecked(page_index == index)
         if index == 0:
@@ -3279,6 +3610,26 @@ class MainWindow(QMainWindow):
             self.history_page.refresh()
         elif index == 3:
             self.hardware_page.refresh()
+
+    def _update_topbar_breadcrumb(self, *_args) -> None:
+        if self.pages.currentIndex() != 1:
+            return
+        feature_names = (
+            "PHOTOGRAPHS", "READ LABELS / OCR", "REFERENCE COMPARISON",
+            "QUALITY REVIEW", "COMPONENT SUGGESTIONS", "VISUAL AI",
+            "WIRE DEFECTS", "RESULTS", "REPORT",
+        )
+        page_index = self.new_inspection_page.feature_tabs.currentIndex()
+        feature = feature_names[page_index] if 0 <= page_index < len(feature_names) else "WORKSPACE"
+        self.topbar_title.setText("WORKSPACE  /  NEW INSPECTION  /  " + feature)
+
+    def _update_telemetry(self, report, checks) -> None:
+        self.telemetry_engine.setText("ENGINE  ·  READY")
+        self.telemetry_cpu.setText(f"CPU  ·  {report.processors} LOGICAL CORES")
+        self.telemetry_gpu.setText(
+            "GPU  ·  ADAPTER DETECTED" if report.graphics_adapters else "GPU  ·  CPU FALLBACK"
+        )
+        self.telemetry_database.setText("LOCAL DB  ·  CONNECTED")
 
     def closeEvent(self, event) -> None:
         active_workers = [
