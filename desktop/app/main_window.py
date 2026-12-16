@@ -2342,20 +2342,25 @@ class NewInspectionPage(QWidget):
         preview_actions = QHBoxLayout()
         preview_actions.setSpacing(46)
         preview_actions.addStretch(1)
-        self.component_button.setText("Scan for defects")
+        self.ocr_button.setText("Read text (OCR)")
+        self.ocr_button.setIcon(QIcon())
+        self.ocr_button.setStyleSheet(action_style)
+        self.ocr_button.setMaximumWidth(300)
+
+        self.component_button.setText("Suggest components")
         self.component_button.setIcon(QIcon())
         self.component_button.setStyleSheet(action_style)
-        self.component_button.setMaximumWidth(380)
+        self.component_button.setMaximumWidth(340)
         self.component_button.clicked.connect(
             lambda _checked=False: self._focus_blueprint_section("defects")
         )
         self.blueprint_compare_button = QPushButton("Compare with reference")
         self.blueprint_compare_button.setStyleSheet(action_style)
-        self.blueprint_compare_button.setMaximumWidth(420)
+        self.blueprint_compare_button.setMaximumWidth(380)
         self.blueprint_compare_button.clicked.connect(
             lambda _checked=False: self._focus_blueprint_section("reference")
         )
-        preview_actions.addWidget(self.component_button, 1)
+        preview_actions.addWidget(self.ocr_button, 1)
         preview_actions.addWidget(self.blueprint_compare_button, 1)
         preview_actions.addStretch(1)
         preview_layout.addLayout(preview_actions)
@@ -2367,6 +2372,14 @@ class NewInspectionPage(QWidget):
             "background: transparent; color: #444444; font-size: 12px;"
         )
         defects_layout.addWidget(self.wire_preview_mode_label)
+        self.wire_status.setText(
+            "WIRE-DEFECT DETECTION UNAVAILABLE. No validated wire-damage model is installed. "
+            "Component suggestions are unconfirmed candidates, not proof of damaged wiring."
+        )
+        self.wire_status.setWordWrap(True)
+        self.wire_status.setStyleSheet(muted_style)
+        defects_layout.addWidget(self.wire_status)
+        defects_layout.addWidget(self.component_button, 0, Qt.AlignmentFlag.AlignHCenter)
         self.wire_preview_scroll.setMinimumHeight(230)
         self.wire_preview_scroll.setMaximumHeight(470)
         self.wire_preview_scroll.setSizePolicy(
@@ -2401,7 +2414,8 @@ class NewInspectionPage(QWidget):
         self.wire_findings_text.setPlainText(
             "Wire-defect detection is not available in this build. "
             "A validated local wire-defect model is required before wire names, "
-            "defect types or defect coordinates can be reported. No wire defect is inferred."
+            "defect types or defect coordinates can be reported. No wire defect is inferred. "
+            "Component-model suggestions, if present, are unverified candidates only."
         )
         detail_layout.addWidget(self.wire_findings_text, 1)
 
@@ -2744,9 +2758,10 @@ class NewInspectionPage(QWidget):
                     )
                 else:
                     details.append(
-                        f"Wire / location: {cells[0]}\n"
-                        f"Type of defect: {cells[1]}\n"
-                        f"Confidence: {cells[2]}\n"
+                        "UNVERIFIED COMPONENT CANDIDATE — NOT A CONFIRMED WIRE DEFECT.\n"
+                        f"Candidate label: {cells[0]}\n"
+                        f"Model suggestion: {cells[1]}\n"
+                        f"Model score: {cells[2]}\n"
                         f"Image coordinates (x1, y1, x2, y2): {cells[3]}"
                     )
             self.wire_findings_text.setPlainText("\n\n".join(details))

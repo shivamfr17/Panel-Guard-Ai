@@ -97,7 +97,10 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert "Settings" in window.dashboard_page.home_tiles[2].text()
         assert page.add_button.icon().isNull()
         assert page.phone_button.icon().isNull()
-        assert page.component_button.text() == "Scan for defects"
+        assert page.component_button.text() == "Suggest components"
+        assert page.component_button.parentWidget() is page._blueprint_sections["defects"]
+        assert page.ocr_button.text() == "Read text (OCR)"
+        assert page.ocr_button.parentWidget() is page._blueprint_sections["preview"]
         assert page.reference_photo_button.text() == "Upload photo"
         assert page.reference_button.text() == "upload csv file"
         assert page.export_pdf_button.text() == "make a pdf report"
@@ -220,6 +223,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
             "Compare with reference", "Results", "PDF report",
         }
         assert not page.wire_scan_button.isEnabled()
+        assert "WIRE-DEFECT DETECTION UNAVAILABLE" in page.wire_status.text()
         assert page.wire_findings_table.columnCount() == 4
         assert page.processing_progress is not None
         assert page.advanced_tools.count() == 3
@@ -261,7 +265,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert not page.qc_mark_reviewed_button.isEnabled()
         assert not page.qc_reopen_button.isEnabled()
         assert page.qc_review_table.columnCount() == 4
-        assert page.component_button.text() == "Scan for defects"
+        assert page.component_button.text() == "Suggest components"
         assert "Qwen3-VL" in page.vision_button.text()
         assert not page.vision_observation_selector.isEnabled()
         assert not page.vision_confirm_button.isEnabled()
