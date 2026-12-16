@@ -6,8 +6,8 @@ import sys
 from functools import lru_cache
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, QUrl, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QDesktopServices, QIcon, QPainter, QPixmap
+from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt, QThread, Signal, Slot
+from PySide6.QtGui import QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -178,21 +178,6 @@ QPushButton#secondary:hover { background: #E1ECEF; border-color: #B9CDD4; }
 QPushButton#secondary:checked { background: #DDF2EE; color: #0C6259; border-color: #86C9BE; }
 QPushButton#subtle { background: #E4F2EF; color: #0C6259; border: 1px solid #BBDDD5; }
 QPushButton#subtle:hover { background: #D5ECE6; }
-QPushButton#home_card_action { background: transparent; color: #176B78; border: none; padding: 3px 0; text-align: left; font-size: 9pt; }
-QPushButton#home_card_action:hover { color: #0B625B; }
-QFrame#home_hero { background: #FFFFFF; border: 1px solid #DDE6EA; border-radius: 12px; }
-QLabel#hero_eyebrow { color: #47716E; font-size: 10pt; }
-QLabel#hero_title { color: #173748; font-size: 28pt; font-weight: 700; }
-QLabel#hero_subtitle { color: #627582; font-size: 10.5pt; }
-QFrame#link_card { background: #F8FBFC; border: 1px solid #DDE6EA; border-radius: 9px; }
-QFrame#link_card:hover { border: 1px solid #8BBDB5; background: #F0F8F6; }
-QFrame#link_card_disabled { background: #F2F5F6; border: 1px solid #DCE4E8; border-radius: 9px; }
-QLabel#link_icon { color: #1F6470; font-size: 22pt; font-weight: 650; }
-QLabel#link_title { color: #1B3545; font-size: 11pt; font-weight: 700; }
-QLabel#link_description { color: #627582; font-size: 9pt; }
-QFrame#favorite_card, QFrame#profile_card { background: #FFFFFF; border: 1px solid #DDE6EA; border-radius: 9px; }
-QLabel#section_heading { color: #1B3545; font-size: 15pt; font-weight: 650; }
-QLabel#profile_status { color: #147568; font-size: 9pt; font-weight: 700; }
 QLabel#preview_frame { background: #F6F9FA; border: 1px solid #DCE5E9; border-radius: 8px; color: #657985; }
 QListWidget, QTableWidget, QLineEdit { background: #FFFFFF; border: 1px solid #D8E2E7; border-radius: 7px; padding: 7px; color: #243B49; font-size: 10pt; selection-background-color: #DDF2EE; selection-color: #164B46; }
 QListWidget::item { padding: 9px; border-radius: 5px; }
@@ -293,56 +278,6 @@ class MetricCard(QFrame):
     def update_value(self, value: str, note: str) -> None:
         self.value_label.setText(value)
         self.note_label.setText(note)
-
-
-class DashboardLinkCard(QFrame):
-    def __init__(
-        self, icon_name: str, title: str, description: str,
-        action_label: str, callback=None, *, coming_soon: bool = False,
-    ) -> None:
-        super().__init__()
-        self.setObjectName("link_card_disabled" if coming_soon else "link_card")
-        self.setMinimumHeight(174)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(16, 13, 16, 13)
-        layout.setSpacing(5)
-
-        top = QHBoxLayout()
-        icon_label = QLabel()
-        icon_label.setObjectName("link_icon")
-        icon_label.setFixedSize(38, 38)
-        icon_label.setPixmap(icon_pixmap(icon_name, 34))
-        icon_label.setScaledContents(False)
-        top.addWidget(icon_label)
-        top.addStretch(1)
-        indicator = QLabel()
-        indicator.setFixedSize(18, 18)
-        indicator_name = "external-link" if callable(callback) else "clock-arrow-up"
-        indicator.setPixmap(icon_pixmap(indicator_name, 16))
-        indicator.setToolTip("Opens an external page" if callable(callback) else "Planned for a future release")
-        top.addWidget(indicator)
-        layout.addLayout(top)
-
-        title_label = QLabel(title)
-        title_label.setObjectName("link_title")
-        title_label.setWordWrap(True)
-        layout.addWidget(title_label)
-
-        description_label = QLabel(description)
-        description_label.setObjectName("link_description")
-        description_label.setWordWrap(True)
-        layout.addWidget(description_label, 1)
-
-        action = QPushButton("Coming soon" if coming_soon else action_label)
-        action.setObjectName("home_card_action")
-        action.setEnabled(not coming_soon and callable(callback))
-        if coming_soon:
-            set_button_icon(action, "clock-arrow-up", 14)
-        else:
-            set_button_icon(action, "external-link", 14)
-        if callable(callback) and not coming_soon:
-            action.clicked.connect(callback)
-        layout.addWidget(action)
 
 
 class DashboardPage(QWidget):
