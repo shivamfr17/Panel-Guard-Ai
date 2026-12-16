@@ -37,13 +37,18 @@ def validate_dataset_config(config: dict[str, Any], config_path: str | Path) -> 
         raise ValueError("Dataset YAML must contain a mapping at its top level.")
 
     names = _ordered_names(config.get("names"))
-    if names != COMPONENT_CLASSES:
+    if not names:
+        raise ValueError("Dataset must define at least one class in 'names'.")
+    if len(names) != len(set(names)):
+        raise ValueError("Dataset class names must be unique.")
+    unknown = [name for name in names if name not in COMPONENT_CLASSES]
+    if unknown:
         raise ValueError(
-            f"Dataset must contain the exact Panel Guard AI {len(COMPONENT_CLASSES)}-class "
-            "taxonomy in canonical order. Use examples/panel_components_dataset.yaml."
+            "Dataset contains class names not supported by Panel Guard AI: "
+            + ", ".join(unknown)
         )
-    if config.get("nc") is not None and int(config["nc"]) != len(COMPONENT_CLASSES):
-        raise ValueError(f"Dataset nc must be {len(COMPONENT_CLASSES)}.")
+    if config.get("nc") is not None and int(config["nc"]) != len(names):
+        raise ValueError(f"Dataset nc must equal the number of names ({len(names)}).")
 
     source_yaml = Path(config_path).expanduser().resolve()
     configured_root = Path(str(config.get("path") or ".")).expanduser()
@@ -75,7 +80,7 @@ def validate_dataset_config(config: dict[str, Any], config_path: str | Path) -> 
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Train and validate Panel Guard AI's local 51-class YOLO component detector."
+        description="Train and validate a YOLO detector using any supported Panel Guard AI class subset."
     )
     parser.add_argument("--data", required=True, help="Path to the labelled Ultralytics dataset YAML.")
     parser.add_argument("--model", required=True, help="Path to a local pretrained YOLO .pt checkpoint.")
@@ -117,9 +122,8 @@ def main() -> int:
         from ultralytics import YOLO
     except ImportError as exc:
         raise RuntimeError(
-            "Training requires the optional PyYAML and Ultralytics packages. "
-            "Install a PyTorch/Ultralytics training environment separately; "
-            "these packages are not required to launch the desktop app."
+            "Training requires PyYAML and the required PyTorch/Ultralytics runtime. "
+            "Run 'python -m pip install -r requirements.txt' in the project environment."
         ) from exc
 
     dataset_config = yaml.safe_load(data_path.read_text(encoding="utf-8"))
@@ -186,7 +190,7 @@ def main() -> int:
             {
                 "dataset_yaml": str(data_path),
                 "checkpoint": str(best_checkpoint),
-                "class_names": COMPONENT_CLASSES,
+                "class_names": names,
                 "metrics": metric_values,
                 "limitations": [
                     "Metrics are only as representative as the supplied validation split.",
