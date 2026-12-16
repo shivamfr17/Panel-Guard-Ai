@@ -1843,7 +1843,7 @@ class NewInspectionPage(QWidget):
             "Wire condition scan",
             "This mode is reserved for a validated wire-defect detector."
         )
-        wire_status = QLabel(
+        self.wire_status = QLabel(
             "WIRE SCAN UNAVAILABLE · A validated, locally trained wire-defect detector and representative labelled panel images are required before the app can classify cuts, damaged insulation or exposed conductors. No defect is inferred when this model is missing."
         )
         wire_status.setWordWrap(True)
