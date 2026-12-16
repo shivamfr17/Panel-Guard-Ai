@@ -10,25 +10,25 @@ from desktop.services.reference_compare import normalize_label
 
 
 STYLES = """
-/* These HTML fragments are rendered in the application's dark result panes. */
-body { font-family: 'Segoe UI', Arial, sans-serif; color: #E5EAF0; background-color: #1C2026; font-size: 10.5pt; line-height: 1.5; margin: 10px; }
-h2 { color: #F3F6F8; font-size: 18pt; line-height: 1.3; margin: 4px 0 8px 0; }
-h3 { color: #D5DFEA; font-size: 12.5pt; margin: 12px 0 6px; }
-p { color: #D0D7DF; margin: 5px 0 10px 0; }
-.muted { color: #A6B0BB; }
-.note { color: #D8E7F7; background: #243449; border-left: 4px solid #438FEA; padding: 9px 11px; margin: 10px 0; }
-.warning { color: #FFE9BD; background: #3A3020; border-left: 4px solid #D69B32; padding: 9px 11px; margin: 10px 0; }
-.metric { color: #E5EAF0; background: #282D35; border: 1px solid #424A55; padding: 8px 9px; }
-.metric-value { color: #F6F8FA; font-size: 18pt; font-weight: bold; }
-.metric-label { color: #AFBAC5; font-size: 9pt; }
-table { color: #E5EAF0; background-color: #22272E; border-collapse: collapse; width: 100%; margin-top: 8px; }
-th { background: #30363F; color: #F1F4F7; font-weight: bold; text-align: left; }
-th, td { color: #DCE2E8; border-bottom: 1px solid #414852; padding: 7px 8px; vertical-align: top; }
+/* Match the light inspection workspace: readable text on white evidence panels. */
+body { font-family: 'Segoe UI', Arial, sans-serif; color: #0F172A; background-color: #FFFFFF; font-size: 10.5pt; line-height: 1.5; margin: 10px; }
+h2 { color: #0F172A; font-size: 17pt; line-height: 1.3; margin: 4px 0 8px 0; }
+h3 { color: #334155; font-size: 12pt; margin: 12px 0 6px; }
+p { color: #334155; margin: 5px 0 10px 0; }
+.muted { color: #64748B; }
+.note { color: #134E4A; background: #F0FDFA; border-left: 4px solid #0D9488; padding: 9px 11px; margin: 10px 0; }
+.warning { color: #7C2D12; background: #FFF7ED; border-left: 4px solid #D97706; padding: 9px 11px; margin: 10px 0; }
+.metric { color: #0F172A; background: #F8FAFC; border: 1px solid #CBD5E1; padding: 8px 9px; }
+.metric-value { color: #0F172A; font-size: 18pt; font-weight: bold; }
+.metric-label { color: #64748B; font-size: 9pt; }
+table { color: #0F172A; background-color: #FFFFFF; border-collapse: collapse; width: 100%; margin-top: 8px; }
+th { background: #F1F5F9; color: #334155; font-weight: bold; text-align: left; }
+th, td { color: #334155; border-bottom: 1px solid #E2E8F0; padding: 7px 8px; vertical-align: top; }
 td, th, p, li, .note, .warning { word-wrap: break-word; }
-.good { color: #72D49B; font-weight: bold; }
-.review { color: #F0BD5B; font-weight: bold; }
-.bad { color: #FF8585; font-weight: bold; }
-.small { color: #A6B0BB; font-size: 9.5pt; }
+.good { color: #15803D; font-weight: bold; }
+.review { color: #B45309; font-weight: bold; }
+.bad { color: #B91C1C; font-weight: bold; }
+.small { color: #64748B; font-size: 9.5pt; }
 """
 
 

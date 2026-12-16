@@ -1,11 +1,11 @@
 # Panel Guard AI — Industrial Desktop UI Design System
 
-This document is the implementation reference for the PySide6 desktop application. The intent is a precision inspection workbench for engineering and shop-floor use: high-contrast, compact, evidence-led and predictable. It is not a marketing dashboard.
+This document is the implementation reference for the PySide6 desktop application. The intent is a precision inspection workbench for engineering and shop-floor use: high-contrast, compact, evidence-led and predictable. The supplied photo-first PDF defines the New inspection information architecture; the result is one long workspace rather than separate feature pages.
 
 ## 1. Design principles
 
 - **Evidence first:** photographs, measurements, extracted labels and inspection status take priority over decoration.
-- **One task per screen:** OCR, reference comparison, QC review, component suggestions, visual AI and reports each have their own page.
+- **One continuous workflow:** the New inspection screen keeps upload, OCR, defect availability, reference materials, supporting checks, results and reporting in one scrollable evidence-led workspace.
 - **Local and inspectable:** show which local engine is ready and where an analysis came from.
 - **Conservative status language:** a machine suggestion is a prompt for human review, not an electrical-safety conclusion.
 - **Dense but readable:** fit useful information into a desktop viewport without excessive cards, oversized hero text or long explanatory paragraphs.
@@ -71,6 +71,22 @@ Keep inspection identifiers and numeric evidence aligned consistently. Do not us
 - Top bar: brand, breadcrumb and global inspection search. Inside New inspection, extend the breadcrumb to the selected feature (for example, `WORKSPACE / NEW INSPECTION / OCR WORKBENCH`). Avoid duplicate page titles or promotional content.
 - Bottom telemetry strip: engine state, processor summary, graphics summary and local database state. Use small monospace labels.
 - The telemetry strip reports detected hardware/runtime state only. A detected GPU is not proof that a particular AI model can use it.
+
+## 6. New inspection — photo-first continuous workflow
+
+The inspection area is one continuous vertical canvas with these sections in order:
+
+1. **Upload panel photographs:** two side-by-side source cards for local file selection and phone-camera QR transfer, followed by the imported photo list and a large zoomable original-image preview.
+2. **Read all visible text:** OCR actions and a readable extracted-text panel.
+3. **Scan for defects:** explicit wire-model availability, a candidate wire-region table and coordinates. If no validated local checkpoint is installed, keep scan unavailable and show no fabricated predictions.
+4. **Reference inspection:** reference panel photo upload and preview for manual visual context, plus CSV/XLSX upload for the actual automated label comparison.
+5. **Supporting checks:** QC review, optional component suggestions and optional local visual AI.
+6. **Results:** a zoomable annotated image, counts, a three-colour legend and all text/finding details with available image coordinates.
+7. **Inspection report:** a prominent **Make PDF report** action and a JSON export.
+
+Top action buttons scroll to their corresponding sections. The photo list, original images, OCR, reference comparison, QC and export services remain the existing local implementation. The reference photo is stored for manual visual context; it is not described as automatically machine-compared. The results legend uses green for OCR/reference matches, red for OCR lines not in the reference and orange for uncertain readings that need human checking.
+
+An inline processing panel reports current task progress, CPU fallback availability and optional GPU acceleration. Do not claim model readiness based solely on a detected GPU. Wire-condition detection stays unavailable unless the project has a validated local wire-defect model and representative labelled validation data.
 
 ## 6. Dashboard — Inspection overview
 

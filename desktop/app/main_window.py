@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
+    QProgressBar,
     QScrollArea,
     QSizePolicy,
     QSplitter,
@@ -214,6 +215,11 @@ QScrollBar:vertical { background: #F1F5F9; width: 10px; margin: 0; }
 QScrollBar::handle:vertical { background: #CBD5E1; min-height: 28px; border-radius: 4px; }
 QScrollBar:horizontal { background: #F1F5F9; height: 10px; margin: 0; }
 QScrollBar::handle:horizontal { background: #CBD5E1; min-width: 28px; border-radius: 4px; }
+QProgressBar { background: #E2E8F0; color: #334155; border: 1px solid #CBD5E1; border-radius: 5px; min-height: 14px; text-align: center; font-size: 8.5pt; }
+QProgressBar::chunk { background: #0D9488; border-radius: 4px; }
+QFrame#workflow_card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; }
+QWidget#workflow_page { background: #FFFFFF; }
+QLabel#workflow_meta { color: #475569; font-size: 8.5pt; font-weight: 650; }
 """
 
 
@@ -1237,6 +1243,7 @@ class NewInspectionPage(QWidget):
         self.inspection_folder = None
         self.current_inspection_title = ""
         self.reference_path = None
+        self.reference_photo_path = None
         self._pending_reference_source = None
         self.active_inspection_id = None
         self.ocr_results_by_image = {}
@@ -1262,6 +1269,8 @@ class NewInspectionPage(QWidget):
         self.preview_rotation = 0
         self.result_zoom = 1.0
         self.result_rotation = 0
+        self.wire_preview_zoom = 1.0
+        self.wire_preview_rotation = 0
         self._mobile_receiver = None
         self.mobile_transfer_status = None
         self.mobile_photo_received.connect(self._register_mobile_photo)
@@ -1272,9 +1281,9 @@ class NewInspectionPage(QWidget):
 
         header = QHBoxLayout()
         titles = QVBoxLayout()
-        title = QLabel("Start an inspection")
+        title = QLabel("Panel inspection workspace")
         title.setObjectName("page_title")
-        subtitle = QLabel("Add a photo, choose an available check, and review the evidence.")
+        subtitle = QLabel("Upload panel photographs, inspect visible findings, compare approved references and export a report.")
         subtitle.setObjectName("page_subtitle")
         titles.addWidget(title)
         titles.addWidget(subtitle)
@@ -1326,21 +1335,20 @@ class NewInspectionPage(QWidget):
         workflow_bar = QHBoxLayout()
         workflow_bar.setSpacing(8)
         workflow_actions = (
-            ("Photos", 0, "image"),
-            ("Read labels", 1, "scan-text"),
-            ("Compare", 2, "file-spreadsheet"),
-            ("Review", 3, "clipboard-check"),
-            ("Wire defects", 6, "scan-line"),
-            ("Results", 7, "scan-line"),
-            ("Report", 8, "file-text"),
+            ("Upload photo", 0, "image-plus"),
+            ("Read all text", 1, "scan-text"),
+            ("Scan for defects", 6, "scan-line"),
+            ("Compare with reference", 2, "file-spreadsheet"),
+            ("Results", 7, "clipboard-check"),
+            ("PDF report", 8, "file-text"),
         )
         self.workflow_buttons = {}
         for label, page_index, icon_name in workflow_actions:
             action = QPushButton(label)
-            action.setObjectName("secondary")
+            action.setObjectName("primary" if label == "Upload photo" else "secondary")
             set_button_icon(action, icon_name, 16)
             action.clicked.connect(
-                lambda _checked=False, target=page_index: self.feature_tabs.setCurrentIndex(target)
+                lambda _checked=False, target=page_index: self._focus_section(target)
             )
             workflow_bar.addWidget(action)
             self.workflow_buttons[label] = action
@@ -1380,7 +1388,7 @@ class NewInspectionPage(QWidget):
 
         # 1. Photos: import and choose the photograph. No analysis controls here.
         photos_page, photos_layout = feature_page(
-            "Photographs", "Add the panel photographs you want to inspect. Select one image to preview it."
+            "Upload panel photographs", "Add photos locally or from a phone, then zoom and inspect the original evidence."
         )
         photo_workspace = QSplitter(Qt.Orientation.Horizontal)
         photo_workspace.setChildrenCollapsible(True)
@@ -1397,12 +1405,10 @@ class NewInspectionPage(QWidget):
         self.phone_button.setToolTip("Scan a QR code on your phone and transfer photos over the same Wi-Fi network.")
         self.phone_button.clicked.connect(self.connect_phone)
         photo_layout.addWidget(self.file_list, 1)
-        photo_layout.addWidget(self.add_button)
-        photo_layout.addWidget(self.phone_button)
         photo_workspace.addWidget(photo_panel)
 
         preview_panel, preview_layout = make_panel(
-            "Photo preview", "The original image is preserved. Open Results to review annotations."
+            "Original image preview", "The original photo is preserved. Zoom, rotate and fit the evidence before reviewing marked results."
         )
         self.selected_label = QLabel("No photograph selected")
         self.selected_label.setObjectName("muted")
@@ -1473,6 +1479,22 @@ class NewInspectionPage(QWidget):
         photo_workspace.setStretchFactor(0, 1)
         photo_workspace.setStretchFactor(1, 3)
         photo_workspace.setSizes([260, 760])
+        upload_sources = QHBoxLayout()
+        upload_sources.setSpacing(10)
+        local_upload_panel, local_upload_layout = make_panel(
+            "Upload from this device", "Choose one or more JPG, PNG, WEBP or BMP panel photographs."
+        )
+        self.add_button.setObjectName("primary")
+        self.add_button.setMinimumHeight(42)
+        local_upload_layout.addWidget(self.add_button)
+        phone_upload_panel, phone_upload_layout = make_panel(
+            "Upload from a phone camera", "Scan a temporary QR code to send photos over the same trusted Wi-Fi."
+        )
+        self.phone_button.setMinimumHeight(42)
+        phone_upload_layout.addWidget(self.phone_button)
+        upload_sources.addWidget(local_upload_panel, 1)
+        upload_sources.addWidget(phone_upload_panel, 1)
+        photos_layout.addLayout(upload_sources)
         photos_layout.addWidget(photo_workspace, 1)
         tab = self.feature_tabs.addTab(photos_page, "01  Photos")
         self.feature_tabs.setTabIcon(tab, app_icon("image", 18))
@@ -1512,9 +1534,9 @@ class NewInspectionPage(QWidget):
 
         # 3. Reference comparison.
         reference_page, reference_layout = feature_page(
-            "Reference comparison", "Compare OCR text with your approved CSV or Excel label list."
+            "Reference inspection", "Upload a reference panel photo for human visual context and a CSV / Excel file for label matching."
         )
-        self.reference_button = QPushButton("Choose CSV / Excel reference")
+        self.reference_button = QPushButton("Upload CSV / Excel reference")
         set_button_icon(self.reference_button, "file-spreadsheet")
         self.reference_button.setObjectName("secondary")
         self.reference_button.clicked.connect(self.choose_reference)
@@ -1523,8 +1545,28 @@ class NewInspectionPage(QWidget):
         self.compare_button.setObjectName("secondary")
         self.compare_button.clicked.connect(self.compare_reference)
         self.compare_button.setEnabled(False)
-        add_feature_action(reference_layout, self.reference_button, "The reference file is copied into this inspection and checked for integrity.")
-        add_feature_action(reference_layout, self.compare_button, "Run OCR first, then compare the extracted labels.")
+
+        reference_photo_panel, reference_photo_layout = make_panel(
+            "Reference panel photograph", "Saved with this inspection for manual visual comparison; automated label matching uses the CSV / Excel reference."
+        )
+        self.reference_photo_button = QPushButton("Upload reference photo")
+        set_button_icon(self.reference_photo_button, "image-plus")
+        self.reference_photo_button.setObjectName("secondary")
+        self.reference_photo_button.clicked.connect(self.choose_reference_photo)
+        self.reference_photo_label = QLabel("No reference photograph uploaded.")
+        self.reference_photo_label.setObjectName("muted")
+        self.reference_photo_label.setWordWrap(True)
+        self.reference_photo_preview = QLabel("Reference photograph preview")
+        self.reference_photo_preview.setObjectName("preview_frame")
+        self.reference_photo_preview.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.reference_photo_preview.setMinimumHeight(145)
+        self.reference_photo_preview.setMaximumHeight(210)
+        reference_photo_layout.addWidget(self.reference_photo_button, 0, Qt.AlignmentFlag.AlignLeft)
+        reference_photo_layout.addWidget(self.reference_photo_label)
+        reference_photo_layout.addWidget(self.reference_photo_preview)
+        reference_layout.addWidget(reference_photo_panel)
+        add_feature_action(reference_layout, self.reference_button, "The CSV / Excel file is copied into this inspection and checked for integrity.")
+        add_feature_action(reference_layout, self.compare_button, "Run OCR first, then compare extracted labels with the approved CSV / Excel list.")
         self.comparison_results = QTextEdit()
         self.comparison_results.setMinimumWidth(0)
         self.comparison_results.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
@@ -1708,26 +1750,91 @@ class NewInspectionPage(QWidget):
 
         # 7. Wire inspection has a dedicated page; the detector remains unavailable until validated weights exist.
         wire_page, wire_layout = feature_page(
-            "Wire defect inspection",
-            "Choose this mode to inspect wires for cracks, cuts or disconnections."
+            "Scan for defects",
+            "Review wire-condition candidates and their image coordinates. A validated wire-defect model is not yet installed in this build."
         )
         wire_panel, wire_panel_layout = make_panel(
             "Wire condition scan",
             "This mode is reserved for a validated wire-defect detector."
         )
         wire_status = QLabel(
-            "Wire-defect detection is not available in this build. No validated defect model is installed, "
-            "so the app will not label wires as cracked, cut or disconnected."
+            "WIRE SCAN UNAVAILABLE · A validated, locally trained wire-defect detector and representative labelled panel images are required before the app can classify cuts, damaged insulation or exposed conductors. No defect is inferred when this model is missing."
         )
         wire_status.setWordWrap(True)
         wire_status.setObjectName("muted")
         wire_panel_layout.addWidget(wire_status)
+
+        wire_evidence_panel, wire_evidence_layout = make_panel(
+            "Defect image preview",
+            "Zoom the original photo or inspect a saved model-candidate overlay. A candidate box is not a confirmed defect."
+        )
+        self.wire_preview_mode_label = QLabel("No photograph selected")
+        self.wire_preview_mode_label.setObjectName("muted")
+        wire_evidence_layout.addWidget(self.wire_preview_mode_label)
+        wire_preview_toolbar = QHBoxLayout()
+        self.wire_preview_zoom_out = QPushButton("−")
+        self.wire_preview_zoom_out.setObjectName("secondary")
+        self.wire_preview_zoom_out.setFixedWidth(36)
+        self.wire_preview_zoom_out.clicked.connect(lambda: self._change_wire_preview_zoom(-0.2))
+        self.wire_preview_zoom_label = QLabel("100%")
+        self.wire_preview_zoom_label.setObjectName("muted")
+        self.wire_preview_zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.wire_preview_zoom_label.setMinimumWidth(44)
+        self.wire_preview_zoom_in = QPushButton("+")
+        self.wire_preview_zoom_in.setObjectName("secondary")
+        self.wire_preview_zoom_in.setFixedWidth(36)
+        self.wire_preview_zoom_in.clicked.connect(lambda: self._change_wire_preview_zoom(0.2))
+        self.wire_preview_rotate = QPushButton("Rotate")
+        self.wire_preview_rotate.setObjectName("secondary")
+        self.wire_preview_rotate.clicked.connect(self._rotate_wire_preview)
+        self.wire_preview_fit = QPushButton("Fit")
+        self.wire_preview_fit.setObjectName("secondary")
+        self.wire_preview_fit.clicked.connect(self._reset_wire_preview)
+        for control in (
+            self.wire_preview_zoom_out, self.wire_preview_zoom_label,
+            self.wire_preview_zoom_in, self.wire_preview_rotate, self.wire_preview_fit,
+        ):
+            wire_preview_toolbar.addWidget(control)
+        wire_preview_toolbar.addStretch(1)
+        wire_evidence_layout.addLayout(wire_preview_toolbar)
+        self.wire_preview_label = QLabel("Select a panel photo to preview it.")
+        self.wire_preview_label.setObjectName("preview_frame")
+        self.wire_preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.wire_preview_label.setMinimumSize(0, 260)
+        self.wire_preview_label.setWordWrap(True)
+        self.wire_preview_scroll = QScrollArea()
+        self.wire_preview_scroll.setWidgetResizable(False)
+        self.wire_preview_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.wire_preview_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.wire_preview_scroll.setWidget(self.wire_preview_label)
+        wire_evidence_layout.addWidget(self.wire_preview_scroll, 1)
+        wire_panel_layout.addWidget(wire_evidence_panel, 1)
+
         self.wire_scan_button = QPushButton("Wire scan unavailable")
         self.wire_scan_button.setObjectName("secondary")
         self.wire_scan_button.setEnabled(False)
         self.wire_scan_button.setToolTip(
             "A validated, locally installed wire-defect model is required before this scan can run."
         )
+        self.wire_findings_table = QTableWidget(0, 4)
+        self.wire_findings_table.setHorizontalHeaderLabels(
+            ["WIRE / REGION", "MODEL SUGGESTION", "SCORE", "IMAGE COORDINATES"]
+        )
+        self.wire_findings_table.verticalHeader().setVisible(False)
+        self.wire_findings_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.wire_findings_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.wire_findings_table.setAlternatingRowColors(True)
+        self.wire_findings_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
+        self.wire_findings_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.wire_findings_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
+        self.wire_findings_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
+        self.wire_findings_table.setMinimumHeight(120)
+        self.wire_findings_table.setRowCount(1)
+        for column, value in enumerate(
+            ["Not available", "Install a validated wire model", "—", "—"]
+        ):
+            self.wire_findings_table.setItem(0, column, QTableWidgetItem(value))
+        wire_panel_layout.addWidget(self.wire_findings_table)
         wire_panel_layout.addWidget(self.wire_scan_button, 0, Qt.AlignmentFlag.AlignLeft)
         wire_hint = QLabel(
             "You can still use Compare for reference-label checking. It compares OCR text and does not verify physical connections."
@@ -1744,6 +1851,28 @@ class NewInspectionPage(QWidget):
         result_page, result_layout = feature_page(
             "Inspection results", "Review the marked image and saved findings for the selected photograph."
         )
+        processing_panel, processing_layout = make_panel(
+            "Inspection processing · GPU hardware",
+            "Local processing status for OCR, reference comparison and optional visual models."
+        )
+        processing_meta = QHBoxLayout()
+        self.processing_status_label = QLabel("READY · WAITING FOR INSPECTION")
+        self.processing_status_label.setObjectName("workflow_meta")
+        self.processing_cpu_label = QLabel("CPU FALLBACK AVAILABLE")
+        self.processing_cpu_label.setObjectName("workflow_meta")
+        self.processing_gpu_label = QLabel("GPU ACCELERATION OPTIONAL")
+        self.processing_gpu_label.setObjectName("workflow_meta")
+        processing_meta.addWidget(self.processing_status_label, 2)
+        processing_meta.addWidget(self.processing_cpu_label, 1)
+        processing_meta.addWidget(self.processing_gpu_label, 1)
+        processing_layout.addLayout(processing_meta)
+        self.processing_progress = QProgressBar()
+        self.processing_progress.setRange(0, 100)
+        self.processing_progress.setValue(0)
+        self.processing_progress.setFormat("Waiting for a local task")
+        processing_layout.addWidget(self.processing_progress)
+        result_layout.addWidget(processing_panel)
+
         result_metrics = QHBoxLayout()
         result_metrics.setSpacing(8)
         self.result_match_metric = MetricCard("Reference matches", "—", "Run reference inspection")
@@ -1756,11 +1885,19 @@ class NewInspectionPage(QWidget):
         ):
             result_metrics.addWidget(metric, 1)
         result_layout.addLayout(result_metrics)
+        self.result_colour_legend = QLabel(
+            "<span style='color:#15803D;font-weight:700'>■ GREEN · MATCHED</span> &nbsp; "
+            "<span style='color:#B91C1C;font-weight:700'>■ RED · NOT IN REFERENCE</span> &nbsp; "
+            "<span style='color:#B45309;font-weight:700'>■ ORANGE · MANUAL CHECK</span>"
+        )
+        self.result_colour_legend.setTextFormat(Qt.TextFormat.RichText)
+        self.result_colour_legend.setWordWrap(True)
+        result_layout.addWidget(self.result_colour_legend)
 
         result_splitter = QSplitter(Qt.Orientation.Horizontal)
         result_splitter.setChildrenCollapsible(True)
         result_image_panel, result_image_layout = make_panel(
-            "Annotated image", "The original photo is kept unchanged. Annotations are saved separately."
+            "Annotated output image", "Zoomable result image. Green boxes are matches, red boxes are not in the reference and orange boxes need manual checking."
         )
         result_toolbar = QHBoxLayout()
         result_toolbar.addStretch(1)
@@ -1804,7 +1941,7 @@ class NewInspectionPage(QWidget):
         result_splitter.addWidget(result_image_panel)
 
         result_detail_panel, result_detail_layout = make_panel(
-            "Findings", "Labels, reference checks and visual suggestions for this photo."
+            "All text values, findings and coordinates", "Review extracted labels, reference status, model suggestions and available image coordinates."
         )
         self.result_details = QTextEdit()
         self.result_details.setReadOnly(True)
@@ -1827,9 +1964,9 @@ class NewInspectionPage(QWidget):
 
         # 9. Reports are kept on their own page, away from inspection actions.
         reports_page, reports_layout = feature_page(
-            "Export reports", "Create a report from results already saved for this inspection."
+            "Inspection report", "Create a photo-first PDF report or a detailed JSON record from saved inspection results."
         )
-        self.export_pdf_button = QPushButton("Export PDF report")
+        self.export_pdf_button = QPushButton("Make PDF report")
         set_button_icon(self.export_pdf_button, "file-text")
         self.export_pdf_button.setObjectName("secondary")
         self.export_pdf_button.setEnabled(False)
@@ -1845,19 +1982,208 @@ class NewInspectionPage(QWidget):
         tab = self.feature_tabs.addTab(reports_page, "09  Reports")
         self.feature_tabs.setTabIcon(tab, app_icon("file-text", 18))
 
+        # Keep the hidden stack as a lightweight navigation/breadcrumb state model.
+        # The real feature pages are displayed together in one PDF-style workflow.
         self.feature_tabs.tabBar().setVisible(False)
-        root.addWidget(self.feature_tabs, 1)
+        self.feature_tabs.hide()
+        self.feature_tabs.setParent(self)
+
+        original_pages = [
+            (self.feature_tabs.widget(index), self.feature_tabs.tabText(index), self.feature_tabs.tabIcon(index))
+            for index in range(self.feature_tabs.count())
+        ]
+        for index in reversed(range(self.feature_tabs.count())):
+            self.feature_tabs.removeTab(index)
+        for _page, tab_title, tab_icon in original_pages:
+            placeholder_index = self.feature_tabs.addTab(QWidget(), tab_title)
+            self.feature_tabs.setTabIcon(placeholder_index, tab_icon)
+
+        self._section_widgets = {}
+        self.workflow_scroll = QScrollArea()
+        self.workflow_scroll.setObjectName("inspection_workflow_scroll")
+        self.workflow_scroll.setWidgetResizable(True)
+        self.workflow_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.workflow_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.workflow_scroll.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.workflow_canvas = QWidget()
+        self.workflow_canvas.setObjectName("inspection_workflow_canvas")
+        flow_layout = QVBoxLayout(self.workflow_canvas)
+        flow_layout.setContentsMargins(2, 4, 10, 18)
+        flow_layout.setSpacing(14)
+
+        # Match the supplied wireframe: upload, read text, defect review, reference,
+        # supporting checks, results and finally the PDF report.
+        display_order = (0, 1, 6, 2, 4, 3, 5, 7, 8)
+        page_lookup = {index: page for index, (page, _title, _icon) in enumerate(original_pages)}
+        for index in display_order:
+            page = page_lookup[index]
+            card = QFrame()
+            card.setObjectName("workflow_card")
+            card_layout = QVBoxLayout(card)
+            card_layout.setContentsMargins(6, 4, 6, 4)
+            card_layout.setSpacing(0)
+            page.setParent(card)
+            page.setObjectName("workflow_page")
+            page.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+            page_layout = page.layout()
+            if page_layout is not None:
+                page_layout.setContentsMargins(14, 12, 14, 14)
+                page_layout.setSpacing(10)
+            card_layout.addWidget(page)
+            flow_layout.addWidget(card)
+            self._section_widgets[index] = card
 
         self.info_label = QLabel(
-            "Available now: label reading, reference comparison and human review. Wire-defect scanning has its own page and remains unavailable until a validated detector is installed."
+            "Local inspection workspace · Review every model suggestion against the original photograph. "
+            "A photo or AI output does not certify electrical safety."
         )
         self.info_label.setObjectName("muted")
         self.info_label.setWordWrap(True)
-        root.addWidget(self.info_label)
+        flow_layout.addWidget(self.info_label)
+        flow_layout.addStretch(1)
+        self.workflow_scroll.setWidget(self.workflow_canvas)
+        root.addWidget(self.workflow_scroll, 1)
+        self._focus_section(0)
+
+    def _focus_section(self, index: int) -> None:
+        """Scroll the single-page workspace to the requested workflow section."""
+        if index not in self._section_widgets:
+            return
+        self.feature_tabs.setCurrentIndex(index)
+        self.workflow_scroll.ensureWidgetVisible(self._section_widgets[index], 0, 14)
+
+    def _show_reference_photo(self, path: Path | None) -> None:
+        self.reference_photo_path = Path(path) if path is not None else None
+        if self.reference_photo_path is None or not self.reference_photo_path.is_file():
+            self.reference_photo_label.setText("No reference photograph uploaded.")
+            self.reference_photo_preview.setPixmap(QPixmap())
+            self.reference_photo_preview.setText("Reference photograph preview")
+            return
+        self.reference_photo_label.setText(
+            f"Saved reference photograph: {self.reference_photo_path.name}"
+        )
+        pixmap = QPixmap(str(self.reference_photo_path))
+        if pixmap.isNull():
+            self.reference_photo_preview.setPixmap(QPixmap())
+            self.reference_photo_preview.setText("Reference preview unavailable")
+            return
+        self.reference_photo_preview.setText("")
+        self.reference_photo_preview.setPixmap(
+            pixmap.scaled(
+                560, 180, Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            )
+        )
+
+    def choose_reference_photo(self) -> None:
+        path, _ = QFileDialog.getOpenFileName(
+            self, "Choose reference panel photograph", "",
+            "Images (*.jpg *.jpeg *.png *.bmp *.webp)"
+        )
+        if not path:
+            return
+        if not self._ensure_inspection_workspace():
+            return
+        try:
+            saved = import_original_image(
+                path, self.inspection_folder / "references" / "photos"
+            )
+        except (OSError, ValueError) as exc:
+            QMessageBox.warning(self, "Reference photograph could not be saved", str(exc))
+            return
+        self._show_reference_photo(saved)
+        self.info_label.setText(
+            f"Reference photograph saved: {saved.name}. It is available for manual visual comparison."
+        )
+
+    def _refresh_wire_preview(self, image_key: str | None = None) -> None:
+        image_key = image_key or self._current_image_key()
+        if image_key is None:
+            self.wire_preview_mode_label.setText("No photograph selected")
+            self.wire_preview_label.setPixmap(QPixmap())
+            self.wire_preview_label.setText("Select a panel photo to preview it.")
+            self.wire_preview_label.setMinimumSize(0, 260)
+            return
+        source = Path(image_key)
+        overlay_value = self.component_overlay_by_image.get(image_key)
+        overlay = Path(overlay_value) if overlay_value else None
+        if overlay is not None and overlay.is_file():
+            display_path = overlay
+            self.wire_preview_mode_label.setText(
+                "SAVED MODEL-CANDIDATE OVERLAY · VERIFY EACH BOX MANUALLY"
+            )
+        else:
+            display_path = source
+            self.wire_preview_mode_label.setText(
+                "ORIGINAL PHOTO · NO VALIDATED WIRE-DEFECT OVERLAY AVAILABLE"
+            )
+        self.wire_preview_zoom_label.setText(f"{int(self.wire_preview_zoom * 100)}%")
+        self._draw_image_in_scroll(
+            self.wire_preview_label, self.wire_preview_scroll, display_path,
+            self.wire_preview_zoom, self.wire_preview_rotation,
+        )
+
+    def _change_wire_preview_zoom(self, amount: float) -> None:
+        self.wire_preview_zoom = min(3.0, max(0.4, self.wire_preview_zoom + amount))
+        self._refresh_wire_preview()
+
+    def _rotate_wire_preview(self) -> None:
+        self.wire_preview_rotation = (self.wire_preview_rotation + 90) % 360
+        self._refresh_wire_preview()
+
+    def _reset_wire_preview(self) -> None:
+        self.wire_preview_zoom = 1.0
+        self.wire_preview_rotation = 0
+        self._refresh_wire_preview()
+
+    def _update_wire_findings(self, proposals) -> None:
+        """Show wire-related model candidates with their image-space coordinates."""
+        self.wire_findings_table.setRowCount(0)
+        wire_terms = ("wire", "cable", "conductor", "insulation", "exposed", "cut", "damaged")
+        for proposal in proposals:
+            def value(name, default=""):
+                return proposal.get(name, default) if isinstance(proposal, dict) else getattr(proposal, name, default)
+            class_name = str(value("class_name", "") or "")
+            display_name = str(value("display_name", "") or class_name or "Candidate region")
+            phrase = str(value("predicted_phrase", "") or class_name or display_name)
+            combined = f"{class_name} {display_name} {phrase}".lower()
+            if not any(term in combined for term in wire_terms):
+                continue
+            try:
+                confidence = float(value("confidence", 0.0))
+                score_text = f"{confidence * 100:.1f}%" if confidence <= 1 else f"{confidence:.1f}%"
+            except (TypeError, ValueError):
+                score_text = "Not available"
+            coordinates = []
+            for key in ("x1", "y1", "x2", "y2"):
+                try:
+                    coordinates.append(str(round(float(value(key)), 1)))
+                except (TypeError, ValueError):
+                    coordinates.append("?")
+            row_values = [
+                display_name,
+                phrase,
+                score_text,
+                "x1, y1, x2, y2 = " + ", ".join(coordinates),
+            ]
+            row = self.wire_findings_table.rowCount()
+            self.wire_findings_table.insertRow(row)
+            for column, text in enumerate(row_values):
+                self.wire_findings_table.setItem(row, column, QTableWidgetItem(text))
+        if self.wire_findings_table.rowCount() == 0:
+            self.wire_findings_table.setRowCount(1)
+            values = [
+                "No wire candidate returned",
+                "Check the original photo manually",
+                "—",
+                "No model coordinates available",
+            ]
+            for column, text in enumerate(values):
+                self.wire_findings_table.setItem(0, column, QTableWidgetItem(text))
 
     def _open_advanced_tool(self, index: int) -> None:
         if index in (1, 2):
-            self.feature_tabs.setCurrentIndex(4 if index == 1 else 5)
+            self._focus_section(4 if index == 1 else 5)
         self.advanced_tools.blockSignals(True)
         self.advanced_tools.setCurrentIndex(0)
         self.advanced_tools.blockSignals(False)
@@ -1987,6 +2313,16 @@ class NewInspectionPage(QWidget):
 
         self.reference_path = None
         self._pending_reference_source = None
+        self._show_reference_photo(None)
+        saved_reference_photo_dir = folder / "references" / "photos"
+        if saved_reference_photo_dir.is_dir():
+            saved_reference_photos = [
+                path for path in saved_reference_photo_dir.iterdir()
+                if path.is_file() and path.suffix.lower() in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
+            ]
+            if saved_reference_photos:
+                latest_reference_photo = max(saved_reference_photos, key=lambda path: path.stat().st_mtime)
+                self._show_reference_photo(latest_reference_photo)
         try:
             saved_reference = load_reference_document(folder)
             if saved_reference is not None:
@@ -2265,11 +2601,14 @@ class NewInspectionPage(QWidget):
             return
         for widget in (
             self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button, self.reference_button,
-            self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
+            self.reference_photo_button, self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
             self.export_pdf_button, self.export_json_button,
         ):
             widget.setEnabled(False)
         busy_button.setText(busy_text)
+        self.processing_status_label.setText("PROCESSING · LOCAL WORKER RUNNING")
+        self.processing_progress.setRange(0, 0)
+        self.processing_progress.setFormat("Processing locally…")
         self.info_label.setText("Working locally. The window remains responsive.")
         worker = TaskWorker(task, self, pass_progress=pass_progress)
         worker.progress.connect(self._handle_task_progress)
@@ -2289,14 +2628,28 @@ class NewInspectionPage(QWidget):
         self.info_label.setText(
             f"Photo {index}/{total} · {stage} · {filename} — processing locally."
         )
+        self.processing_status_label.setText(f"PROCESSING · {stage.upper()} · {filename}")
+        self.processing_progress.setRange(0, 100)
+        self.processing_progress.setValue(
+            max(0, min(100, int(index * 100 / total))) if total else 0
+        )
+        self.processing_progress.setFormat(f"Photo {index} of {total}")
 
     @Slot(object)
     def _handle_task_success(self, result) -> None:
+        self.processing_status_label.setText("COMPLETE · RESULTS SAVED LOCALLY")
+        self.processing_progress.setRange(0, 100)
+        self.processing_progress.setValue(100)
+        self.processing_progress.setFormat("Processing complete")
         if self._worker_success_callback is not None:
             self._worker_success_callback(result)
 
     @Slot(str)
     def _handle_task_failure(self, message: str) -> None:
+        self.processing_status_label.setText("FAILED · REVIEW THE ERROR MESSAGE")
+        self.processing_progress.setRange(0, 100)
+        self.processing_progress.setValue(0)
+        self.processing_progress.setFormat("Processing failed")
         if self._worker_failure_callback is not None:
             self._worker_failure_callback(message)
 
@@ -2315,6 +2668,7 @@ class NewInspectionPage(QWidget):
         self.add_button.setEnabled(True)
         self.file_list.setEnabled(True)
         self.reference_button.setEnabled(True)
+        self.reference_photo_button.setEnabled(True)
         self._update_photo_state()
 
     def _invalidate_saved_review(self, image_key: str, *, clear_comparison: bool = False) -> None:
@@ -2494,7 +2848,7 @@ class NewInspectionPage(QWidget):
             review, saved_path = result
             if self._current_image_key() == image_key:
                 self._display_qc_review(image_key, review)
-                self.feature_tabs.setCurrentIndex(3)
+                self._focus_section(3)
             count = int((review.get("summary") or {}).get("finding_count", 0))
             self.info_label.setText(
                 f"QC review saved: {count} review prompt(s) for {Path(image_key).name}. "
@@ -2531,7 +2885,7 @@ class NewInspectionPage(QWidget):
             self.vision_review_payload_by_image[image_key] = payload
             if self._current_image_key() == image_key:
                 self._display_vision_review(image_key, payload)
-                self.feature_tabs.setCurrentIndex(5)
+                self._focus_section(5)
             count = len(payload.get("observations") or [])
             self.info_label.setText(
                 f"Local Qwen3-VL review saved for {Path(image_key).name}: "
@@ -2722,7 +3076,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(7)
+                self._focus_section(7)
 
             self._update_photo_state()
             summary = batch.get("summary") or {}
@@ -2799,7 +3153,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(7)
+                self._focus_section(7)
             self._update_photo_state()
 
             succeeded = int(batch.get("success_count", 0))
@@ -2859,7 +3213,7 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self.feature_tabs.setCurrentIndex(1)
+                self._focus_section(1)
                 self._update_photo_state()
             self.info_label.setText(
                 f"Text reading complete: {result['word_count']} words. Check important labels on the photo."
@@ -2886,6 +3240,7 @@ class NewInspectionPage(QWidget):
 
         def on_success(result):
             proposals, overlay_path, detector_name = result
+            self._update_wire_findings(proposals)
             try:
                 save_component_suggestions(
                     image_key, proposals, output_dir, overlay_path,
@@ -2900,12 +3255,13 @@ class NewInspectionPage(QWidget):
             self.component_output_by_image[image_key] = output_text
             self.component_overlay_by_image[image_key] = str(overlay_path)
             self.component_count_by_image[image_key] = len(proposals)
+            self._refresh_wire_preview(image_key)
             if self.result_overlay_mode_by_image.get(image_key) != "comparison":
                 self.result_overlay_mode_by_image[image_key] = "components"
             self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
-                self.feature_tabs.setCurrentIndex(7)
+                self._focus_section(7)
             self.info_label.setText(
                 f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
@@ -2976,7 +3332,7 @@ class NewInspectionPage(QWidget):
             self.show_preview(current_item)
         self._display_qc_review(current_key, None)
         self._update_photo_state()
-        self.feature_tabs.setCurrentIndex(2)
+        self._focus_section(2)
 
     def compare_reference(self) -> None:
         item = self.file_list.currentItem()
@@ -3006,7 +3362,7 @@ class NewInspectionPage(QWidget):
                 self.preview_mode = "marked"
                 self.show_preview(item)
                 self._display_qc_review(image_key, None)
-            self.feature_tabs.setCurrentIndex(7)
+            self._focus_section(7)
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
         except (RuntimeError, OSError, ValueError) as exc:
             QMessageBox.warning(self, "Comparison could not run", str(exc))
@@ -3233,6 +3589,7 @@ class NewInspectionPage(QWidget):
             self.component_results.clear()
             self.vision_results.clear()
             self._refresh_results_view(None)
+            self._refresh_wire_preview(None)
             self._display_vision_review(None, None)
             self._display_qc_review(None, None)
             self._update_photo_state()
@@ -3304,6 +3661,7 @@ class NewInspectionPage(QWidget):
                 self.qc_review_summary.setText(f"Saved QC review could not be loaded: {exc}")
         self._display_qc_review(image_key, qc_payload)
         self._refresh_results_view(image_key)
+        self._refresh_wire_preview(image_key)
         self._update_photo_state()
 
     def resizeEvent(self, event) -> None:
@@ -3607,6 +3965,14 @@ class MainWindow(QMainWindow):
         self.telemetry_cpu.setText(f"CPU  ·  {report.processors} LOGICAL CORES")
         self.telemetry_gpu.setText(
             "GPU  ·  ADAPTER DETECTED" if report.graphics_adapters else "GPU  ·  CPU FALLBACK"
+        )
+        self.new_inspection_page.processing_cpu_label.setText(
+            f"CPU · {report.processors} LOGICAL CORES · FALLBACK AVAILABLE"
+        )
+        self.new_inspection_page.processing_gpu_label.setText(
+            "GPU · ADAPTER DETECTED · MODEL ACCELERATION OPTIONAL"
+            if report.graphics_adapters
+            else "GPU · NOT DETECTED · CPU FALLBACK"
         )
         self.telemetry_database.setText("LOCAL DB  ·  CONNECTED")
 
