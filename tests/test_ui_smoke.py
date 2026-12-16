@@ -203,7 +203,7 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         page = window.new_inspection_page
         assert page.feature_tabs.count() == 7
         assert not page.feature_tabs.tabBar().isVisible()
-        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare reference", "Review findings", "Export report"}
+        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Report"}
         assert not page.wire_mode_button.isEnabled()
         assert page.advanced_tools.count() == 3
         assert [page.feature_tabs.tabText(i) for i in range(7)] == [
