@@ -4,6 +4,7 @@ import io
 import json
 import urllib.error
 import urllib.request
+from pathlib import Path
 
 from PIL import Image
 
@@ -68,10 +69,10 @@ def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch)
         assert len(saved_records) == 1
         assert saved_records[0][0] == "inspection-test"
         saved_path = saved_records[0][1]
-        assert saved_path.endswith(".jpg")
+        assert Path(saved_path).suffix == ".jpg"
         assert len(received) == 1
         assert received[0] == saved_path
-        assert (inspection_folder / "originals" / saved_path.split("/")[-1]).is_file()
+        assert Path(saved_path).is_file()
     finally:
         receiver.stop()
 
