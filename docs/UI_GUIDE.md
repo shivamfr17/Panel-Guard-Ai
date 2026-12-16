@@ -12,9 +12,9 @@ The **Dashboard** is an inspection overview rather than a promotional landing pa
 - A searchable-workflow entry point through the recent-inspections table; double-click a row to reopen it.
 - A **Workspace status** panel describing local processing and the standard inspection workflow.
 
-The **New inspection** page starts with an inspection name and an inspection-mode selector. **Reference comparison** opens the CSV/Excel comparison workflow. **Defect detection** remains disabled until a labelled dataset has been used to train and independently validate a suitable model; the interface must not imply that OCR or generic component proposals are defect detection.
+The **New inspection** landing page starts with an inspection name and photographs. The navigation panel opens each available inspection feature on its own page. Defect detection remains unavailable until a labelled dataset has been used to train and independently validate a suitable model; the interface must not imply that OCR or generic component proposals are defect detection.
 
-The **Photographs** workspace is arranged as three panes: a list of imported photographs, a large preview of the selected original/marked image, and an **Inspection tools** action panel. The action panel provides shortcuts to label reading, reference comparison, human review and PDF export. The workflow bar remains available for **Photos, Read labels, Compare, Review** and **Report**.
+The **Photographs** page is arranged as three panes: a list of imported photographs, a large preview of the selected original/marked image, and a compact **Open a feature** panel. Selecting **Read labels**, **Reference comparison**, **Review findings**, **Component suggestions**, **Visual AI** or **Reports** opens a separate feature page. Each feature page has a **Back to photos** action. The photo list, preview and project-name controls are not kept on screen while working inside a feature page.
 
 The Settings page uses stacked configuration cards for inspection-data backup/restore, system diagnostics and optional local AI components. The diagnostic details remain available below the cards.
 
