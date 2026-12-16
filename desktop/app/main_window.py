@@ -134,7 +134,10 @@ def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
 
 APP_STYLE = """
 QMainWindow, QWidget#root { background: #F3F6F8; color: #172B38; }
-QWidget { font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 10.5pt; }
+QWidget { background-color: #F3F6F8; color: #172B38; font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 10.5pt; }
+QLabel { background: transparent; }
+QScrollArea#workspace_scroll_area { background: #F3F6F8; border: none; }
+QScrollArea#workspace_scroll_area > QWidget > QWidget { background: #F3F6F8; }
 QFrame#navigation_rail { background: #102637; border-right: 1px solid #243E50; }
 QFrame#topbar { background: #FFFFFF; border-bottom: 1px solid #DCE5EA; }
 QFrame#brand_mark { background: #1769C2; border: none; border-radius: 7px; }
@@ -1055,6 +1058,11 @@ class NewInspectionPage(QWidget):
         root.setContentsMargins(18, 16, 18, 14)
         root.setSpacing(10)
 
+        self.photos_overview = QWidget()
+        overview_layout = QVBoxLayout(self.photos_overview)
+        overview_layout.setContentsMargins(0, 0, 0, 0)
+        overview_layout.setSpacing(8)
+
         header = QHBoxLayout()
         titles = QVBoxLayout()
         title = QLabel("New inspection")
@@ -1070,7 +1078,7 @@ class NewInspectionPage(QWidget):
             "border-radius: 4px; padding: 6px 9px; font-size: 8pt; font-weight: 800;"
         )
         header.addWidget(self.session_label, 0, Qt.AlignmentFlag.AlignVCenter)
-        root.addLayout(header)
+        overview_layout.addLayout(header)
 
         name_row = QHBoxLayout()
         name_label = QLabel("INSPECTION NAME")
@@ -1083,7 +1091,7 @@ class NewInspectionPage(QWidget):
         self.title_input.editingFinished.connect(self._save_inspection_title)
         name_row.addWidget(name_label)
         name_row.addWidget(self.title_input, 1)
-        root.addLayout(name_row)
+        overview_layout.addLayout(name_row)
 
         summary = QHBoxLayout()
         summary.setSpacing(7)
@@ -1095,9 +1103,10 @@ class NewInspectionPage(QWidget):
         summary.addSpacing(12)
         summary.addWidget(self.reference_label)
         summary.addStretch(1)
-        root.addLayout(summary)
+        overview_layout.addLayout(summary)
+        root.addWidget(self.photos_overview)
 
-        # Workflow-first workspace: task pages stay internal and users navigate with a short action bar.
+        # Each workflow is a separate full page inside the inspection workspace.
         self.feature_tabs = QTabWidget()
         self.feature_tabs.setDocumentMode(True)
         self.feature_tabs.setMovable(False)
@@ -1108,69 +1117,35 @@ class NewInspectionPage(QWidget):
         )
         self.feature_tabs.tabBar().setUsesScrollButtons(False)
 
-        # Inspection modes make available capabilities and planned AI work explicit.
-        mode_panel, mode_layout = make_panel(
-            "Inspection mode", "Choose the inspection workflow. Unavailable AI modes remain disabled until validated."
-        )
-        mode_choices = QHBoxLayout()
-        mode_choices.setSpacing(10)
-        self.wire_mode_button = QPushButton("Defect detection · training required")
-        self.wire_mode_button.setObjectName("secondary")
-        self.wire_mode_button.setMinimumHeight(44)
-        self.wire_mode_button.setEnabled(False)
-        self.wire_mode_button.setToolTip(
-            "Visible defect detection is not ready. A labelled dataset and independently validated model are required."
-        )
-        self.reference_mode_button = QPushButton("Reference comparison · CSV / Excel")
-        set_button_icon(self.reference_mode_button, "file-spreadsheet", 17)
-        self.reference_mode_button.setMinimumHeight(44)
-        self.reference_mode_button.clicked.connect(
-            lambda: self.feature_tabs.setCurrentIndex(2)
-        )
-        mode_choices.addWidget(self.wire_mode_button, 1)
-        mode_choices.addWidget(self.reference_mode_button, 1)
-        mode_layout.addLayout(mode_choices)
-        root.addWidget(mode_panel)
-
-        workflow_bar = QHBoxLayout()
-        workflow_bar.setSpacing(8)
-        workflow_actions = (
-            ("Photos", 0, "image"),
-            ("Read labels", 1, "scan-text"),
-            ("Compare", 2, "file-spreadsheet"),
-            ("Review", 3, "clipboard-check"),
-            ("Report", 6, "file-text"),
-        )
         self.workflow_buttons = {}
-        for label, page_index, icon_name in workflow_actions:
-            action = QPushButton(label)
-            action.setObjectName("secondary")
-            set_button_icon(action, icon_name, 16)
-            action.clicked.connect(
-                lambda _checked=False, target=page_index: self.feature_tabs.setCurrentIndex(target)
-            )
-            workflow_bar.addWidget(action)
-            self.workflow_buttons[label] = action
-        self.advanced_tools = QComboBox()
-        self.advanced_tools.addItems(["More tools…", "Component suggestions", "Local visual AI"])
-        self.advanced_tools.setToolTip("Optional model-assisted tools. Their output always needs human review.")
-        self.advanced_tools.currentIndexChanged.connect(self._open_advanced_tool)
-        workflow_bar.addWidget(self.advanced_tools)
-        root.addLayout(workflow_bar)
+        self.feature_back_buttons = []
 
         def feature_page(title: str, description: str):
             page = QWidget()
+            page.setObjectName("feature_page")
             page.setMinimumWidth(0)
             page.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
             page_layout = QVBoxLayout(page)
-            page_layout.setContentsMargins(18, 16, 18, 16)
+            page_layout.setContentsMargins(20, 18, 20, 18)
             page_layout.setSpacing(12)
-            heading = QLabel(title)
-            heading.setObjectName("page_title")
+
+            page_header = QHBoxLayout()
+            title_label = QLabel(title)
+            title_label.setObjectName("page_title")
+            page_header.addWidget(title_label, 1)
+            back_button = QPushButton("←  Back to photos")
+            back_button.setObjectName("secondary")
+            back_button.setMinimumHeight(36)
+            back_button.clicked.connect(
+                lambda _checked=False: self.feature_tabs.setCurrentIndex(0)
+            )
+            self.feature_back_buttons.append(back_button)
+            page_header.addWidget(back_button, 0, Qt.AlignmentFlag.AlignVCenter)
+            page_layout.addLayout(page_header)
+
             subtitle = QLabel(description)
             subtitle.setObjectName("page_subtitle")
             subtitle.setWordWrap(True)
-            page_layout.addWidget(heading)
             page_layout.addWidget(subtitle)
             return page, page_layout
 
@@ -1500,65 +1475,53 @@ class NewInspectionPage(QWidget):
         tab = self.feature_tabs.addTab(reports_page, "07  Reports")
         self.feature_tabs.setTabIcon(tab, app_icon("file-text", 18))
 
-        # The photo workspace uses three panes: source photos, the evidence preview,
-        # and one compact action rail. These buttons reuse the existing service methods.
-        tools_panel, tools_layout = make_panel(
-            "Inspection tools", "Run available checks on the selected photograph."
+        # The photo landing page only offers navigation. Each selected feature opens
+        # its own page with its own controls and a clear return action.
+        tools_panel, tools_layout = make_panel("Open a feature")
+        feature_navigation = (
+            ("Read labels", 1, "scan-text"),
+            ("Reference comparison", 2, "file-spreadsheet"),
+            ("Review findings", 3, "clipboard-check"),
+            ("Component suggestions", 4, "boxes"),
+            ("Visual AI", 5, "brain-circuit"),
+            ("Reports", 6, "file-text"),
         )
-        self.quick_ocr_button = QPushButton("Read labels")
-        set_button_icon(self.quick_ocr_button, "scan-text", 17)
-        self.quick_ocr_button.setEnabled(False)
-        self.quick_ocr_button.clicked.connect(self.run_ocr)
-        self.quick_compare_button = QPushButton("Compare reference")
-        set_button_icon(self.quick_compare_button, "file-search", 17)
-        self.quick_compare_button.setObjectName("secondary")
-        self.quick_compare_button.setEnabled(False)
-        self.quick_compare_button.clicked.connect(self.compare_reference)
-        self.quick_review_button = QPushButton("Review findings")
-        set_button_icon(self.quick_review_button, "clipboard-check", 17)
-        self.quick_review_button.setObjectName("secondary")
-        self.quick_review_button.setEnabled(False)
-        self.quick_review_button.clicked.connect(self.run_qc_review)
-        self.quick_report_button = QPushButton("Export PDF report")
-        set_button_icon(self.quick_report_button, "file-text", 17)
-        self.quick_report_button.setObjectName("secondary")
-        self.quick_report_button.setEnabled(False)
-        self.quick_ocr_button.setMinimumHeight(38)
-        self.quick_compare_button.setMinimumHeight(38)
-        self.quick_review_button.setMinimumHeight(38)
-        self.quick_report_button.setMinimumHeight(38)
-        tools_layout.addWidget(self.quick_ocr_button)
-        tools_layout.addWidget(self.quick_compare_button)
-        tools_layout.addWidget(self.quick_review_button)
-        tools_layout.addWidget(self.quick_report_button)
-        tools_note = QLabel(
-            "Defect detection is not available yet. A trained and validated model is required before the app can report visible defects."
+        for label, page_index, icon_name in feature_navigation:
+            nav_button = QPushButton(label)
+            nav_button.setObjectName("secondary")
+            nav_button.setMinimumHeight(38)
+            set_button_icon(nav_button, icon_name, 17)
+            nav_button.clicked.connect(
+                lambda _checked=False, target=page_index: self.feature_tabs.setCurrentIndex(target)
+            )
+            tools_layout.addWidget(nav_button)
+            self.workflow_buttons[label] = nav_button
+
+        self.wire_mode_button = QPushButton("Defect detection · not trained")
+        self.wire_mode_button.setObjectName("secondary")
+        self.wire_mode_button.setEnabled(False)
+        self.wire_mode_button.setToolTip(
+            "Unavailable until a labelled defect dataset and a validated model are ready."
         )
-        tools_note.setObjectName("muted")
-        tools_note.setWordWrap(True)
-        tools_layout.addWidget(tools_note)
+        self.wire_mode_button.setMinimumHeight(36)
+        tools_layout.addWidget(self.wire_mode_button)
         tools_layout.addStretch(1)
-        self.photo_workspace = photo_workspace
-        self.photo_workspace.addWidget(tools_panel)
-        self.photo_workspace.setStretchFactor(2, 1)
-        self.photo_workspace.setSizes([225, 680, 255])
+
+        photo_workspace.addWidget(tools_panel)
+        photo_workspace.setStretchFactor(0, 1)
+        photo_workspace.setStretchFactor(1, 3)
+        photo_workspace.setStretchFactor(2, 1)
+        photo_workspace.setSizes([220, 660, 250])
 
         self.feature_tabs.tabBar().setVisible(False)
         root.addWidget(self.feature_tabs, 1)
 
-        self.info_label = QLabel(
-            "Available now: label reading, reference comparison and human review. Wire-condition detection is planned and is not yet supported."
-        )
-        self.info_label.setObjectName("muted")
-        self.info_label.setWordWrap(True)
-        root.addWidget(self.info_label)
+        self.feature_tabs.currentChanged.connect(self._on_feature_page_changed)
+        self._on_feature_page_changed(0)
 
-    def _open_advanced_tool(self, index: int) -> None:
-        if index in (1, 2):
-            self.feature_tabs.setCurrentIndex(4 if index == 1 else 5)
-        self.advanced_tools.blockSignals(True)
-        self.advanced_tools.setCurrentIndex(0)
-        self.advanced_tools.blockSignals(False)
+    def _on_feature_page_changed(self, index: int) -> None:
+        """Show the project setup only on the photo landing page."""
+        self.photos_overview.setVisible(index == 0)
 
     @staticmethod
     def _read_saved_json(path: Path) -> dict | None:
@@ -1916,12 +1879,6 @@ class NewInspectionPage(QWidget):
         can_export = count > 0 and self.inspection_folder is not None
         self.export_pdf_button.setEnabled(can_export)
         self.export_json_button.setEnabled(can_export)
-        self.quick_ocr_button.setEnabled(count > 0)
-        self.quick_compare_button.setEnabled(
-            bool(self.reference_path) and current_key in self.ocr_results_by_image
-        )
-        self.quick_review_button.setEnabled(current_key in self.ocr_results_by_image)
-        self.quick_report_button.setEnabled(can_export)
 
     def export_active_report(self, format_name: str) -> None:
         if self.inspection_folder is None or self.file_list.count() == 0:
@@ -2888,15 +2845,17 @@ class MainWindow(QMainWindow):
         topbar_layout.setSpacing(8)
 
         self.back_button = QPushButton()
-        set_button_icon(self.back_button, "arrow-left")
+        self.back_button.setText("←")
         self.back_button.setObjectName("topbar_icon")
+        self.back_button.setStyleSheet("font-size: 18pt; font-weight: 600;")
         self.back_button.setToolTip("Back to the previous workspace")
         self.back_button.clicked.connect(self.go_back)
         topbar_layout.addWidget(self.back_button)
 
         self.menu_button = QPushButton()
-        set_button_icon(self.menu_button, "menu")
+        self.menu_button.setText("☰")
         self.menu_button.setObjectName("topbar_icon")
+        self.menu_button.setStyleSheet("font-size: 16pt;")
         self.menu_button.setToolTip("Expand or collapse navigation")
         self.menu_button.clicked.connect(self.toggle_sidebar)
         topbar_layout.addWidget(self.menu_button)
@@ -2926,9 +2885,6 @@ class MainWindow(QMainWindow):
         self.global_search = QLineEdit()
         self.global_search.setObjectName("global_search")
         self.global_search.setPlaceholderText("Search inspections, names or dates…")
-        self.global_search.addAction(
-            app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
-        )
         self.global_search.setClearButtonEnabled(True)
         self.global_search.setMaximumWidth(380)
         self.global_search.returnPressed.connect(self.search_saved_inspections)
