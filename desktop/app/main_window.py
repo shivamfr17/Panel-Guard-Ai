@@ -3279,6 +3279,7 @@ class MainWindow(QMainWindow):
             lambda: self.navigate_to(1),
             lambda: self.navigate_to(2),
             self.open_inspection,
+            lambda: self.navigate_to(3),
         )
         self.new_inspection_page = NewInspectionPage()
         self.history_page = InspectionHistoryPage(self.open_inspection)
