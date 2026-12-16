@@ -195,6 +195,8 @@ QTabBar::tab { background: #E2E8F0; color: #475569; padding: 8px 12px; margin-ri
 QTabBar::tab:selected { background: #FFFFFF; color: #0F766E; font-weight: 700; }
 QLabel#status { color: #334155; padding: 6px 10px; background: #FFFFFF; border-top: 1px solid #CBD5E1; font-size: 8pt; }
 QLabel#status_dot { color: #0D9488; font-weight: 800; }
+QFrame#telemetry_strip { background: #FFFFFF; border-top: 1px solid #CBD5E1; }
+QStatusBar { background: #FFFFFF; border: none; }
 QLabel#mono { font-family: "Cascadia Mono", "Consolas", monospace; font-size: 8.5pt; }
 QLabel#status_ready { color: #166534; background: #DCFCE7; border: 1px solid #86EFAC; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
 QLabel#status_warning { color: #92400E; background: #FEF3C7; border: 1px solid #FCD34D; border-radius: 4px; padding: 3px 7px; font-size: 8pt; font-weight: 700; }
@@ -224,9 +226,9 @@ def status_pill(text: str, tone: str = "neutral") -> QLabel:
 
 def status_tone(value: str) -> str:
     normalized = str(value or "").strip().upper().replace(" ", "_")
-    if any(token in normalized for token in ("ERROR", "FAILED", "DEFECT", "NOT_READY", "INITIALIZATION_FAILED")):
+    if any(token in normalized for token in ("ERROR", "FAILED", "DEFECT", "INITIALIZATION_FAILED")):
         return "error"
-    if any(token in normalized for token in ("REVIEW", "IN_PROGRESS", "WARNING", "INCOMPLETE", "NOT_INSTALLED", "NOT_DETECTED", "NOT_RUNNING", "MISSING", "OPTIONAL")):
+    if any(token in normalized for token in ("REVIEW", "IN_PROGRESS", "WARNING", "INCOMPLETE", "NOT_READY", "NOT_INSTALLED", "NOT_DETECTED", "NOT_RUNNING", "MISSING", "OPTIONAL")):
         return "warning"
     if any(token in normalized for token in ("READY", "COMPLETE", "PASS", "AVAILABLE", "CONNECTED", "DETECTED")):
         return "ready"
@@ -508,8 +510,8 @@ class DashboardPage(QWidget):
             total_photos = sum(int(row.get("photo_count", 0)) for row in rows)
             review_count = sum(
                 1 for row in rows
-                if any(token in str(row.get("status", "")).upper()
-                       for token in ("REVIEW", "IN_PROGRESS", "PENDING"))
+                if "REVIEW" in str(row.get("status", "")).upper()
+                or "PENDING_REVIEW" in str(row.get("status", "")).upper()
             )
             self.inspection_metric.update_value(str(len(rows)), "Local workspaces")
             self.photo_metric.update_value(str(total_photos), "Imported originals")
@@ -3405,6 +3407,7 @@ class MainWindow(QMainWindow):
 
         self._navigation_history = []
         telemetry = QFrame()
+        telemetry.setObjectName("telemetry_strip")
         telemetry_layout = QHBoxLayout(telemetry)
         telemetry_layout.setContentsMargins(10, 3, 10, 3)
         telemetry_layout.setSpacing(18)
