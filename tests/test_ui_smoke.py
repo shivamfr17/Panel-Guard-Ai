@@ -87,6 +87,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert window.dashboard_page.photo_metric.value_label.text() == "0"
 
         page = window.new_inspection_page
+        assert "WIRE-DEFECT DETECTION UNAVAILABLE" in page.wire_status.text()
         assert all(
             not page.feature_tabs.tabIcon(index).isNull()
             for index in range(page.feature_tabs.count())
