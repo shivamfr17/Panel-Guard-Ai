@@ -351,119 +351,125 @@ class MetricCard(QFrame):
 
 
 class DashboardPage(QWidget):
-    """Compact operations dashboard focused on saved work and next actions."""
+    """Operations dashboard with actionable metrics and a compact work queue."""
 
-    def __init__(self, on_new_inspection, on_history, on_open_inspection=None) -> None:
+    def __init__(
+        self, on_new_inspection, on_history, on_open_inspection=None, on_settings=None,
+    ) -> None:
         super().__init__()
         self.on_new_inspection = on_new_inspection
         self.on_history = on_history
         self.on_open_inspection = on_open_inspection
+        self.on_settings = on_settings
 
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(22, 18, 22, 18)
-        layout.setSpacing(14)
+        layout.setContentsMargins(20, 16, 20, 16)
+        layout.setSpacing(12)
 
         heading = QHBoxLayout()
         titles = QVBoxLayout()
         page_title = QLabel("Inspection overview")
         page_title.setObjectName("page_title")
-        subtitle = QLabel("Monitor saved inspections and continue your panel inspection work.")
+        subtitle = QLabel("Local inspection activity and outstanding review work.")
         subtitle.setObjectName("page_subtitle")
         titles.addWidget(page_title)
         titles.addWidget(subtitle)
         heading.addLayout(titles, 1)
 
+        self.last_refresh_label = QLabel("LOCAL DATABASE")
+        self.last_refresh_label.setObjectName("mono")
+        heading.addWidget(self.last_refresh_label, 0, Qt.AlignmentFlag.AlignVCenter)
+        history_button = QPushButton("Inspection history")
+        history_button.setObjectName("secondary")
+        history_button.clicked.connect(on_history)
         new_button = QPushButton("New inspection")
         set_button_icon(new_button, "image-plus")
-        new_button.setMinimumHeight(40)
         new_button.clicked.connect(on_new_inspection)
-        history_button = QPushButton("View history")
-        set_button_icon(history_button, "clock-arrow-up")
-        history_button.setObjectName("secondary")
-        history_button.setMinimumHeight(40)
-        history_button.clicked.connect(on_history)
-        heading.addWidget(history_button, 0, Qt.AlignmentFlag.AlignVCenter)
-        heading.addWidget(new_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        heading.addWidget(history_button)
+        heading.addWidget(new_button)
         layout.addLayout(heading)
 
         metrics = QHBoxLayout()
-        metrics.setSpacing(10)
+        metrics.setSpacing(8)
         self.inspection_metric = MetricCard("Saved inspections", "0", "Local workspaces")
-        self.photo_metric = MetricCard("Photographs", "0", "Imported original images")
-        self.storage_metric = MetricCard("Processing", "Local", "Offline-first workspace")
-        metrics.addWidget(self.inspection_metric)
-        metrics.addWidget(self.photo_metric)
-        metrics.addWidget(self.storage_metric)
+        self.photo_metric = MetricCard("Photographs", "0", "Imported originals")
+        self.review_metric = MetricCard("Needs review", "0", "Open review prompts")
+        self.storage_metric = MetricCard("Processing", "Local", "Offline-first")
+        self.review_metric.setToolTip("Open inspection history to find work requiring review.")
+        self.review_metric.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.review_metric.mousePressEvent = lambda event: on_history()
+        self.storage_metric.setToolTip("Open settings to inspect local runtime readiness.")
+        self.storage_metric.setCursor(Qt.CursorShape.PointingHandCursor)
+        if callable(on_settings):
+            self.storage_metric.mousePressEvent = lambda event: on_settings()
+        for metric in (
+            self.inspection_metric, self.photo_metric, self.review_metric, self.storage_metric
+        ):
+            metrics.addWidget(metric)
         layout.addLayout(metrics)
 
         content = QHBoxLayout()
-        content.setSpacing(14)
-
+        content.setSpacing(12)
         recent_panel, recent_layout = make_panel(
-            "Recent inspections", "Open a saved workspace to continue where you left off."
+            "Recent inspections", "Open a workspace to continue inspection."
         )
-        self.recent_table = QTableWidget(0, 3)
+        self.recent_table = QTableWidget(0, 5)
         self.recent_table.setMinimumWidth(0)
         self.recent_table.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         self.recent_table.setHorizontalHeaderLabels(
-            ["INSPECTION", "PHOTOS", "LAST UPDATED"]
+            ["INSPECTION", "PHOTOS", "STATUS", "LAST UPDATED", "ACTION"]
         )
         self.recent_table.verticalHeader().setVisible(False)
         self.recent_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.recent_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.recent_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.recent_table.setAlternatingRowColors(True)
-        self.recent_table.horizontalHeader().setSectionResizeMode(
-            0, QHeaderView.ResizeMode.Stretch
-        )
-        self.recent_table.horizontalHeader().setSectionResizeMode(
-            1, QHeaderView.ResizeMode.ResizeToContents
-        )
-        self.recent_table.horizontalHeader().setSectionResizeMode(
-            2, QHeaderView.ResizeMode.ResizeToContents
-        )
+        header = self.recent_table.horizontalHeader()
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        for column in (1, 2, 3, 4):
+            header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
         self.recent_table.setMinimumHeight(330)
         self.recent_table.cellDoubleClicked.connect(self.open_recent_inspection)
         recent_layout.addWidget(self.recent_table, 1)
         content.addWidget(recent_panel, 3)
 
-        status_panel, status_layout = make_panel(
-            "Workspace status", "Local processing and model readiness."
-        )
-        status_value = QLabel("●  LOCAL MODE READY")
-        status_value.setStyleSheet(
-            "color: #0F766E; background: #E4F2EF; border: 1px solid #BBDDD5; "
-            "border-radius: 6px; padding: 9px; font-size: 9pt; font-weight: 800;"
-        )
-        status_layout.addWidget(status_value)
-        status_heading = QLabel("Processing")
-        status_heading.setObjectName("metric_label")
-        status_layout.addWidget(status_heading)
-        status_text = QLabel(
-            "Photos, OCR and inspection records are processed on this computer. "
-            "CPU mode remains available without a supported GPU."
-        )
-        status_text.setObjectName("muted")
-        status_text.setWordWrap(True)
-        status_layout.addWidget(status_text)
-        separator = QFrame()
-        separator.setFrameShape(QFrame.Shape.HLine)
-        separator.setStyleSheet("color: #DCE5E9;")
-        status_layout.addWidget(separator)
-        next_heading = QLabel("WORKFLOW")
-        next_heading.setObjectName("metric_label")
-        status_layout.addWidget(next_heading)
-        for line in (
+        status_panel, status_layout = make_panel("Inspection workflow")
+        status_top = QHBoxLayout()
+        local_ready = status_pill("Local engine", "ready")
+        status_top.addWidget(local_ready)
+        status_top.addStretch(1)
+        self.workflow_toggle = QPushButton("Workflow guide  ▾")
+        self.workflow_toggle.setObjectName("secondary")
+        self.workflow_toggle.setCheckable(True)
+        self.workflow_toggle.setChecked(False)
+        status_top.addWidget(self.workflow_toggle)
+        status_layout.addLayout(status_top)
+
+        self.workflow_guide = QFrame()
+        guide_layout = QVBoxLayout(self.workflow_guide)
+        guide_layout.setContentsMargins(0, 4, 0, 0)
+        guide_layout.setSpacing(7)
+        for index, text in enumerate((
             "01  Import panel photographs",
             "02  Read visible labels with OCR",
-            "03  Compare against an approved reference",
-            "04  Review findings and export a report",
-        ):
-            item = QLabel(line)
-            item.setObjectName("muted")
-            item.setWordWrap(True)
-            status_layout.addWidget(item)
+            "03  Compare with an approved reference",
+            "04  Review findings and export",
+        ), start=1):
+            item = QLabel(text)
+            item.setObjectName("mono")
+            guide_layout.addWidget(item)
+        self.workflow_guide.setVisible(False)
+        self.workflow_toggle.toggled.connect(self.workflow_guide.setVisible)
+        status_layout.addWidget(self.workflow_guide)
+        note = QLabel(
+            "Photographs and reports remain on this computer. "
+            "AI outputs are review prompts, not electrical-safety certification."
+        )
+        note.setObjectName("panel_hint")
+        note.setWordWrap(True)
+        status_layout.addWidget(note)
         status_layout.addStretch(1)
         content.addWidget(status_panel, 1)
         layout.addLayout(content, 1)
@@ -482,32 +488,57 @@ class DashboardPage(QWidget):
         try:
             rows = list_inspections(limit=500)
             total_photos = sum(int(row.get("photo_count", 0)) for row in rows)
+            review_count = sum(
+                1 for row in rows
+                if any(token in str(row.get("status", "")).upper()
+                       for token in ("REVIEW", "IN_PROGRESS", "PENDING"))
+            )
             self.inspection_metric.update_value(str(len(rows)), "Local workspaces")
-            self.photo_metric.update_value(str(total_photos), "Imported original images")
+            self.photo_metric.update_value(str(total_photos), "Imported originals")
+            self.review_metric.update_value(str(review_count), "Workspaces to inspect")
+            self.storage_metric.update_value("Local", "Offline-first")
+            self.last_refresh_label.setText("DATABASE  ·  CONNECTED")
             self.recent_table.setRowCount(min(8, len(rows)))
             for index, row in enumerate(rows[:8]):
                 updated = str(row.get("updated_at") or row.get("created_at") or "")
                 updated = updated.replace("T", " ")[:16]
-                values = (
-                    str(row.get("title", "Untitled inspection")),
-                    str(row.get("photo_count", 0)),
-                    updated or "—",
+                title_item = QTableWidgetItem(str(row.get("title", "Untitled inspection")))
+                title_item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
+                title_item.setToolTip("Double-click to open this inspection")
+                self.recent_table.setItem(index, 0, title_item)
+
+                photo_item = QTableWidgetItem(str(row.get("photo_count", 0)))
+                photo_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                photo_item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
+                self.recent_table.setItem(index, 1, photo_item)
+
+                status = str(row.get("status", "IN_PROGRESS")).replace("_", " ")
+                badge = status_pill(status, status_tone(status))
+                self.recent_table.setCellWidget(index, 2, badge)
+
+                time_item = QTableWidgetItem(updated or "—")
+                time_item.setData(Qt.ItemDataRole.FontRole, self.recent_table.font())
+                time_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.recent_table.setItem(index, 3, time_item)
+
+                open_button = QPushButton("Open")
+                open_button.setObjectName("secondary")
+                open_button.setFixedHeight(28)
+                open_button.clicked.connect(
+                    lambda _checked=False, row_number=index: self.open_recent_inspection(row_number)
                 )
-                for column, value in enumerate(values):
-                    item = QTableWidgetItem(value)
-                    if column == 0:
-                        item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
-                    if column == 1:
-                        item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                    self.recent_table.setItem(index, column, item)
+                self.recent_table.setCellWidget(index, 4, open_button)
+
             if not rows:
                 self.recent_table.setRowCount(1)
                 self.recent_table.setItem(0, 0, QTableWidgetItem("No inspections saved yet"))
-                self.recent_table.setItem(0, 1, QTableWidgetItem("—"))
-                self.recent_table.setItem(0, 2, QTableWidgetItem("—"))
+                for column in (1, 2, 3, 4):
+                    self.recent_table.setItem(0, column, QTableWidgetItem("—"))
         except (OSError, RuntimeError, sqlite3.Error) as exc:
             self.inspection_metric.update_value("—", "Database unavailable")
             self.photo_metric.update_value("—", "Could not load photos")
+            self.review_metric.update_value("—", "Could not load review state")
+            self.last_refresh_label.setText("DATABASE  ·  ERROR")
             self.recent_table.setRowCount(1)
             self.recent_table.setItem(0, 0, QTableWidgetItem(str(exc)))
 
