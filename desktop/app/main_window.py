@@ -1057,9 +1057,9 @@ class NewInspectionPage(QWidget):
 
         header = QHBoxLayout()
         titles = QVBoxLayout()
-        title = QLabel("Start an inspection")
+        title = QLabel("New inspection")
         title.setObjectName("page_title")
-        subtitle = QLabel("Add a photo, choose an available check, and review the evidence.")
+        subtitle = QLabel("Choose a workflow, import panel photographs, and review the available evidence.")
         subtitle.setObjectName("page_subtitle")
         titles.addWidget(title)
         titles.addWidget(subtitle)
@@ -1108,6 +1108,30 @@ class NewInspectionPage(QWidget):
         )
         self.feature_tabs.tabBar().setUsesScrollButtons(False)
 
+        # Inspection modes make available capabilities and planned AI work explicit.
+        mode_panel, mode_layout = make_panel(
+            "Inspection mode", "Choose the inspection workflow. Unavailable AI modes remain disabled until validated."
+        )
+        mode_choices = QHBoxLayout()
+        mode_choices.setSpacing(10)
+        self.wire_mode_button = QPushButton("Defect detection · training required")
+        self.wire_mode_button.setObjectName("secondary")
+        self.wire_mode_button.setMinimumHeight(44)
+        self.wire_mode_button.setEnabled(False)
+        self.wire_mode_button.setToolTip(
+            "Visible defect detection is not ready. A labelled dataset and independently validated model are required."
+        )
+        self.reference_mode_button = QPushButton("Reference comparison · CSV / Excel")
+        set_button_icon(self.reference_mode_button, "file-spreadsheet", 17)
+        self.reference_mode_button.setMinimumHeight(44)
+        self.reference_mode_button.clicked.connect(
+            lambda: self.feature_tabs.setCurrentIndex(2)
+        )
+        mode_choices.addWidget(self.wire_mode_button, 1)
+        mode_choices.addWidget(self.reference_mode_button, 1)
+        mode_layout.addLayout(mode_choices)
+        root.addWidget(mode_panel)
+
         workflow_bar = QHBoxLayout()
         workflow_bar.setSpacing(8)
         workflow_actions = (
@@ -1127,20 +1151,12 @@ class NewInspectionPage(QWidget):
             )
             workflow_bar.addWidget(action)
             self.workflow_buttons[label] = action
-        self.wire_mode_button = QPushButton("Wire condition · planned")
-        self.wire_mode_button.setObjectName("secondary")
-        self.wire_mode_button.setEnabled(False)
-        self.wire_mode_button.setToolTip(
-            "Wire-damage detection is not available yet because this project does not have a validated wire-defect model."
-        )
-        self.wire_mode_button.setMaximumWidth(260)
         self.advanced_tools = QComboBox()
         self.advanced_tools.addItems(["More tools…", "Component suggestions", "Local visual AI"])
         self.advanced_tools.setToolTip("Optional model-assisted tools. Their output always needs human review.")
         self.advanced_tools.currentIndexChanged.connect(self._open_advanced_tool)
         workflow_bar.addWidget(self.advanced_tools)
         root.addLayout(workflow_bar)
-        root.addWidget(self.wire_mode_button, 0, Qt.AlignmentFlag.AlignLeft)
 
         def feature_page(title: str, description: str):
             page = QWidget()
@@ -1483,6 +1499,49 @@ class NewInspectionPage(QWidget):
         reports_layout.addStretch(1)
         tab = self.feature_tabs.addTab(reports_page, "07  Reports")
         self.feature_tabs.setTabIcon(tab, app_icon("file-text", 18))
+
+        # The photo workspace uses three panes: source photos, the evidence preview,
+        # and one compact action rail. These buttons reuse the existing service methods.
+        tools_panel, tools_layout = make_panel(
+            "Inspection tools", "Run available checks on the selected photograph."
+        )
+        self.quick_ocr_button = QPushButton("Read labels")
+        set_button_icon(self.quick_ocr_button, "scan-text", 17)
+        self.quick_ocr_button.setEnabled(False)
+        self.quick_ocr_button.clicked.connect(self.run_ocr)
+        self.quick_compare_button = QPushButton("Compare reference")
+        set_button_icon(self.quick_compare_button, "file-search", 17)
+        self.quick_compare_button.setObjectName("secondary")
+        self.quick_compare_button.setEnabled(False)
+        self.quick_compare_button.clicked.connect(self.compare_reference)
+        self.quick_review_button = QPushButton("Review findings")
+        set_button_icon(self.quick_review_button, "clipboard-check", 17)
+        self.quick_review_button.setObjectName("secondary")
+        self.quick_review_button.setEnabled(False)
+        self.quick_review_button.clicked.connect(self.run_qc_review)
+        self.quick_report_button = QPushButton("Export PDF report")
+        set_button_icon(self.quick_report_button, "file-text", 17)
+        self.quick_report_button.setObjectName("secondary")
+        self.quick_report_button.setEnabled(False)
+        self.quick_ocr_button.setMinimumHeight(38)
+        self.quick_compare_button.setMinimumHeight(38)
+        self.quick_review_button.setMinimumHeight(38)
+        self.quick_report_button.setMinimumHeight(38)
+        tools_layout.addWidget(self.quick_ocr_button)
+        tools_layout.addWidget(self.quick_compare_button)
+        tools_layout.addWidget(self.quick_review_button)
+        tools_layout.addWidget(self.quick_report_button)
+        tools_note = QLabel(
+            "Defect detection is not available yet. A trained and validated model is required before the app can report visible defects."
+        )
+        tools_note.setObjectName("muted")
+        tools_note.setWordWrap(True)
+        tools_layout.addWidget(tools_note)
+        tools_layout.addStretch(1)
+        self.photo_workspace = photo_workspace
+        self.photo_workspace.addWidget(tools_panel)
+        self.photo_workspace.setStretchFactor(2, 1)
+        self.photo_workspace.setSizes([225, 680, 255])
 
         self.feature_tabs.tabBar().setVisible(False)
         root.addWidget(self.feature_tabs, 1)
@@ -1857,6 +1916,12 @@ class NewInspectionPage(QWidget):
         can_export = count > 0 and self.inspection_folder is not None
         self.export_pdf_button.setEnabled(can_export)
         self.export_json_button.setEnabled(can_export)
+        self.quick_ocr_button.setEnabled(count > 0)
+        self.quick_compare_button.setEnabled(
+            bool(self.reference_path) and current_key in self.ocr_results_by_image
+        )
+        self.quick_review_button.setEnabled(current_key in self.ocr_results_by_image)
+        self.quick_report_button.setEnabled(can_export)
 
     def export_active_report(self, format_name: str) -> None:
         if self.inspection_folder is None or self.file_list.count() == 0:
