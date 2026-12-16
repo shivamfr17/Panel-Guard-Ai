@@ -1067,7 +1067,7 @@ class NewInspectionPage(QWidget):
         titles = QVBoxLayout()
         title = QLabel("New inspection")
         title.setObjectName("page_title")
-        subtitle = QLabel("Choose a workflow, import panel photographs, and review the available evidence.")
+        subtitle = QLabel("Add panel photographs and choose a task.")
         subtitle.setObjectName("page_subtitle")
         titles.addWidget(title)
         titles.addWidget(subtitle)
@@ -1163,7 +1163,7 @@ class NewInspectionPage(QWidget):
 
         # 1. Photos: import and choose the photograph. No analysis controls here.
         photos_page, photos_layout = feature_page(
-            "Photographs", "Add the panel photographs you want to inspect. Select one image to preview it."
+            "Photographs", "Add panel photographs and select one to preview."
         )
         photo_workspace = QSplitter(Qt.Orientation.Horizontal)
         photo_workspace.setChildrenCollapsible(True)
@@ -1185,7 +1185,7 @@ class NewInspectionPage(QWidget):
         photo_workspace.addWidget(photo_panel)
 
         preview_panel, preview_layout = make_panel(
-            "Photo preview", "The original image is preserved. Marked results are shown on their own review page."
+            "Photo preview", "Original and marked photographs."
         )
         self.selected_label = QLabel("No photograph selected")
         self.selected_label.setObjectName("muted")
@@ -1521,7 +1521,6 @@ class NewInspectionPage(QWidget):
         self.info_label = QLabel("")
         self.info_label.setObjectName("muted")
         self.info_label.setWordWrap(True)
-        self.info_label.setMaximumHeight(28)
         root.addWidget(self.info_label)
 
         self.feature_tabs.currentChanged.connect(self._on_feature_page_changed)
@@ -1570,6 +1569,7 @@ class NewInspectionPage(QWidget):
         self.active_inspection_id = str(inspection_id)
         self.current_inspection_title = str(row.get("title") or "Untitled inspection")
         self.title_input.setText(self.current_inspection_title)
+        self.feature_tabs.setCurrentIndex(0)
 
         warnings = []
         loaded = 0
