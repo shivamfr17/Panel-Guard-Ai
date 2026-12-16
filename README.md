@@ -45,7 +45,7 @@ docs/                   # Architecture, setup and project decisions
 
 ## Desktop interface
 
-The desktop app uses a Windows utility-tool shell with a compact icon rail, expandable navigation, top toolbar, working saved-inspection search, Segoe UI typography, charcoal surfaces and rounded grey cards. Navigation, feature tabs and primary actions use locally bundled SVG icons; the Overview shows the Documentation icon and official GitHub mark. Discord and Ko-fi marks are displayed on disabled “Coming soon” cards until official project URLs are ready. Main navigation contains **Overview**, **New inspection**, **History**, **Settings** and **About**. Inside **New inspection**, seven clearly separated tabs guide the user through **Photos**, **OCR**, **Reference**, **Review**, **Components**, **Visual AI** and **Reports**. See the [desktop user guide](docs/UI_GUIDE.md) and [icon attribution](docs/ICON_ATTRIBUTION.md).
+The desktop app uses a simplified industrial workspace with a compact navigation rail and four main areas: **Dashboard**, **New inspection**, **History** and **Settings**. The inspection screen presents a short workflow bar for **Photos**, **Read labels**, **Compare reference**, **Review findings** and **Export report**. Optional component suggestions and local visual AI remain under **More tools**. Wire-condition detection is clearly marked as planned because a validated wire-defect model is not yet available. See the [desktop user guide](docs/UI_GUIDE.md) and [icon attribution](docs/ICON_ATTRIBUTION.md).
 
 ## Inspection reports
 
