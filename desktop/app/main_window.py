@@ -780,6 +780,8 @@ class InspectionHistoryPage(QWidget):
 
 
 class HardwareDiagnosticsPage(QWidget):
+    diagnostics_updated = Signal(object, object)
+
     def __init__(self) -> None:
         super().__init__()
         self._worker = None
@@ -992,6 +994,7 @@ class HardwareDiagnosticsPage(QWidget):
             ai_details.append(f"{label}: {check.status}")
         ai_state = "ALL READY" if ready_count == 3 else f"{ready_count}/3 READY" if ready_count else "OPTIONAL"
         self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 3 else "warning")
+        self.diagnostics_updated.emit(report, checks)
         self.details.setPlainText("\n".join(lines))
 
     @Slot(str)
@@ -3235,8 +3238,8 @@ class MainWindow(QMainWindow):
 
         self.sidebar = QFrame()
         self.sidebar.setObjectName("navigation_rail")
-        self.sidebar.setFixedWidth(58)
-        self.sidebar_expanded = False
+        self.sidebar.setFixedWidth(202)
+        self.sidebar_expanded = True
         side_layout = QVBoxLayout(self.sidebar)
         side_layout.setContentsMargins(8, 12, 8, 12)
         side_layout.setSpacing(9)
@@ -3317,7 +3320,7 @@ class MainWindow(QMainWindow):
         self.back_button.setStyleSheet("font-size: 18pt; font-weight: 600;")
         self.back_button.setToolTip("Back to the previous workspace")
         self.back_button.clicked.connect(self.go_back)
-        topbar_layout.addWidget(self.back_button)
+        self.back_button.hide()
 
         self.menu_button = QPushButton()
         self.menu_button.setText("☰")
@@ -3346,22 +3349,23 @@ class MainWindow(QMainWindow):
         brand_caption.setObjectName("brand_sub")
         brand_text.addWidget(brand)
         brand_text.addWidget(brand_caption)
+        brand_caption.hide()
         topbar_layout.addLayout(brand_text)
 
+        self.topbar_title = QLabel("WORKSPACE  /  DASHBOARD")
+        self.topbar_title.setObjectName("topbar_title")
+        self.topbar_title.setMinimumWidth(180)
+        self.topbar_layout_breadcrumb = topbar_layout
+        topbar_layout.addWidget(self.topbar_title)
         topbar_layout.addStretch(1)
+
         self.global_search = QLineEdit()
         self.global_search.setObjectName("global_search")
-        self.global_search.setPlaceholderText("Search inspections, names or dates…")
+        self.global_search.setPlaceholderText("Search by inspection ID, name or date…")
         self.global_search.setClearButtonEnabled(True)
-        self.global_search.setMaximumWidth(380)
+        self.global_search.setMaximumWidth(360)
         self.global_search.returnPressed.connect(self.search_saved_inspections)
         topbar_layout.addWidget(self.global_search, 1)
-
-        self.topbar_title = QLabel("Dashboard")
-        self.topbar_title.setObjectName("topbar_hint")
-        self.topbar_title.setMinimumWidth(100)
-        self.topbar_title.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        topbar_layout.addWidget(self.topbar_title)
 
         content_column.addWidget(topbar)
         content_column.addWidget(self.pages, 1)
@@ -3373,13 +3377,23 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self._navigation_history = []
-        status = QLabel(
-            "●   LOCAL MODE READY        CPU FALLBACK AVAILABLE        OPTIONAL GPU ACCELERATION"
-        )
-        status.setObjectName("status")
-        status.setWordWrap(True)
-        status.setMinimumWidth(0)
-        self.statusBar().addWidget(status, 1)
+        telemetry = QFrame()
+        telemetry_layout = QHBoxLayout(telemetry)
+        telemetry_layout.setContentsMargins(10, 3, 10, 3)
+        telemetry_layout.setSpacing(18)
+        self.telemetry_engine = QLabel("ENGINE  ·  READY")
+        self.telemetry_cpu = QLabel("CPU  ·  AVAILABLE")
+        self.telemetry_gpu = QLabel("GPU  ·  OPTIONAL")
+        self.telemetry_database = QLabel("LOCAL DB  ·  CONNECTED")
+        for label in (
+            self.telemetry_engine, self.telemetry_cpu,
+            self.telemetry_gpu, self.telemetry_database
+        ):
+            label.setObjectName("mono")
+            telemetry_layout.addWidget(label)
+        telemetry_layout.addStretch(1)
+        self.statusBar().addWidget(telemetry, 1)
+        self.hardware_page.diagnostics_updated.connect(self._update_telemetry)
         self.navigate_to(0, record_history=False)
 
     def open_inspection(self, inspection_id: str) -> None:
@@ -3393,8 +3407,9 @@ class MainWindow(QMainWindow):
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
         button = QPushButton()
         set_button_icon(button, icon, 20)
-        button.setObjectName("nav_icon_button")
-        button.setFixedSize(40, 40)
+        button.setObjectName("nav_text_button")
+        button.setText(label)
+        button.setFixedSize(182, 42)
         button.setToolTip(label)
         button.setAccessibleName(label)
         button.setCheckable(True)
@@ -3452,8 +3467,8 @@ class MainWindow(QMainWindow):
             self._navigation_history.append(current)
             self._navigation_history = self._navigation_history[-20:]
         self.pages.setCurrentIndex(index)
-        titles = ["Dashboard", "New inspection", "History", "Settings"]
-        self.topbar_title.setText(titles[index])
+        titles = ["DASHBOARD", "NEW INSPECTION", "INSPECTION HISTORY", "GENERAL CONFIGURATION"]
+        self.topbar_title.setText("WORKSPACE  /  " + titles[index])
         for page_index, button in self.nav_buttons.items():
             button.setChecked(page_index == index)
         if index == 0:
@@ -3462,6 +3477,17 @@ class MainWindow(QMainWindow):
             self.history_page.refresh()
         elif index == 3:
             self.hardware_page.refresh()
+
+    def _update_telemetry(self, report, checks) -> None:
+        self.telemetry_engine.setText("ENGINE  ·  READY")
+        self.telemetry_cpu.setText(
+            f"CPU  ·  {report.processors} LOGICAL CORES"
+        )
+        if report.graphics_adapters:
+            self.telemetry_gpu.setText("GPU  ·  ADAPTER DETECTED")
+        else:
+            self.telemetry_gpu.setText("GPU  ·  CPU FALLBACK")
+        self.telemetry_database.setText("LOCAL DB  ·  CONNECTED")
 
     def closeEvent(self, event) -> None:
         active_workers = [
