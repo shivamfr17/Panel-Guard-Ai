@@ -8,8 +8,8 @@ from functools import lru_cache
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, Qt, QThread, Signal, Slot
-from PySide6.QtGui import QColor, QFont, QIcon, QPainter, QPixmap, QTransform
+from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, QUrl, Qt, QThread, Signal, Slot
+from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPixmap, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QMenu,
@@ -579,6 +579,138 @@ class DashboardPage(QWidget):
         layout.addLayout(content, 1)
 
         self.refresh()
+        self._build_pdf_blueprint_home(layout)
+
+    def _build_pdf_blueprint_home(self, layout) -> None:
+        """Render the simple Home screen shown on page 1 of the supplied PDF."""
+        def clear_layout(target_layout):
+            while target_layout.count():
+                item = target_layout.takeAt(0)
+                if item.widget() is not None:
+                    item.widget().hide()
+                elif item.layout() is not None:
+                    clear_layout(item.layout())
+
+        clear_layout(layout)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+
+        shell = QWidget(self)
+        shell.setObjectName("blueprint_home")
+        shell.setStyleSheet("""
+            QWidget#blueprint_home {
+                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
+                    stop:0 #2868E8, stop:0.38 #1749B7,
+                    stop:0.52 #252525, stop:1 #252525);
+                color: #FFFFFF;
+            }
+            QLabel#home_brand {
+                color: #FFFFFF; background: transparent;
+                font-size: 12pt; font-weight: 500;
+            }
+            QLabel#home_title {
+                color: #FFFFFF; background: transparent;
+                font-size: 29pt; font-weight: 700;
+            }
+            QPushButton#home_tile {
+                color: #FFFFFF;
+                background: rgba(8, 39, 112, 225);
+                border: 1px solid rgba(255,255,255,35);
+                border-radius: 10px;
+                text-align: left;
+                padding: 22px 20px;
+                min-height: 178px;
+                font-size: 14pt;
+                font-weight: 650;
+            }
+            QPushButton#home_tile:hover { background: rgba(5, 29, 91, 245); }
+            QPushButton#home_tile:disabled {
+                color: #D4D9E5;
+                background: rgba(8, 39, 112, 170);
+                border-color: rgba(255,255,255,22);
+            }
+            QLabel#home_section {
+                color: #FFFFFF; background: transparent;
+                font-size: 16pt; font-weight: 650;
+            }
+            QLabel#home_empty {
+                color: #A9A9A9; background: transparent;
+                font-size: 13pt;
+            }
+            QFrame#home_profile_placeholder {
+                background: #353535; border: none; border-radius: 10px;
+            }
+        """)
+
+        home_layout = QVBoxLayout(shell)
+        home_layout.setContentsMargins(34, 24, 34, 24)
+        home_layout.setSpacing(18)
+
+        brand = QLabel("Panel Guard AI")
+        brand.setObjectName("home_brand")
+        page_title = QLabel("Home")
+        page_title.setObjectName("home_title")
+        home_layout.addWidget(brand)
+        home_layout.addWidget(page_title)
+        home_layout.addSpacing(28)
+
+        tiles = QHBoxLayout()
+        tiles.setSpacing(12)
+        tile_specs = (
+            ("Documentation\n\nRead setup, usage and FAQ guides", "book-open",
+             "https://github.com/shivamfr17/Panel-Guard-Ai/tree/main/docs"),
+            ("GitHub\n\nExplore the code and contribute", "github",
+             "https://github.com/shivamfr17/Panel-Guard-Ai"),
+            ("Discord\n\nCommunity support and discussion", "discord", None),
+            ("Support us on Ko-Fi\n\nHelp us continue this project", "heart-handshake", None),
+        )
+        self.home_tiles = []
+        for text, icon_name, url in tile_specs:
+            tile = QPushButton(text)
+            tile.setObjectName("home_tile")
+            tile.setMinimumWidth(0)
+            tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            tile.setIcon(app_icon(icon_name, 42))
+            tile.setIconSize(QSize(42, 42))
+            if url:
+                tile.clicked.connect(
+                    lambda _checked=False, target=url: QDesktopServices.openUrl(QUrl(target))
+                )
+            else:
+                tile.setEnabled(False)
+                tile.setToolTip("This project link has not been published yet.")
+            tiles.addWidget(tile, 1)
+            self.home_tiles.append(tile)
+        home_layout.addLayout(tiles)
+
+        lower = QHBoxLayout()
+        lower.setSpacing(24)
+        favorites = QVBoxLayout()
+        favorites.setSpacing(10)
+        favorites_title = QLabel("Favorites")
+        favorites_title.setObjectName("home_section")
+        favorites.addWidget(favorites_title)
+        favorites.addStretch(1)
+        empty = QLabel("You have not added anything to your favorites yet.")
+        empty.setObjectName("home_empty")
+        empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        favorites.addWidget(empty, 1)
+
+        profiles = QVBoxLayout()
+        profiles.setSpacing(10)
+        profiles_title = QLabel("Profiles")
+        profiles_title.setObjectName("home_section")
+        profiles.addWidget(profiles_title)
+        profile_placeholder = QFrame()
+        profile_placeholder.setObjectName("home_profile_placeholder")
+        profile_placeholder.setMinimumWidth(210)
+        profile_placeholder.setMinimumHeight(190)
+        profiles.addWidget(profile_placeholder, 1)
+
+        lower.addLayout(favorites, 3)
+        lower.addLayout(profiles, 1)
+        home_layout.addLayout(lower, 1)
+        layout.addWidget(shell, 1)
 
     def open_recent_inspection(self, row_index: int, _column: int = 0) -> None:
         if not callable(self.on_open_inspection):
