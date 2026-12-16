@@ -4,7 +4,7 @@ Panel Guard AI is a local engineering inspection workbench with four primary are
 
 ## Visual layout and navigation shell
 
-The desktop shell uses a dark navy rail, white top toolbar, workspace breadcrumb, global search and a bottom telemetry strip for engine, CPU, GPU and local database state. The rail opens with labels and can collapse to icons. Industrial teal is reserved for primary actions; status colours are used only for pass/ready, warning/review and failure/error states. Inspection IDs, timestamps, OCR confidence and diagnostics use monospace text.
+The desktop shell opens with a labelled dark navy navigation rail (collapsible to icons), a white top bar with the Panel Guard AI identity, workspace breadcrumb and global search, and a bottom telemetry strip for engine, CPU, GPU and local database state. Inside New inspection, the breadcrumb extends to show the active feature (for example, **New inspection / OCR workbench**). Industrial teal is reserved for primary actions; status colours are used only for pass/ready, warning/review and failure/error states. Inspection IDs, timestamps, OCR confidence and diagnostics use monospace text.
 
 The **Dashboard** is an actionable inspection overview. It contains:
 - Metrics for saved inspections, imported photographs, workspaces needing review and local processing.
