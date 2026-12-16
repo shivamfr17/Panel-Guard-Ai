@@ -1,15 +1,20 @@
 # Using the Panel Guard AI desktop app
 
-Panel Guard AI uses a simplified industrial workspace with four main areas: **Dashboard, New inspection, History and Settings**. The inspection screen has a short workflow bar for the common tasks. Optional model-assisted tools stay under **More tools** so they do not crowd the main workflow.
+Panel Guard AI is organized as a focused industrial workspace with four primary areas: **Dashboard, New inspection, History and Settings**. The dashboard prioritizes saved work and operational status. The inspection workspace keeps photographs, the selected image preview and common actions together; less frequently used model tools remain under **More tools**.
 
 ## Visual layout and navigation shell
 
-The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The redesigned layout uses Segoe UI typography, dark slate surfaces, clear spacing and teal action accents.
+The desktop shell uses a compact dark-navy icon rail, a light working area, a white top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail expands to show navigation labels. The visual system uses Segoe UI typography, white panels, clear table hierarchy and restrained teal action accents.
 
-The **Dashboard** shows inspection activity and recent saved work.
-- **Documentation** opens the repository's documentation folder.
-- **GitHub** opens the project repository.
-- **Discord** and **Support on Ko-fi** are shown as coming soon until official community/support URLs are published.
+The **Dashboard** is an inspection overview rather than a promotional landing page. It contains:
+- **New inspection** and **View history** actions at the top.
+- Summary metrics for saved inspections, imported photographs and local processing.
+- A searchable-workflow entry point through the recent-inspections table; double-click a row to reopen it.
+- A **Workspace status** panel describing local processing and the standard inspection workflow.
+
+The **New inspection** page starts with an inspection name and an inspection-mode selector. **Reference comparison** opens the CSV/Excel comparison workflow. **Defect detection** remains disabled until a labelled dataset has been used to train and independently validate a suitable model; the interface must not imply that OCR or generic component proposals are defect detection.
+
+The **Photographs** workspace is arranged as three panes: a list of imported photographs, a large preview of the selected original/marked image, and an **Inspection tools** action panel. The action panel provides shortcuts to label reading, reference comparison, human review and PDF export. The workflow bar remains available for **Photos, Read labels, Compare, Review** and **Report**.
 
 The Settings page uses stacked configuration cards for inspection-data backup/restore, system diagnostics and optional local AI components. The diagnostic details remain available below the cards.
 
