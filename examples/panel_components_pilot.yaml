@@ -1,0 +1,17 @@
+# Small starter taxonomy for a first real-data pilot.
+# Keep train/val photos from different physical cabinets/sites.
+# Every image must have a matching YOLO-format label file.
+# The names order below defines the class IDs in every label .txt file.
+path: ../datasets/panel_components_pilot
+train: images/train
+val: images/val
+nc: 8
+names:
+  - mcb
+  - mccb
+  - contactor
+  - terminal_block
+  - plc
+  - wire
+  - damaged_wire
+  - exposed_conductor

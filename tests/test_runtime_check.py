@@ -72,6 +72,37 @@ def test_runtime_reports_torch_cuda_even_when_ultralytics_is_missing(monkeypatch
     assert any("Ultralytics is not installed" in detail for detail in result.details)
 
 
+
+def test_yolo_runtime_reports_missing_trained_panel_checkpoint(monkeypatch, tmp_path):
+    import sys
+    from types import SimpleNamespace
+    import desktop.services.runtime_check as runtime_check
+
+    fake_torch = SimpleNamespace(
+        __version__="test-cpu",
+        cuda=SimpleNamespace(is_available=lambda: False),
+        empty=lambda shape, device: object(),
+    )
+    monkeypatch.setattr(
+        runtime_check.importlib.util,
+        "find_spec",
+        lambda name: object() if name in {"torch", "ultralytics"} else None,
+    )
+    monkeypatch.setitem(sys.modules, "torch", fake_torch)
+    monkeypatch.setattr(
+        runtime_check, "yolo_model_path",
+        lambda: tmp_path / "models" / "panel_components.pt",
+    )
+
+    result = check_yolo_runtime()
+
+    assert result.installed is True
+    assert result.available is False
+    assert result.status == "MODEL MISSING"
+    assert any("panel_components.pt" in detail for detail in result.details)
+    assert any("cannot create trained model weights" in detail for detail in result.details)
+
+
 def test_groundingdino_readiness_check_reports_missing_local_setup(monkeypatch, tmp_path):
     import desktop.services.runtime_check as runtime_check
 

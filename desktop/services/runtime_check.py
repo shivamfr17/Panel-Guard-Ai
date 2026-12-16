@@ -8,6 +8,7 @@ import urllib.request
 from dataclasses import asdict, dataclass
 
 from desktop.services.ai_device import select_execution_device
+from desktop.services.component_detector import configured_model_path as yolo_model_path
 from desktop.services.open_vocabulary_detector import configured_paths as groundingdino_paths
 from desktop.services.ocr_service import configure_tesseract
 
@@ -54,7 +55,7 @@ def check_tesseract_runtime() -> RuntimeCheck:
 
 
 def check_yolo_runtime() -> RuntimeCheck:
-    """Inspect optional PyTorch/Ultralytics availability without downloading weights."""
+    """Check required YOLO packages and the trained local checkpoint without downloading files."""
     details: list[str] = []
     torch_present = importlib.util.find_spec("torch") is not None
     ultralytics_present = importlib.util.find_spec("ultralytics") is not None
@@ -75,7 +76,7 @@ def check_yolo_runtime() -> RuntimeCheck:
             details.append(f"Selected execution device: {execution.device}.")
         except Exception as exc:
             details.append(f"PyTorch could not initialize: {type(exc).__name__}: {exc}")
-            details.append("Check the optional runtime installation; the desktop app remains usable.")
+            details.append("Repair the required YOLO runtime with: python -m pip install -r requirements.txt")
             return RuntimeCheck(
                 name="YOLO / PyTorch",
                 installed=installed,
@@ -87,7 +88,7 @@ def check_yolo_runtime() -> RuntimeCheck:
     if not ultralytics_present:
         details.append("Ultralytics is not installed; YOLO inference is not ready.")
     if not installed:
-        details.append("No model files were downloaded automatically.")
+        details.append("Install the required YOLO runtime with: python -m pip install -r requirements.txt")
         status = "PYTORCH GPU READY; YOLO MISSING" if torch_present and execution.accelerated else "NOT INSTALLED"
         return RuntimeCheck(
             name="YOLO / PyTorch",
@@ -97,12 +98,26 @@ def check_yolo_runtime() -> RuntimeCheck:
             details=details,
         )
 
+    weights = yolo_model_path()
+    if not weights.is_file():
+        details.append(f"Trained electrical-panel checkpoint is missing: {weights}")
+        details.append("Component detection needs the trained models/panel_components.pt file. Installing Python packages alone cannot create trained model weights.")
+        details.append("Train and validate a checkpoint using docs/AI_MODEL_SETUP.md before enabling real component detections.")
+        return RuntimeCheck(
+            name="YOLO / PyTorch",
+            installed=True,
+            available=False,
+            status="MODEL MISSING",
+            details=details,
+        )
+
+    details.append(f"Trained component checkpoint: {weights}")
     if execution.accelerated:
         return RuntimeCheck(
             name="YOLO / PyTorch",
             installed=True,
             available=True,
-            status="GPU RUNTIME AVAILABLE",
+            status="GPU RUNTIME READY",
             details=details,
         )
     details.append("YOLO can use CPU mode; inference may be slower.")

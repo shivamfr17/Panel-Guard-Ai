@@ -3,3 +3,8 @@ Pillow>=10.0
 pytesseract>=0.3.13,<1
 openpyxl>=3.1,<4
 qrcode[pil]>=7.4,<9
+# Required local component-detection runtime (CPU fallback is supported).
+torch>=2.2,<3
+torchvision>=0.17,<1
+ultralytics>=8.3,<9
+opencv-python>=4.9,<5

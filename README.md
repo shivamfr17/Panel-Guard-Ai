@@ -69,7 +69,7 @@ Panel Guard AI is an inspection aid. It reports visible observations and discrep
 
 ## Easy Windows setup (recommended)
 
-After cloning the repository, double-click `START_PANEL_GUARD.bat`. It first checks the Git checkout and safely fast-forwards `main` from GitHub when there are no uncommitted local changes; it never discards local edits. It then checks for Python 3.11 or newer, attempts to install missing prerequisites with winget when available, creates or reuses `.venv`, updates `requirements.txt`, and launches the latest source. If local files have uncommitted changes, the update stops and explains why. Tesseract is optional for launching the core application; OCR will show a diagnostic when the engine or English language data is unavailable. A separately installed Windows `.exe` does not update itself: install the newest versioned Windows installer from the GitHub Actions artifact. Large optional AI model weights (YOLO, Qwen3-VL and Grounding DINO) are deliberately not downloaded automatically because they require separate hardware, storage and license checks.
+After cloning the repository, double-click `START_PANEL_GUARD.bat`. It first checks the Git checkout and safely fast-forwards `main` from GitHub when there are no uncommitted local changes; it never discards local edits. It then checks for Python 3.11 or newer, attempts to install missing prerequisites with winget when available, creates or reuses `.venv`, updates `requirements.txt`, and launches the latest source. If local files have uncommitted changes, the update stops and explains why. Tesseract is optional for launching the core application; OCR will show a diagnostic when the engine or English language data is unavailable. A separately installed Windows `.exe` does not update itself: install the newest versioned Windows installer from the GitHub Actions artifact. Large AI model weights (the trained electrical-panel YOLO checkpoint, Qwen3-VL and Grounding DINO) are not downloaded automatically because they require separate dataset, hardware, storage and license checks. PyTorch, TorchVision, Ultralytics and OpenCV are installed as required dependencies for the Components detection runtime.
 
 You can also run it from PowerShell:
 
@@ -89,7 +89,7 @@ pip install -r requirements.txt
 python -m desktop.app
 ```
 
-The desktop shell is designed to start without downloading AI models. The Python OCR wrapper is installed from `requirements.txt`. The separate **Tesseract OCR application** and English `eng` language data are required for OCR; the app searches common installation paths and checks the executable when OCR starts. See [Tesseract OCR troubleshooting](docs/TESSERACT_TROUBLESHOOTING.md).
+The desktop shell does not download model weights. The project requirements now install PyTorch, TorchVision, Ultralytics and OpenCV for the Components detection runtime, alongside the desktop packages. The trained electrical-panel checkpoint is still a separate file and must be supplied before component detection can run. The Python OCR wrapper is also installed from `requirements.txt`. The separate **Tesseract OCR application** and English `eng` language data are required for OCR; the app searches common installation paths and checks the executable when OCR starts. See [Tesseract OCR troubleshooting](docs/TESSERACT_TROUBLESHOOTING.md).
 
 OCR currently extracts visible English text, word boxes and engine confidence values. It does not identify damaged wires, verify connections or certify electrical safety. Model runtimes and weights will be installed as a separate, documented setup step.
 
@@ -195,7 +195,7 @@ The artifact is a CI testing build, not a permanent public GitHub Release. A suc
 
 ### Packaging boundary and validation status
 
-The installer bundles the desktop runtime, Python dependencies, Qt runtime and Tesseract OCR. Large optional AI model runtimes and weights (Ollama/Qwen3-VL, PyTorch/YOLO and Grounding DINO) are deliberately not bundled; they remain optional because of their size, hardware needs and separate license terms.
+The installer bundles the desktop runtime, Python dependencies, Qt runtime, Tesseract OCR, PyTorch, TorchVision, Ultralytics and OpenCV. It does not bundle the trained electrical-panel YOLO checkpoint, Ollama/Qwen3-VL weights or Grounding DINO files. Component detection therefore still needs a validated `models/panel_components.pt` checkpoint.
 
 The build also creates a SHA-256 checksum file beside the installer and uploads both files in the same artifact. After extracting the ZIP, verify the installer in PowerShell from that folder with:
 

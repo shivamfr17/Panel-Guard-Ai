@@ -47,7 +47,7 @@ or the path set by PANEL_GUARD_YOLO_MODEL.
 
 The checkpoint does not exist just because Ultralytics is installed. The repository includes a training CLI and the canonical 51-class dataset template at examples/panel_components_dataset.yaml. We still need to create and label an electrical-panel dataset, train the chosen detector, and validate per-class precision and recall on held-out photographs.
 
-Prepare the YOLO-format dataset using the folder structure documented in examples/panel_components_dataset.yaml. Install a separate PyTorch/Ultralytics training environment, then run the training CLI from the repository root with a locally available, licensed pretrained checkpoint:
+The normal project setup (`pip install -r requirements.txt` or `START_PANEL_GUARD.bat`) now installs PyTorch, TorchVision, Ultralytics and OpenCV because they are required by the Components detection feature. The Windows installer also bundles these runtime libraries. For training, use the same project environment. Prepare the YOLO-format dataset using the folder structure documented in examples/panel_components_dataset.yaml, then run the training CLI from the repository root with a locally available, licensed pretrained checkpoint:
 
     python scripts/train_component_detector.py --data examples/panel_components_dataset.yaml --model path\to\local_pretrained_yolo.pt
 
@@ -55,7 +55,7 @@ The CLI validates the dataset class names and order, trains, evaluates the valid
 
 Do not use a generic pretrained COCO checkpoint as if it recognizes the 51 electrical-panel classes. Do not claim a component is absent because YOLO did not detect it.
 
-PyTorch installation must be selected for the actual machine and model. Start with a CPU-compatible build unless a supported accelerator is confirmed. For NVIDIA acceleration, use the official PyTorch selector and match its supported CUDA build; for other hardware, check the framework's officially supported backend. Do not guess a CUDA version or install accelerator-specific packages blindly. Installing a GPU framework is optional and must never be required for the core app. The YOLO and Grounding DINO adapters both use the shared adaptive device selector: they select CUDA only after a small tensor-allocation probe succeeds, otherwise they request CPU. The diagnostics page reports PyTorch/CUDA availability even when Ultralytics is not installed; YOLO inference still requires Ultralytics and a trained local checkpoint.
+The required project install provides the standard PyTorch runtime and CPU fallback. NVIDIA acceleration is used only when the installed PyTorch build supports CUDA and the CUDA initialization probe succeeds; do not install a CUDA build or driver blindly. The YOLO and Grounding DINO adapters share the adaptive device selector. The diagnostics page checks PyTorch, Ultralytics and the trained checkpoint separately. Component detection is not ready until all three are available.
 
 ## 5. Qwen3-VL 2B through Ollama (optional)
 

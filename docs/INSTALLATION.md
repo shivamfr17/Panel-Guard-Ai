@@ -11,7 +11,7 @@ Panel Guard AI is currently maintained as a Windows desktop application. The rec
 5. Run `PanelGuardAI-Setup-0.1.1.exe` as your normal Windows user. Administrator access should not be required.
 6. Follow the setup wizard and launch **Panel Guard AI** from the Start Menu.
 
-The installer contains the desktop Python runtime, required application packages, Qt runtime and the Tesseract OCR engine used by this build. It does not bundle large optional AI runtimes or model weights.
+The installer contains the desktop Python runtime, required application packages, Qt runtime, PyTorch, TorchVision, Ultralytics YOLO and the Tesseract OCR engine used by this build. The trained electrical-panel checkpoint is a separate model file and is not currently included; component detection remains unavailable until a validated `models/panel_components.pt` checkpoint is supplied.
 
 ### Verify the installer checksum
 
@@ -56,11 +56,11 @@ The packaged Windows build includes Tesseract. For a source installation, instal
 
 The application checks common install locations and displays the detected Tesseract path/version in **Settings**. See [Tesseract troubleshooting](TESSERACT_TROUBLESHOOTING.md).
 
-## 4. Optional local AI components
+## 4. Required component-detection runtime and optional AI layers
 
-YOLO/PyTorch, Grounding DINO and Ollama/Qwen3-VL are optional. Their packages, model files, storage use and hardware needs are separate from the core installer. They are not downloaded automatically.
+The source launcher and Windows installer now install/bundle PyTorch, TorchVision and Ultralytics YOLO as required dependencies for the Components detection feature. CPU inference is supported; a compatible CUDA build may use an NVIDIA GPU. The installer does not include the trained electrical-panel checkpoint, so component detections cannot run until `models/panel_components.pt` is supplied and validated.
 
-Follow [AI model setup](AI_MODEL_SETUP.md) and run the read-only preflight before installing optional components:
+Grounding DINO and Ollama/Qwen3-VL remain optional because they require separate model files and have additional hardware/storage requirements. Follow [AI model setup](AI_MODEL_SETUP.md) for the checkpoint and optional layers. Run the read-only preflight to inspect what is ready:
 
 ```powershell
 .\scripts\check_ai_setup.ps1
