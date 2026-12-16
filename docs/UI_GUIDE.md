@@ -4,7 +4,7 @@ Panel Guard AI uses a simplified industrial workspace with four main areas: **Da
 
 ## Visual layout and navigation shell
 
-The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The default layout uses Segoe UI typography, charcoal surfaces, softly rounded grey cards and a blue welcome banner.
+The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The redesigned layout uses Segoe UI typography, dark slate surfaces, clear spacing and teal action accents.
 
 The **Dashboard** shows inspection activity and recent saved work.
 - **Documentation** opens the repository's documentation folder.
@@ -32,9 +32,9 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 
 1. **Photos** — enter an inspection name, add photographs and select the image you want to preview. The original image is preserved; marked results are shown when available.
 2. **Read labels** — run OCR on the selected photo, all photos or the full available workflow. OCR extracts visible text; its confidence score is not a probability that a label is correct.
-3. **Compare reference** — choose a CSV/Excel label list and compare the OCR output. Green means matched, red means not in the reference and orange means uncertain.
-4. **Review findings** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
-5. **Export report** — export the inspection as a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
+3. **Compare** — choose a CSV/Excel label list and compare the OCR output. Green means matched, red means not in the reference and orange means uncertain.
+4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
+5. **Report** — export the inspection as a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
 
 Use **More tools** for optional component suggestions and local visual AI. Component boxes are candidate regions, not confirmed detections. Local visual AI requires Ollama and the exact local `qwen3-vl:2b` model. These tools always require human review.
 
@@ -51,9 +51,9 @@ Use **More tools** for optional component suggestions and local visual AI. Compo
 
 ## Resume a saved inspection
 
-1. Open **History** and select the inspection, or double-click it in **Overview → Recent inspections**.
+1. Open **History** and select the inspection, or double-click it in **Dashboard → Recent inspections**.
 2. Choose **Open inspection**. Panel Guard AI restores photographs and available saved OCR, reference comparison, component suggestions, Qwen3-VL review and QC decisions without rerunning models.
-3. Continue from the numbered inspection page you need.
+3. Use the workflow bar to return to the task you need.
 
 Missing or invalid photographs/results are reported as warnings; other available photographs remain accessible. You can rename a workspace from History or by editing its name in the inspection workspace.
 
