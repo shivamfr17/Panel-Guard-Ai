@@ -70,7 +70,7 @@ button.addEventListener("click", async () => {
       failed.push(file.name + ": " + error.message);
     }
   }
-  statusBox.textContent = sent + " photo(s) sent." + (failed.length ? "\nNot sent:\n" + failed.join("\n") : "");
+  statusBox.textContent = sent + " photo(s) sent." + (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
   button.disabled = false;
 });
 </script></body></html>
@@ -189,24 +189,26 @@ class MobileTransferServer:
                     filename = _safe_filename(self.headers.get("X-File-Name", "photo.jpg"))
                     upload_dir = owner.inspection_folder / ".mobile_uploads"
                     upload_dir.mkdir(parents=True, exist_ok=True)
-                    with tempfile.NamedTemporaryFile(
-                        mode="wb", prefix="incoming_", suffix=Path(filename).suffix,
-                        dir=upload_dir, delete=False,
-                    ) as temporary:
-                        temporary_path = Path(temporary.name)
-                        remaining = length
-                        while remaining:
-                            chunk = self.rfile.read(min(64 * 1024, remaining))
-                            if not chunk:
-                                raise ValueError("The upload ended before the full image arrived.")
-                            temporary.write(chunk)
-                            remaining -= len(chunk)
+                    temporary_path = None
                     try:
+                        with tempfile.NamedTemporaryFile(
+                            mode="wb", prefix="incoming_", suffix=Path(filename).suffix,
+                            dir=upload_dir, delete=False,
+                        ) as temporary:
+                            temporary_path = Path(temporary.name)
+                            remaining = length
+                            while remaining:
+                                chunk = self.rfile.read(min(64 * 1024, remaining))
+                                if not chunk:
+                                    raise ValueError("The upload ended before the full image arrived.")
+                                temporary.write(chunk)
+                                remaining -= len(chunk)
                         saved = import_original_image(
                             temporary_path, owner.inspection_folder / "originals"
                         )
                     finally:
-                        temporary_path.unlink(missing_ok=True)
+                        if temporary_path is not None:
+                            temporary_path.unlink(missing_ok=True)
                     try:
                         add_inspection_photo(owner.inspection_id, str(saved))
                     except Exception:
