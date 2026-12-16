@@ -1,6 +1,6 @@
 # Using the Panel Guard AI desktop app
 
-Panel Guard AI is organized as a focused industrial workspace with four primary areas: **Dashboard, New inspection, History and Settings**. The dashboard prioritizes saved work and operational status. The inspection workspace keeps photographs, the selected image preview and common actions together; less frequently used model tools remain under **More tools**.
+Panel Guard AI is organized around four primary areas: **Dashboard, New inspection, History and Settings**. The New inspection landing page is for project details and photographs. Each inspection task opens as its own page, with a clear way back to the photograph workspace.
 
 ## Visual layout and navigation shell
 
@@ -21,7 +21,7 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 ## Main navigation
 
 - **Dashboard** — see saved inspection and photo counts, open a recent inspection or start a new one.
-- **New inspection** — add photographs and use the workflow actions.
+- **New inspection** — add photographs, then open OCR, comparison, review, component, visual AI or report pages.
 - **History** — search, open or rename saved inspections and export their reports.
 - **Settings** — check hardware, local OCR/AI runtime readiness and backup/restore.
 
@@ -41,7 +41,7 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 4. **Review** — run transparent quality-control rules and record whether each prompt was reviewed. These prompts are not confirmed defects.
 5. **Report** — export the inspection as a photo-first PDF or detailed JSON. Reports use analyses already saved; exporting does not rerun models.
 
-Use **More tools** for optional component suggestions and local visual AI. Component boxes are candidate regions, not confirmed detections. Local visual AI requires Ollama and the exact local `qwen3-vl:2b` model. These tools always require human review.
+Open **Component suggestions** or **Visual AI** from the New inspection landing page. Component boxes are candidate regions, not confirmed detections. Local visual AI requires Ollama and the exact local `qwen3-vl:2b` model. These tools always require human review.
 
 **Wire condition detection is not available yet.** The current project does not have a validated wire-defect model, so the interface marks this mode as planned rather than presenting OCR or general component detection as wire-damage detection.
 
