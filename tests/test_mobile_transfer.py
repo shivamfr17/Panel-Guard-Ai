@@ -71,7 +71,7 @@ def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch)
         saved_path = saved_records[0][1]
         assert Path(saved_path).suffix == ".jpg"
         assert len(received) == 1
-        assert received[0] == saved_path
+        assert str(received[0]) == saved_path
         assert Path(saved_path).is_file()
     finally:
         receiver.stop()
