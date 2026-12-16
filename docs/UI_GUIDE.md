@@ -4,13 +4,13 @@ Panel Guard AI is a local inspection tool for electrical control-panel photograp
 
 ## Home
 
-The Home screen contains four tiles in the same order as the blueprint: **Documentation**, **GitHub**, **Discord** and **Support us on Ko-Fi**. Documentation opens the project guides and GitHub opens the source repository. Discord and Ko-fi are shown but disabled until the project publishes those links.
+The Home screen uses the PDF's blue-to-charcoal background and large rounded tiles, but the tiles are real Panel Guard AI destinations: **New inspection**, **Inspection history** and **Settings**. Each tile opens its own screen. The unrelated AtlasOS links, Favorites and Profiles content are not copied.
 
 The existing left navigation still provides **Dashboard/Home**, **New inspection**, **History** and **Settings**. History opens saved inspections. Settings shows hardware/runtime readiness and backup/restore tools.
 
 ## Inspection sequence
 
-Use **New inspection** and follow the page sequence from top to bottom. The interface intentionally does not add extra metric cards or panels.
+Choose **New inspection** to open the upload screen. Each workflow step is a separate page in the same window; use **Back** and the page action at the bottom to move between screens. The full workflow is not one long scrolling page, and the layout avoids extra metric cards or decorative panels.
 
 1. **Upload image** — choose the local-device tile to select panel photographs. Choose the camera/mobile tile to display a temporary QR code and upload from a phone on the same trusted Wi-Fi network.
 2. **Image preview** — the imported photograph appears large. Use the zoom controls to inspect it. The paragraph line below the image displays extracted text when it is available. Choose **Scan for defects** to run available local visual suggestions, or **Compare with reference** to continue to reference checking.
@@ -22,7 +22,7 @@ Use **New inspection** and follow the page sequence from top to bottom. The inte
 8. **All text values** — read the extracted labels and saved inspection findings in the text area.
 9. **PDF report** — choose **make a pdf report** to create the photo-first inspection report from saved evidence.
 
-For the automated comparison, upload the reference photo and CSV, then return to **Compare with reference** in the image-preview section. The comparison action runs OCR and reference matching for the imported photographs.
+For automated comparison, upload the reference photo and CSV on the **Reference inspection** page, then choose **Compare with reference** at the bottom of that page. The app opens the processing screen and runs OCR and reference matching for the imported photographs.
 
 ## Phone photo transfer
 

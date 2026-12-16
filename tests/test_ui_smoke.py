@@ -28,16 +28,19 @@ def test_workspace_pages_fit_viewport_without_horizontal_scrolling(monkeypatch, 
         window.show()
         qapp.processEvents()
 
-        for index in range(window.pages.count()):
+        # The inspection workflow is a stack of independent pages, not a
+        # page wrapped in a vertically scrolling workflow canvas.
+        inspection_page = window.pages.widget(1)
+        assert isinstance(inspection_page, main_window.NewInspectionPage)
+        assert isinstance(inspection_page.blueprint_stack, main_window.QStackedWidget)
+        assert inspection_page.blueprint_stack.count() == 9
+        assert inspection_page.width() <= window.pages.width() + 1
+
+        for index in (0, 2, 3):
             scroll_area = window.pages.widget(index)
+            assert isinstance(scroll_area, main_window.QScrollArea)
             assert scroll_area.horizontalScrollBarPolicy() == Qt.ScrollBarPolicy.ScrollBarAlwaysOff
             assert scroll_area.horizontalScrollBar().maximum() == 0
-            assert scroll_area.widget().sizePolicy().horizontalPolicy() == (
-                main_window.QSizePolicy.Policy.Ignored
-            )
-
-        inspection_scroll = window.pages.widget(1)
-        assert inspection_scroll.widget().width() <= inspection_scroll.viewport().width() + 1
     finally:
         window.close()
         qapp.processEvents()
@@ -88,13 +91,14 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
             not page.feature_tabs.tabIcon(index).isNull()
             for index in range(page.feature_tabs.count())
         )
-        assert len(window.dashboard_page.home_tiles) == 4
-        assert "Documentation" in window.dashboard_page.home_tiles[0].text()
-        assert "GitHub" in window.dashboard_page.home_tiles[1].text()
+        assert len(window.dashboard_page.home_tiles) == 3
+        assert "New inspection" in window.dashboard_page.home_tiles[0].text()
+        assert "Inspection history" in window.dashboard_page.home_tiles[1].text()
+        assert "Settings" in window.dashboard_page.home_tiles[2].text()
         assert page.add_button.icon().isNull()
         assert page.phone_button.icon().isNull()
         assert page.component_button.text() == "Scan for defects"
-        assert page.reference_photo_button.text() == "upload photo"
+        assert page.reference_photo_button.text() == "Upload photo"
         assert page.reference_button.text() == "upload csv file"
         assert page.export_pdf_button.text() == "make a pdf report"
 
@@ -157,7 +161,7 @@ def test_icon_assets_exist_and_render_as_svg_pixmaps(qapp):
         )
 
 
-def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp):
+def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp):
     from desktop.app import main_window
 
     window = _build_window(monkeypatch, main_window)
@@ -166,6 +170,7 @@ def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp
         assert window.windowTitle() == "Panel Guard AI"
         assert window.minimumWidth() == 980
         assert window.minimumHeight() == 640
+
         expected_pages = (
             window.dashboard_page,
             window.new_inspection_page,
@@ -173,10 +178,15 @@ def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp
             window.hardware_page,
         )
         for index, expected_page in enumerate(expected_pages):
-            scroll_area = window.pages.widget(index)
-            assert isinstance(scroll_area, main_window.QScrollArea)
-            assert scroll_area.widgetResizable()
-            assert scroll_area.widget() is expected_page
+            page_container = window.pages.widget(index)
+            if index == 1:
+                assert page_container is expected_page
+                assert isinstance(page_container, main_window.NewInspectionPage)
+            else:
+                assert isinstance(page_container, main_window.QScrollArea)
+                assert page_container.widgetResizable()
+                assert page_container.widget() is expected_page
+
         assert window.dashboard_page is not None
         assert window.new_inspection_page is not None
         assert window.history_page is not None
@@ -190,18 +200,16 @@ def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp
         assert "font-size: 10pt" in window.styleSheet()
         assert "font-size: 19pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
-        assert window.dashboard_page.recent_table.columnCount() == 6
 
         page = window.new_inspection_page
         assert page.phone_button.text() == "Upload image\nfrom camera / mobile photo\nShow QR code"
-        assert page.reference_photo_button.text() == "upload photo"
+        assert page.reference_photo_button.text() == "Upload photo"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
-        assert isinstance(page.workflow_scroll, main_window.QScrollArea)
-        assert page.workflow_scroll.widgetResizable()
-        assert page.workflow_scroll.widget() is page.workflow_canvas
+        assert isinstance(page.blueprint_stack, main_window.QStackedWidget)
+        assert page.blueprint_stack.count() == 9
+        assert page.blueprint_scroll is None
         assert page.workflow_scroll.isHidden()
-        assert isinstance(page.blueprint_scroll, main_window.QScrollArea)
         assert set(page._blueprint_sections) == {
             "upload", "preview", "defects", "defect_details", "reference",
             "processing", "results", "text_values", "report",
@@ -216,25 +224,28 @@ def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp
         assert page.processing_progress is not None
         assert page.advanced_tools.count() == 3
 
-        page.workflow_buttons["Upload photo"].click()
-        assert page.feature_tabs.currentIndex() == 0
-        page.workflow_buttons["Read all text"].click()
-        assert page.feature_tabs.currentIndex() == 1
-        page.workflow_buttons["Scan for defects"].click()
-        assert page.feature_tabs.currentIndex() == 6
-        page.workflow_buttons["Compare with reference"].click()
-        assert page.feature_tabs.currentIndex() == 2
-        page.workflow_buttons["Results"].click()
-        assert page.feature_tabs.currentIndex() == 7
-        page.workflow_buttons["PDF report"].click()
-        assert page.feature_tabs.currentIndex() == 8
+        workflow_destinations = (
+            ("Upload photo", 0, "upload"),
+            ("Read all text", 1, "preview"),
+            ("Scan for defects", 6, "defects"),
+            ("Compare with reference", 2, "reference"),
+            ("Results", 7, "results"),
+            ("PDF report", 8, "report"),
+        )
+        for label, tab_index, page_key in workflow_destinations:
+            page.workflow_buttons[label].click()
+            assert page.feature_tabs.currentIndex() == tab_index
+            assert page.blueprint_stack.currentWidget() is page._blueprint_sections[page_key]
 
         page.advanced_tools.setCurrentIndex(1)
         assert page.feature_tabs.currentIndex() == 4
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["defects"]
         assert page.advanced_tools.currentIndex() == 0
         page.advanced_tools.setCurrentIndex(2)
         assert page.feature_tabs.currentIndex() == 5
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["text_values"]
         assert page.advanced_tools.currentIndex() == 0
+
         assert [page.feature_tabs.tabText(i) for i in range(9)] == [
             "01  Photos", "02  OCR", "03  Reference", "04  Review",
             "05  Components", "06  Visual AI", "07  Wire defects",
@@ -260,6 +271,10 @@ def test_main_window_uses_pdf_photo_first_continuous_workspace(monkeypatch, qapp
         assert not page.export_json_button.isEnabled()
         assert page.original_preview_button.isCheckable()
         assert page.marked_preview_button.isCheckable()
+
+        page._focus_blueprint_section("defects")
+        page._navigate_blueprint_page("defects", -1)
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
     finally:
         window.close()
         qapp.processEvents()

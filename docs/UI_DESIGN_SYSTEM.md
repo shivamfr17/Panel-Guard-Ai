@@ -4,13 +4,13 @@ This document is the implementation reference for the screen layout in the suppl
 
 ## Home
 
-The Home screen follows page 1: a blue upper background fading into a charcoal lower area; the title "Home"; four equal tiles in this order: Documentation, GitHub, Discord and Support us on Ko-Fi; then Favorites on the left and Profiles on the right. The Favorites area shows the empty-state sentence from the reference. Discord and Ko-fi remain unavailable until real project links are configured.
+The Home screen uses the page 1 blue upper gradient fading into charcoal, the title "Home" and large rounded tiles. Use only real Panel Guard AI destinations: New inspection, Inspection history and Settings. Do not copy the unrelated AtlasOS documentation/community tiles or the Favorites/Profiles placeholders.
 
 ## Inspection appearance
 
 The inspection workspace uses a white background, black text and the muted blue-grey fill `#CBD3DC` for the large upload and image areas. Upload and image areas have rounded corners. Keep the layout open and plain: do not add metric cards, summary cards, extra panels, decorative containers, extra boxes, side-by-side analytics, tabs or feature dashboards to the PDF workflow.
 
-The existing application navigation, History and Settings remain available outside the inspection content. The inspection content itself is one continuous vertical sequence, in the exact order below.
+The existing application navigation, History and Settings remain available outside the inspection content. Each inspection step below must be a separate screen in a QStackedWidget, not a continuous vertical canvas. Do not wrap the inspection stack in an outer QScrollArea. Use a compact Back control and a contextual next/action control to move between screens; scrolling is allowed only inside image zoom/pan areas and text viewers when their content needs it.
 
 ## Required inspection sequence
 
