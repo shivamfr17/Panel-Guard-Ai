@@ -49,7 +49,14 @@ def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch)
 
         with urllib.request.urlopen(url) as response:
             assert response.status == 200
-            assert b"Send photos to Panel Guard AI" in response.read()
+            page = response.read()
+            assert b"Send photos to Panel Guard AI" in page
+            assert b'id="photos" type="file"' in page
+            assert b'class="picker" for="photos"' in page
+            assert b"Choose photos" in page
+            assert b'id="send" type="button" disabled' in page
+            assert b'accept="image/*" multiple' in page
+            assert b"picker.addEventListener(\"change\"" in page
 
         request = urllib.request.Request(
             base + "/upload",
