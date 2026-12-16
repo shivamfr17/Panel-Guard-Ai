@@ -59,6 +59,7 @@ from desktop.services.sqlite_store import (
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.services.component_pipeline import scan_components
+from desktop.services.component_detector import configured_model_path
 from desktop.services.inspection_verdict import build_verdict, verdict_text
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
@@ -1006,19 +1007,40 @@ class HardwareDiagnosticsPage(QWidget):
         )
         ready_count = 0
         ai_details = []
+        yolo_path = configured_model_path()
         for key, label, check in optional:
             if check is None:
                 update_status_pill(self.ai_badges[key], f"{label} · NOT CHECKED", "neutral")
                 ai_details.append(f"{label}: not checked")
                 continue
+            if key == "yolo":
+                # A working PyTorch/Ultralytics runtime is not the same as a trained
+                # electrical-panel checkpoint. Never label YOLO ready without weights.
+                if not check.available:
+                    badge_text, badge_tone = "YOLO · RUNTIME NOT READY", status_tone(check.status)
+                elif yolo_path.is_file():
+                    badge_text, badge_tone = "YOLO · CHECKPOINT FOUND", "warning"
+                else:
+                    badge_text, badge_tone = "YOLO · WEIGHTS MISSING", "warning"
+                update_status_pill(self.ai_badges[key], badge_text, badge_tone)
+                ai_details.append(
+                    f"YOLO runtime: {check.status}; trained checkpoint: "
+                    f"{'found, class map checked at inference' if yolo_path.is_file() else 'missing'} ({yolo_path})"
+                )
+                continue
+
             ready_count += int(bool(check.available))
             short = "READY" if check.available else (
                 "ERROR" if "FAILED" in check.status or "ERROR" in check.status else "NOT READY"
             )
-            update_status_pill(self.ai_badges[key], f"{label} · {short}", status_tone(check.status))
+            update_status_pill(
+                self.ai_badges[key], f"{label} · {short}",
+                "ready" if check.available else status_tone(check.status),
+            )
             ai_details.append(f"{label}: {check.status}")
-        ai_state = "ALL READY" if ready_count == 3 else f"{ready_count}/3 READY" if ready_count else "OPTIONAL"
-        self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 3 else "warning")
+
+        ai_state = f"{ready_count}/2 OPTIONAL READY" if ready_count else "OPTIONAL"
+        self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 2 else "warning")
         self.diagnostics_updated.emit(report, checks)
         self.details.setPlainText("\n".join(lines))
 
