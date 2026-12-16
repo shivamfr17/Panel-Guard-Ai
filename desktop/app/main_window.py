@@ -1188,6 +1188,7 @@ class AboutPage(QWidget):
 
 class NewInspectionPage(QWidget):
     mobile_photo_received = Signal(str, str)
+    breadcrumb_changed = Signal(str)
 
     def __init__(self) -> None:
         super().__init__()
@@ -1807,8 +1808,22 @@ class NewInspectionPage(QWidget):
         self._on_feature_page_changed(0)
 
     def _on_feature_page_changed(self, index: int) -> None:
-        """Show the project setup only on the photo landing page."""
+        """Show setup only on the photo landing page and keep the global breadcrumb in sync."""
         self.photos_overview.setVisible(index == 0)
+        labels = (
+            "NEW INSPECTION",
+            "OCR WORKBENCH",
+            "REFERENCE COMPARISON",
+            "REVIEW FINDINGS",
+            "COMPONENT SUGGESTIONS",
+            "VISUAL AI",
+            "REPORTS",
+        )
+        section = labels[index] if 0 <= index < len(labels) else "NEW INSPECTION"
+        breadcrumb = "WORKSPACE  /  NEW INSPECTION"
+        if index > 0:
+            breadcrumb += "  /  " + section
+        self.breadcrumb_changed.emit(breadcrumb)
 
     @staticmethod
     def _read_saved_json(path: Path) -> dict | None:
@@ -3446,6 +3461,7 @@ class MainWindow(QMainWindow):
         root_layout.addWidget(self.sidebar)
         root_layout.addWidget(content_host, 1)
         self.setCentralWidget(root)
+        self.new_inspection_page.breadcrumb_changed.connect(self.topbar_title.setText)
 
         self._navigation_history = []
         telemetry = QFrame()
@@ -3541,6 +3557,10 @@ class MainWindow(QMainWindow):
         self.pages.setCurrentIndex(index)
         titles = ["DASHBOARD", "NEW INSPECTION", "INSPECTION HISTORY", "GENERAL CONFIGURATION"]
         self.topbar_title.setText("WORKSPACE  /  " + titles[index])
+        if index == 1:
+            self.new_inspection_page._on_feature_page_changed(
+                self.new_inspection_page.feature_tabs.currentIndex()
+            )
         for page_index, button in self.nav_buttons.items():
             button.setChecked(page_index == index)
         if index == 0:
