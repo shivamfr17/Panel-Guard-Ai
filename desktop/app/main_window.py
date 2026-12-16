@@ -1133,14 +1133,15 @@ class NewInspectionPage(QWidget):
             title_label = QLabel(title)
             title_label.setObjectName("page_title")
             page_header.addWidget(title_label, 1)
-            back_button = QPushButton("←  Back to photos")
-            back_button.setObjectName("secondary")
-            back_button.setMinimumHeight(36)
-            back_button.clicked.connect(
-                lambda _checked=False: self.feature_tabs.setCurrentIndex(0)
-            )
-            self.feature_back_buttons.append(back_button)
-            page_header.addWidget(back_button, 0, Qt.AlignmentFlag.AlignVCenter)
+            if title != "Photographs":
+                back_button = QPushButton("←  Back to photos")
+                back_button.setObjectName("secondary")
+                back_button.setMinimumHeight(36)
+                back_button.clicked.connect(
+                    lambda _checked=False: self.feature_tabs.setCurrentIndex(0)
+                )
+                self.feature_back_buttons.append(back_button)
+                page_header.addWidget(back_button, 0, Qt.AlignmentFlag.AlignVCenter)
             page_layout.addLayout(page_header)
 
             subtitle = QLabel(description)
@@ -1507,6 +1508,7 @@ class NewInspectionPage(QWidget):
         tools_layout.addWidget(self.wire_mode_button)
         tools_layout.addStretch(1)
 
+        self.photo_workspace = photo_workspace
         photo_workspace.addWidget(tools_panel)
         photo_workspace.setStretchFactor(0, 1)
         photo_workspace.setStretchFactor(1, 3)
@@ -1515,6 +1517,12 @@ class NewInspectionPage(QWidget):
 
         self.feature_tabs.tabBar().setVisible(False)
         root.addWidget(self.feature_tabs, 1)
+
+        self.info_label = QLabel("")
+        self.info_label.setObjectName("muted")
+        self.info_label.setWordWrap(True)
+        self.info_label.setMaximumHeight(28)
+        root.addWidget(self.info_label)
 
         self.feature_tabs.currentChanged.connect(self._on_feature_page_changed)
         self._on_feature_page_changed(0)
