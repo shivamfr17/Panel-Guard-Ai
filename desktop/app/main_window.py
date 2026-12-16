@@ -2400,6 +2400,11 @@ class NewInspectionPage(QWidget):
         self.ocr_text_by_image[image_key] = payload["text"]
         self.ocr_html_by_image[image_key] = render_ocr_result_html(payload)
         self.results.setHtml(self.ocr_html_by_image[image_key])
+        self._invalidate_saved_review(image_key, clear_comparison=True)
+        self.comparison_results.setHtml(
+            "<html><body><p>OCR text was edited. Re-run reference comparison to refresh results.</p></body></html>"
+        )
+        self._display_qc_review(image_key, None)
         self._ocr_edits_dirty = False
         self.save_ocr_edits_button.setEnabled(False)
         self.info_label.setText("OCR corrections saved. Reference comparison can now use the edited readings.")
@@ -3212,9 +3217,22 @@ class NewInspectionPage(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
+        # Resize the photo preview without rebuilding OCR rows; this preserves unsaved inline edits.
         current = self.file_list.currentItem()
-        if current is not None:
-            self.show_preview(current)
+        if current is None:
+            return
+        image_path = Path(str(current.data(Qt.ItemDataRole.UserRole) or ""))
+        overlay = (
+            self.inspection_folder / "results" / f"{image_path.stem}_comparison_overlay.png"
+            if self.inspection_folder is not None else None
+        )
+        display = overlay if self.preview_mode == "marked" and overlay and overlay.is_file() else image_path
+        pixmap = QPixmap(str(display))
+        if not pixmap.isNull():
+            self.preview.setPixmap(pixmap.scaled(
+                self.preview.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
 
 
 class MainWindow(QMainWindow):
