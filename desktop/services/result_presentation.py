@@ -1,31 +1,34 @@
 from __future__ import annotations
 
+import json
 from html import escape
 from pathlib import Path
 from statistics import mean
 from typing import Any
 
+from desktop.services.reference_compare import normalize_label
+
 
 STYLES = """
-/* These HTML fragments are rendered inside the application's dark QTextEdit panes. */
-body { font-family: 'Segoe UI', Arial, sans-serif; color: #E8EDF3; background-color: #303030; font-size: 11.5pt; line-height: 1.55; margin: 10px; }
-h2 { color: #FFFFFF; font-size: 19pt; line-height: 1.3; margin: 4px 0 8px 0; }
-h3 { color: #DCE7F5; font-size: 13pt; margin: 12px 0 6px; }
-p { color: #E1E7ED; margin: 5px 0 10px 0; }
-.muted { color: #BBC6D2; }
-.note { color: #E5EFFB; background: #29394B; border-left: 4px solid #78AEEB; padding: 9px 11px; margin: 10px 0; }
-.warning { color: #FFF0D0; background: #453821; border-left: 4px solid #E5B354; padding: 9px 11px; margin: 10px 0; }
-.metric { color: #F2F5F8; background: #3B424B; border: 1px solid #596471; padding: 8px 9px; }
-.metric-value { color: #FFFFFF; font-size: 19pt; font-weight: bold; }
-.metric-label { color: #C4CFDB; font-size: 9.5pt; }
-table { color: #E8EDF3; background-color: #343B44; border-collapse: collapse; width: 100%; margin-top: 8px; }
-th { background: #46515D; color: #FFFFFF; font-weight: bold; text-align: left; }
-th, td { color: #E8EDF3; border-bottom: 1px solid #59636F; padding: 7px 8px; vertical-align: top; }
+/* These HTML fragments are rendered in the application's dark result panes. */
+body { font-family: 'Segoe UI', Arial, sans-serif; color: #E5EAF0; background-color: #1C2026; font-size: 10.5pt; line-height: 1.5; margin: 10px; }
+h2 { color: #F3F6F8; font-size: 18pt; line-height: 1.3; margin: 4px 0 8px 0; }
+h3 { color: #D5DFEA; font-size: 12.5pt; margin: 12px 0 6px; }
+p { color: #D0D7DF; margin: 5px 0 10px 0; }
+.muted { color: #A6B0BB; }
+.note { color: #D8E7F7; background: #243449; border-left: 4px solid #438FEA; padding: 9px 11px; margin: 10px 0; }
+.warning { color: #FFE9BD; background: #3A3020; border-left: 4px solid #D69B32; padding: 9px 11px; margin: 10px 0; }
+.metric { color: #E5EAF0; background: #282D35; border: 1px solid #424A55; padding: 8px 9px; }
+.metric-value { color: #F6F8FA; font-size: 18pt; font-weight: bold; }
+.metric-label { color: #AFBAC5; font-size: 9pt; }
+table { color: #E5EAF0; background-color: #22272E; border-collapse: collapse; width: 100%; margin-top: 8px; }
+th { background: #30363F; color: #F1F4F7; font-weight: bold; text-align: left; }
+th, td { color: #DCE2E8; border-bottom: 1px solid #414852; padding: 7px 8px; vertical-align: top; }
 td, th, p, li, .note, .warning { word-wrap: break-word; }
-.good { color: #82D6A8; font-weight: bold; }
-.review { color: #F0C36D; font-weight: bold; }
-.bad { color: #FF918A; font-weight: bold; }
-.small { color: #BBC6D2; font-size: 10pt; }
+.good { color: #72D49B; font-weight: bold; }
+.review { color: #F0BD5B; font-weight: bold; }
+.bad { color: #FF8585; font-weight: bold; }
+.small { color: #A6B0BB; font-size: 9.5pt; }
 """
 
 
@@ -116,13 +119,57 @@ def render_ocr_result_html(result: dict) -> str:
         "not the probability that the text is correct. Check every important wire or device label "
         "against the original photograph. OCR does not verify wiring, connectivity or electrical safety.</div>"
     )
-    engine = result.get("engine_version")
-    if engine:
-        body += "<p class='small'>OCR engine: Tesseract " + escape(str(engine)) + "</p>"
     return _document("Text found in this photograph", "Read the extracted lines and verify important labels on the image.", body)
 
 
-def render_comparison_result_html(report: dict, report_path: str | Path | None = None) -> str:
+def _ocr_line_positions(ocr_result_path: str | Path | None) -> dict[str, list[tuple[str, str]]]:
+    """Return OCR line text and pixel bounds indexed by normalized line text."""
+    if not ocr_result_path:
+        return {}
+    try:
+        payload = json.loads(Path(ocr_result_path).read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError):
+        return {}
+    words = payload.get("words") if isinstance(payload, dict) else None
+    if not isinstance(words, list):
+        return {}
+
+    grouped: dict[tuple, list[dict]] = {}
+    for word in words:
+        if not isinstance(word, dict) or not str(word.get("text", "")).strip():
+            continue
+        key = (word.get("block", 0), word.get("paragraph", 0), word.get("line", 0))
+        grouped.setdefault(key, []).append(word)
+
+    positions: dict[str, list[tuple[str, str]]] = {}
+    for line_words in grouped.values():
+        text = " ".join(str(word.get("text", "")).strip() for word in line_words).strip()
+        boxes = []
+        for word in line_words:
+            box = word.get("box") or {}
+            try:
+                x, y = int(box["x"]), int(box["y"])
+                width, height = int(box["width"]), int(box["height"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if width > 0 and height > 0:
+                boxes.append((x, y, x + width, y + height))
+        if not text or not boxes:
+            continue
+        left = min(box[0] for box in boxes)
+        top = min(box[1] for box in boxes)
+        right = max(box[2] for box in boxes)
+        bottom = max(box[3] for box in boxes)
+        coordinates = f"x {left}, y {top}, w {right - left}, h {bottom - top} px"
+        positions.setdefault(normalize_label(text), []).append((text, coordinates))
+    return positions
+
+
+def render_comparison_result_html(
+    report: dict,
+    report_path: str | Path | None = None,
+    ocr_result_path: str | Path | None = None,
+) -> str:
     """Show a short, plain-language result and explain each colour."""
     summary = report.get("summary") or {}
     expected = int(summary.get("expected_count", 0) or 0)
@@ -148,13 +195,37 @@ def render_comparison_result_html(report: dict, report_path: str | Path | None =
         "<span class='review'>Orange</span> = OCR reading is uncertain and needs a person to check it.</p>"
     )
 
+    line_positions = _ocr_line_positions(ocr_result_path)
     rows = report.get("results") or []
     if rows:
-        body += "<h3>Expected labels</h3><table><tr><th>Label in your file</th><th>Result</th><th>What to do</th></tr>"
+        body += "<h3>Expected labels</h3><table><tr><th>Label in your file</th><th>Result</th><th>Text and image coordinates</th><th>What to do</th></tr>"
         for row in rows:
             found = str(row.get("status", "")) == "MATCHED"
-            label = "MATCHED — found in photo text" if found else "CHECK — not read clearly"
+            label = "MATCHED � found in photo text" if found else "CHECK � not read clearly"
             css = "good" if found else "review"
+            matched_positions = []
+            for detail in row.get("ocr_line_details") or []:
+                if not isinstance(detail, dict):
+                    continue
+                box = detail.get("box") or {}
+                try:
+                    coordinates = (
+                        f"x {int(box['x'])}, y {int(box['y'])}, "
+                        f"w {int(box['width'])}, h {int(box['height'])} px"
+                    )
+                except (KeyError, TypeError, ValueError):
+                    continue
+                matched_positions.append((str(detail.get("text") or ""), coordinates))
+            if not matched_positions:
+                for line in row.get("ocr_lines") or []:
+                    matched_positions.extend(line_positions.get(normalize_label(line), []))
+            if matched_positions:
+                evidence = "<br>".join(
+                    escape(text) + "<br><span class='small'>" + escape(coordinates) + "</span>"
+                    for text, coordinates in matched_positions
+                )
+            else:
+                evidence = "<span class='muted'>No OCR box available</span>"
             action = (
                 "Confirm the printed label on the photograph."
                 if found else
@@ -163,7 +234,7 @@ def render_comparison_result_html(report: dict, report_path: str | Path | None =
             body += (
                 "<tr><td><b>" + escape(str(row.get("expected_label", "")))
                 + "</b></td><td class='" + css + "'>" + escape(label)
-                + "</td><td>" + escape(action) + "</td></tr>"
+                + "</td><td>" + evidence + "</td><td>" + escape(action) + "</td></tr>"
             )
         body += "</table>"
     else:
@@ -171,9 +242,33 @@ def render_comparison_result_html(report: dict, report_path: str | Path | None =
 
     extras = report.get("unmatched_ocr_lines") or []
     if extras:
-        body += "<h3>Text read but not listed in your reference</h3><ul>"
-        body += "".join("<li><span class='bad'>" + escape(str(value)) + "</span></li>" for value in extras)
-        body += "</ul>"
+        body += "<h3>Text read but not listed in your reference</h3><table><tr><th>Text</th><th>Image coordinates</th></tr>"
+        for value in extras:
+            positions = [
+                detail for detail in report.get("unmatched_ocr_line_details") or []
+                if isinstance(detail, dict)
+                and normalize_label(detail.get("text")) == normalize_label(value)
+            ]
+            coordinate_values = []
+            for detail in positions:
+                box = detail.get("box") or {}
+                try:
+                    coordinate_values.append(
+                        f"x {int(box['x'])}, y {int(box['y'])}, "
+                        f"w {int(box['width'])}, h {int(box['height'])} px"
+                    )
+                except (KeyError, TypeError, ValueError):
+                    continue
+            if not coordinate_values:
+                coordinate_values = [item[1] for item in line_positions.get(normalize_label(value), [])]
+            coordinates = "<br>".join(escape(item) for item in coordinate_values)
+            if not coordinates:
+                coordinates = "<span class='muted'>No OCR box available</span>"
+            body += (
+                "<tr><td><span class='bad'>" + escape(str(value)) + "</span></td><td>"
+                + coordinates + "</td></tr>"
+            )
+        body += "</table>"
         body += "<p class='muted'>These may be device labels, headings or OCR mistakes. Check the photograph before deciding.</p>"
 
     body += (
@@ -207,23 +302,33 @@ def render_component_result_html(
             "small, hidden, blurred or unfamiliar parts in this photograph.</div>"
         )
     else:
-        body += "<table><tr><th>Suggested component</th><th>Model phrase</th><th>Model score</th><th>Next step</th></tr>"
-        for item in proposals:
+        body += "<table><tr><th>ID</th><th>Suggested component</th><th>Model phrase</th><th>Model score</th><th>Image coordinates (x1, y1, x2, y2)</th><th>Next step</th></tr>"
+        for index, item in enumerate(proposals, start=1):
             if isinstance(item, dict):
                 name = item.get("display_name", "Unknown component")
-                phrase = item.get("predicted_phrase") or item.get("class_name") or detector_name or "—"
+                phrase = item.get("predicted_phrase") or item.get("class_name") or detector_name or "�"
                 confidence = item.get("confidence")
+                coordinates = [item.get(key) for key in ("x1", "y1", "x2", "y2")]
             else:
                 name = getattr(item, "display_name", "Unknown component")
-                phrase = getattr(item, "predicted_phrase", "") or getattr(item, "class_name", "") or detector_name or "—"
+                phrase = getattr(item, "predicted_phrase", "") or getattr(item, "class_name", "") or detector_name or "�"
                 confidence = getattr(item, "confidence", None)
+                coordinates = [getattr(item, key, None) for key in ("x1", "y1", "x2", "y2")]
             try:
                 score_text = f"{float(confidence) * 100:.0f} / 100"
             except (TypeError, ValueError):
                 score_text = "Not available"
+            if all(value is not None for value in coordinates):
+                try:
+                    coordinate_text = ", ".join(f"{float(value):.0f}" for value in coordinates)
+                except (TypeError, ValueError):
+                    coordinate_text = "Not available"
+            else:
+                coordinate_text = "Not available"
             body += (
-                "<tr><td><b>" + escape(str(name)) + "</b></td><td>" + escape(str(phrase))
-                + "</td><td>" + escape(score_text)
+                "<tr><td><b>S" + f"{index:03d}" + "</b></td><td><b>" + escape(str(name))
+                + "</b></td><td>" + escape(str(phrase)) + "</td><td>" + escape(score_text)
+                + "</td><td>" + escape(coordinate_text)
                 + "</td><td class='review'>Confirm on photo</td></tr>"
             )
         body += "</table>"

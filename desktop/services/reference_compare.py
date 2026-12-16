@@ -104,6 +104,54 @@ def _ocr_lines(payload: dict) -> list[str]:
     return [line.strip() for line in str(text).splitlines() if line.strip()]
 
 
+def _ocr_line_details(payload: dict) -> list[dict]:
+    """Group OCR words into display lines with image pixel bounds."""
+    words = payload.get("words")
+    if not isinstance(words, list):
+        return []
+    grouped: dict[tuple, list[dict]] = {}
+    order: list[tuple] = []
+    for word in words:
+        if not isinstance(word, dict) or not str(word.get("text", "")).strip():
+            continue
+        key = (word.get("block", 0), word.get("paragraph", 0), word.get("line", 0))
+        if key not in grouped:
+            grouped[key] = []
+            order.append(key)
+        grouped[key].append(word)
+
+    details = []
+    for key in order:
+        line_words = grouped[key]
+        text = " ".join(str(word.get("text", "")).strip() for word in line_words).strip()
+        boxes = []
+        for word in line_words:
+            box = word.get("box") or {}
+            try:
+                x, y = int(box["x"]), int(box["y"])
+                width, height = int(box["width"]), int(box["height"])
+            except (KeyError, TypeError, ValueError):
+                continue
+            if width > 0 and height > 0:
+                boxes.append((x, y, x + width, y + height))
+        if not text or not boxes:
+            continue
+        left = min(box[0] for box in boxes)
+        top = min(box[1] for box in boxes)
+        right = max(box[2] for box in boxes)
+        bottom = max(box[3] for box in boxes)
+        details.append({
+            "text": text,
+            "box": {
+                "x": left,
+                "y": top,
+                "width": right - left,
+                "height": bottom - top,
+            },
+        })
+    return details
+
+
 def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Path) -> dict:
     """Exact normalized line matching; non-matches are review prompts, never defect claims."""
     ocr_path = Path(ocr_json_path)
@@ -120,6 +168,10 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
     expected = load_reference_labels(reference_file)
     reference_digest = hashlib.sha256(reference_file.read_bytes()).hexdigest()
     lines = _ocr_lines(payload)
+    line_details = _ocr_line_details(payload)
+    details_by_label: dict[str, list[dict]] = {}
+    for detail in line_details:
+        details_by_label.setdefault(normalize_label(detail["text"]), []).append(detail)
     observed = [line for line in lines if normalize_label(line)]
 
     results = []
@@ -148,10 +200,19 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             "expected_label": item["label"],
             "status": status,
             "ocr_lines": matches,
+            "ocr_line_details": [
+                detail
+                for line in matches
+                for detail in details_by_label.get(normalize_label(line), [])
+            ],
             "note": note,
         })
 
     unmatched = [line for line in observed if line not in matched_lines]
+    unmatched_details = [
+        detail for line in unmatched
+        for detail in details_by_label.get(normalize_label(line), [])
+    ]
     return {
         "schema_version": 1,
         "comparison_method": "complete normalized label token match within OCR lines (case and whitespace ignored)",
@@ -166,6 +227,7 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
         },
         "results": results,
         "unmatched_ocr_lines": unmatched,
+        "unmatched_ocr_line_details": unmatched_details,
         "limitations": [
             "A not-found OCR label is a review prompt, not proof that a wire or component is missing.",
             "Matching OCR text does not prove physical identity, terminal connectivity, continuity or electrical safety.",
