@@ -70,11 +70,13 @@ def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch)
         assert saved_records[0][0] == "inspection-test"
         saved_path = saved_records[0][1]
         assert Path(saved_path).suffix == ".jpg"
+        assert "cabinet-front" in Path(saved_path).name
         assert len(received) == 1
         assert str(received[0]) == saved_path
         assert Path(saved_path).is_file()
     finally:
         receiver.stop()
+    assert receiver.httpd is None
 
 
 def test_mobile_receiver_rejects_invalid_token_and_unsupported_file(tmp_path, monkeypatch):
