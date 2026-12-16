@@ -88,6 +88,7 @@ from desktop.services.vision_review import (
     vision_review_file_path,
 )
 from desktop.services.backup_restore import create_backup, restore_backup
+from desktop.services.mobile_transfer import MobileTransferServer
 
 
 @lru_cache(maxsize=96)
@@ -1086,6 +1087,8 @@ class AboutPage(QWidget):
 
 
 class NewInspectionPage(QWidget):
+    mobile_photo_received = Signal(str)
+
     def __init__(self) -> None:
         super().__init__()
         self.setMinimumWidth(0)
@@ -1109,6 +1112,9 @@ class NewInspectionPage(QWidget):
         self._busy_button = None
         self._normal_button_text = ""
         self.preview_mode = "marked"
+        self._mobile_receiver = None
+        self.mobile_transfer_status = None
+        self.mobile_photo_received.connect(self._register_mobile_photo)
 
         root = QVBoxLayout(self)
         root.setContentsMargins(18, 16, 18, 14)
@@ -1241,8 +1247,14 @@ class NewInspectionPage(QWidget):
         self.add_button = QPushButton("Add photographs")
         set_button_icon(self.add_button, "image-plus")
         self.add_button.clicked.connect(self.add_photographs)
+        self.phone_button = QPushButton("Send from phone")
+        set_button_icon(self.phone_button, "upload")
+        self.phone_button.setObjectName("secondary")
+        self.phone_button.setToolTip("Scan a QR code on your phone and transfer photos over the same Wi-Fi network.")
+        self.phone_button.clicked.connect(self.connect_phone)
         photo_layout.addWidget(self.file_list, 1)
         photo_layout.addWidget(self.add_button)
+        photo_layout.addWidget(self.phone_button)
         photo_workspace.addWidget(photo_panel)
 
         preview_panel, preview_layout = make_panel(
@@ -1719,6 +1731,146 @@ class NewInspectionPage(QWidget):
         self.current_inspection_title = title
         self.info_label.setText(f"Inspection name saved: {title}")
 
+    def _ensure_inspection_workspace(self) -> bool:
+        if self.inspection_folder is not None:
+            return True
+        new_folder = None
+        try:
+            new_folder = create_inspection_folder()
+            title = self.title_input.text().strip()
+            if not title:
+                title = f"Inspection {new_folder.name[-6:]}"
+            create_inspection(new_folder.name, str(new_folder), title=title)
+        except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+            if new_folder is not None:
+                try:
+                    new_folder.rmdir()
+                except OSError:
+                    pass
+            self.inspection_folder = None
+            QMessageBox.critical(
+                self, "Could not create inspection",
+                "The local workspace could not be created. Check available storage "
+                "and folder permissions, then try again.\\n\\n"
+                f"{type(exc).__name__}: {exc}",
+            )
+            return False
+
+        self.inspection_folder = new_folder
+        self.current_inspection_title = title
+        self.active_inspection_id = new_folder.name
+        self.title_input.setText(title)
+        if self._pending_reference_source is not None:
+            try:
+                self._attach_reference_to_workspace()
+            except (OSError, RuntimeError, ValueError) as exc:
+                self.reference_path = None
+                self.reference_label.setText("Reference could not be saved")
+                QMessageBox.warning(
+                    self, "Reference was not saved",
+                    "The inspection was created, but the reference could not be copied. "
+                    "Choose it again.\\n\\n" f"{exc}",
+                )
+        return True
+
+    def _register_mobile_photo(self, saved_path: str) -> None:
+        path = Path(saved_path)
+        if not path.is_file():
+            return
+        item = QListWidgetItem(path.name)
+        item.setData(Qt.ItemDataRole.UserRole, str(path))
+        self.file_list.addItem(item)
+        self._update_photo_state()
+        if self.file_list.currentRow() < 0:
+            self.file_list.setCurrentItem(item)
+        if self.mobile_transfer_status is not None:
+            self.mobile_transfer_status.setText(
+                f"Received {path.name}\\nYou can send more photos or close this window."
+            )
+        self.info_label.setText(f"Received photo from phone: {path.name}")
+
+    def connect_phone(self) -> None:
+        if not self._ensure_inspection_workspace():
+            return
+        try:
+            import io
+            import qrcode
+
+            receiver = MobileTransferServer(
+                self.active_inspection_id or self.inspection_folder.name,
+                self.inspection_folder,
+                on_photo=lambda path: self.mobile_photo_received.emit(str(path)),
+            )
+            url = receiver.start()
+            qr_image = qrcode.make(url)
+            image_buffer = io.BytesIO()
+            qr_image.save(image_buffer, format="PNG")
+            qr_pixmap = QPixmap()
+            if not qr_pixmap.loadFromData(image_buffer.getvalue(), "PNG"):
+                raise RuntimeError("The QR code could not be displayed.")
+        except Exception as exc:
+            try:
+                receiver.stop()
+            except (UnboundLocalError, AttributeError):
+                pass
+            QMessageBox.warning(self, "Phone connection unavailable", str(exc))
+            return
+
+        self._mobile_receiver = receiver
+        dialog = QDialog(self)
+        dialog.setWindowTitle("Connect your phone")
+        dialog.setMinimumWidth(440)
+        dialog_layout = QVBoxLayout(dialog)
+        heading = QLabel("Scan to send photos")
+        heading.setObjectName("section_title")
+        heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        dialog_layout.addWidget(heading)
+        qr_label = QLabel()
+        qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        qr_label.setPixmap(qr_pixmap.scaled(
+            280, 280, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        ))
+        dialog_layout.addWidget(qr_label)
+        instructions = QLabel(
+            "1. Connect your phone and PC to the same Wi-Fi.\\n"
+            "2. Scan this QR code with your phone camera.\\n"
+            "3. Select photos in the page that opens and tap Send."
+        )
+        instructions.setWordWrap(True)
+        instructions.setObjectName("muted")
+        dialog_layout.addWidget(instructions)
+        url_label = QLabel(url)
+        url_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        url_label.setWordWrap(True)
+        url_label.setObjectName("muted")
+        dialog_layout.addWidget(url_label)
+        copy_button = QPushButton("Copy phone link")
+        copy_button.setObjectName("secondary")
+        copy_button.clicked.connect(lambda: QApplication.clipboard().setText(url))
+        dialog_layout.addWidget(copy_button)
+        self.mobile_transfer_status = QLabel(
+            "Waiting for your phone…\\nThe receiver closes when you close this window."
+        )
+        self.mobile_transfer_status.setWordWrap(True)
+        self.mobile_transfer_status.setObjectName("muted")
+        dialog_layout.addWidget(self.mobile_transfer_status)
+        warning = QLabel(
+            "Use only a trusted private Wi-Fi network. The temporary link gives access to this inspection while this window is open."
+        )
+        warning.setWordWrap(True)
+        warning.setStyleSheet("color: #E5B76C;")
+        dialog_layout.addWidget(warning)
+        close_button = QPushButton("Stop connection")
+        close_button.clicked.connect(dialog.accept)
+        dialog_layout.addWidget(close_button)
+        try:
+            dialog.exec()
+        finally:
+            receiver.stop()
+            self._mobile_receiver = None
+            self.mobile_transfer_status = None
+
     def add_photographs(self) -> None:
         paths, _ = QFileDialog.getOpenFileNames(
             self, "Select panel photographs", "",
@@ -1727,47 +1879,8 @@ class NewInspectionPage(QWidget):
         if not paths:
             return
 
-        if self.inspection_folder is None:
-            new_folder = None
-            try:
-                new_folder = create_inspection_folder()
-                title = self.title_input.text().strip()
-                if not title:
-                    title = f"Inspection {new_folder.name[-6:]}"
-                create_inspection(new_folder.name, str(new_folder), title=title)
-            except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
-                # Only remove the folder if it is still empty. Never delete user files.
-                if new_folder is not None:
-                    try:
-                        new_folder.rmdir()
-                    except OSError:
-                        pass
-                self.inspection_folder = None
-                QMessageBox.critical(
-                    self,
-                    "Could not create inspection",
-                    "The local workspace could not be created. Check available storage "
-                    "and folder permissions, then try again.\\n\\n"
-                    f"{type(exc).__name__}: {exc}",
-                )
-                return
-
-            self.inspection_folder = new_folder
-            self.current_inspection_title = title
-            self.active_inspection_id = new_folder.name
-            self.title_input.setText(title)
-            if self._pending_reference_source is not None:
-                try:
-                    self._attach_reference_to_workspace()
-                except (OSError, RuntimeError, ValueError) as exc:
-                    self.reference_path = None
-                    self.reference_label.setText("Reference could not be saved")
-                    QMessageBox.warning(
-                        self, "Reference was not saved",
-                        "The photographs can still be imported, but the reference could "
-                        "not be copied into this inspection. Choose it again.\\n\\n"
-                        f"{exc}",
-                    )
+        if self.inspection_folder is None and not self._ensure_inspection_workspace():
+            return
 
         imported, errors = 0, []
         for source in paths:
