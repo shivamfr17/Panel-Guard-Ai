@@ -2561,7 +2561,7 @@ class NewInspectionPage(QWidget):
         self.preview_add_button.clicked.connect(self.add_photographs)
 
         self.preview_phone_button = QPushButton("Send from phone")
-        set_button_icon(self.preview_phone_button, "smartphone", 18)
+        set_button_icon(self.preview_phone_button, "camera", 18)
         self.preview_phone_button.setObjectName("secondary")
         self.preview_phone_button.setToolTip("Receive more photographs from a phone using a temporary QR code.")
         self.preview_phone_button.clicked.connect(self.connect_phone)
