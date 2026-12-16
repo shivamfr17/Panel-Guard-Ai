@@ -1288,36 +1288,153 @@ class NewInspectionPage(QWidget):
         tab = self.feature_tabs.addTab(photos_page, "01  Photos")
         self.feature_tabs.setTabIcon(tab, app_icon("image", 18))
 
-        # 2. OCR: one task, one result area.
+        # 2. OCR workbench: single-row actions, evidence viewport and editable text grid.
         ocr_page, ocr_layout = feature_page(
-            "Read text (OCR)", "Extract visible text from the selected photograph, or process every photograph."
+            "OCR workbench", "Review extracted panel labels against the source photograph."
         )
-        self.ocr_button = QPushButton("Read selected photo")
-        set_button_icon(self.ocr_button, "scan-text")
+        ocr_toolbar = QHBoxLayout()
+        ocr_toolbar.setSpacing(6)
+        self.ocr_button = QPushButton("Run OCR")
+        set_button_icon(self.ocr_button, "scan-text", 16)
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
-        self.batch_ocr_button = QPushButton("Read all photos")
-        set_button_icon(self.batch_ocr_button, "images")
+        self.batch_ocr_button = QPushButton("Run All")
         self.batch_ocr_button.setObjectName("secondary")
+        set_button_icon(self.batch_ocr_button, "images", 16)
         self.batch_ocr_button.setToolTip("Run OCR on every imported photograph.")
         self.batch_ocr_button.setEnabled(False)
         self.batch_ocr_button.clicked.connect(self.run_batch_ocr)
-        self.full_batch_button = QPushButton("Process entire inspection")
-        set_button_icon(self.full_batch_button, "clipboard-check")
-        self.full_batch_button.setToolTip("Run OCR, reference comparison when configured, and QC across every photo.")
+        self.full_batch_button = QPushButton("Full Pipeline")
+        self.full_batch_button.setObjectName("secondary")
+        set_button_icon(self.full_batch_button, "clipboard-check", 16)
+        self.full_batch_button.setToolTip("Run OCR, approved-reference comparison and QC for all photos.")
         self.full_batch_button.clicked.connect(self.run_full_batch_inspection)
         self.full_batch_button.setEnabled(False)
-        add_feature_action(ocr_layout, self.ocr_button, "Reads text and saves word positions and OCR confidence.")
-        add_feature_action(ocr_layout, self.batch_ocr_button, "Use this when you want OCR on every imported photograph.")
-        add_feature_action(ocr_layout, self.full_batch_button, "Runs the complete available workflow for all photographs.")
+        for action in (self.ocr_button, self.batch_ocr_button, self.full_batch_button):
+            action.setMinimumHeight(34)
+            ocr_toolbar.addWidget(action)
+        ocr_toolbar.addStretch(1)
+        self.ocr_engine_label = status_pill("Tesseract · Local", "ready")
+        ocr_toolbar.addWidget(self.ocr_engine_label)
+        ocr_layout.addLayout(ocr_toolbar)
+
+        ocr_splitter = QSplitter(Qt.Orientation.Horizontal)
+        ocr_splitter.setChildrenCollapsible(False)
+
+        evidence_panel, evidence_layout = make_panel(
+            "Panel image", "OCR boxes are drawn on a derived copy. The imported original is unchanged."
+        )
+        evidence_header = QHBoxLayout()
+        self.ocr_image_name = QLabel("No photograph selected")
+        self.ocr_image_name.setObjectName("mono")
+        evidence_header.addWidget(self.ocr_image_name, 1)
+        self.ocr_zoom_combo = QComboBox()
+        self.ocr_zoom_combo.addItems(["50%", "75%", "100%", "125%", "150%", "200%"])
+        self.ocr_zoom_combo.setCurrentText("100%")
+        self.ocr_zoom_combo.setMaximumWidth(90)
+        self.ocr_zoom_combo.currentTextChanged.connect(self._apply_ocr_zoom)
+        evidence_header.addWidget(QLabel("ZOOM"))
+        evidence_header.addWidget(self.ocr_zoom_combo)
+        evidence_layout.addLayout(evidence_header)
+        self.ocr_image_scroll = QScrollArea()
+        self.ocr_image_scroll.setWidgetResizable(False)
+        self.ocr_image_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.ocr_image_scroll.setMinimumSize(0, 260)
+        self.ocr_image_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.ocr_image_view = QLabel("Select a photograph and run OCR.")
+        self.ocr_image_view.setObjectName("preview_frame")
+        self.ocr_image_view.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.ocr_image_view.setMinimumSize(480, 280)
+        self.ocr_image_view.setSizePolicy(
+            QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed
+        )
+        self.ocr_image_scroll.setWidget(self.ocr_image_view)
+        evidence_layout.addWidget(self.ocr_image_scroll, 1)
+
+        thumbnails_header = QHBoxLayout()
+        thumbnails_header.addWidget(QLabel("PHOTO STRIP"))
+        self.ocr_thumbnail_count = QLabel("0 photos")
+        self.ocr_thumbnail_count.setObjectName("mono")
+        thumbnails_header.addStretch(1)
+        thumbnails_header.addWidget(self.ocr_thumbnail_count)
+        evidence_layout.addLayout(thumbnails_header)
+        self.ocr_thumbnail_strip = QListWidget()
+        self.ocr_thumbnail_strip.setViewMode(QListView.ViewMode.IconMode)
+        self.ocr_thumbnail_strip.setFlow(QListView.Flow.LeftToRight)
+        self.ocr_thumbnail_strip.setWrapping(False)
+        self.ocr_thumbnail_strip.setMovement(QListView.Movement.Static)
+        self.ocr_thumbnail_strip.setIconSize(QSize(84, 52))
+        self.ocr_thumbnail_strip.setGridSize(QSize(112, 82))
+        self.ocr_thumbnail_strip.setFixedHeight(96)
+        self.ocr_thumbnail_strip.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.ocr_thumbnail_strip.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.ocr_thumbnail_strip.itemClicked.connect(self._select_ocr_thumbnail)
+        evidence_layout.addWidget(self.ocr_thumbnail_strip)
+        ocr_splitter.addWidget(evidence_panel)
+
+        text_panel, text_layout = make_panel(
+            "Extracted text", "Edit OCR readings before comparing them with an approved reference."
+        )
+        result_actions = QHBoxLayout()
+        self.save_ocr_edits_button = QPushButton("Save edits")
+        self.save_ocr_edits_button.setObjectName("secondary")
+        set_button_icon(self.save_ocr_edits_button, "check", 15)
+        self.save_ocr_edits_button.setEnabled(False)
+        self.save_ocr_edits_button.clicked.connect(self.save_ocr_edits)
+        self.copy_ocr_button = QPushButton("Copy")
+        self.copy_ocr_button.setObjectName("secondary")
+        set_button_icon(self.copy_ocr_button, "copy", 15)
+        self.copy_ocr_button.setEnabled(False)
+        self.copy_ocr_button.clicked.connect(self.copy_ocr_text)
+        self.export_ocr_button = QPushButton("Export CSV")
+        self.export_ocr_button.setObjectName("secondary")
+        set_button_icon(self.export_ocr_button, "download", 15)
+        self.export_ocr_button.setEnabled(False)
+        self.export_ocr_button.clicked.connect(self.export_ocr_csv)
+        result_actions.addWidget(self.save_ocr_edits_button)
+        result_actions.addWidget(self.copy_ocr_button)
+        result_actions.addWidget(self.export_ocr_button)
+        text_layout.addLayout(result_actions)
+
+        self.ocr_words_table = QTableWidget(0, 6)
+        self.ocr_words_table.setMinimumWidth(0)
+        self.ocr_words_table.setHorizontalHeaderLabels(
+            ["TEXT", "CONFIDENCE", "X", "Y", "W", "H"]
+        )
+        self.ocr_words_table.verticalHeader().setVisible(False)
+        self.ocr_words_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.ocr_words_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.ocr_words_table.setEditTriggers(
+            QAbstractItemView.EditTrigger.DoubleClicked
+            | QAbstractItemView.EditTrigger.EditKeyPressed
+        )
+        self.ocr_words_table.setAlternatingRowColors(True)
+        self.ocr_words_table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.Stretch
+        )
+        for column in range(1, 6):
+            self.ocr_words_table.horizontalHeader().setSectionResizeMode(
+                column, QHeaderView.ResizeMode.ResizeToContents
+            )
+        self.ocr_words_table.itemChanged.connect(self._mark_ocr_edits_dirty)
+        text_layout.addWidget(self.ocr_words_table, 1)
+        self.ocr_table_note = QLabel(
+            "Confidence is Tesseract's engine score, not the probability that a reading is correct."
+        )
+        self.ocr_table_note.setObjectName("panel_hint")
+        self.ocr_table_note.setWordWrap(True)
+        text_layout.addWidget(self.ocr_table_note)
+        ocr_splitter.addWidget(text_panel)
+        ocr_splitter.setStretchFactor(0, 3)
+        ocr_splitter.setStretchFactor(1, 2)
+        ocr_splitter.setSizes([660, 440])
+        ocr_layout.addWidget(ocr_splitter, 1)
+
+        # Retain the legacy HTML output for compatibility with saved-result workflows;
+        # the visible OCR results are rendered in the editable workbench table above.
         self.results = QTextEdit()
-        self.results.setMinimumWidth(0)
-        self.results.setLineWrapMode(QTextEdit.LineWrapMode.WidgetWidth)
         self.results.setReadOnly(True)
-        self.results.setPlaceholderText("OCR results will appear here after you run text recognition.")
-        ocr_results_panel, ocr_results_layout = make_panel("Extracted text", "Results for the selected photograph.")
-        ocr_results_layout.addWidget(self.results)
-        ocr_layout.addWidget(ocr_results_panel, 1)
+        self.results.hide()
         tab = self.feature_tabs.addTab(ocr_page, "02  OCR")
         self.feature_tabs.setTabIcon(tab, app_icon("scan-text", 18))
 
