@@ -2158,6 +2158,226 @@ class NewInspectionPage(QWidget):
         self.reference_button.setEnabled(True)
         self._update_photo_state()
 
+    def _refresh_ocr_thumbnails(self) -> None:
+        """Rebuild the compact photo strip from original local images."""
+        if not hasattr(self, "ocr_thumbnail_strip"):
+            return
+        self.ocr_thumbnail_strip.blockSignals(True)
+        self.ocr_thumbnail_strip.clear()
+        for index in range(self.file_list.count()):
+            photo = self.file_list.item(index)
+            path = str(photo.data(Qt.ItemDataRole.UserRole) or "")
+            pixmap = QPixmap(path)
+            if pixmap.isNull():
+                continue
+            icon = QIcon(pixmap.scaled(
+                QSize(84, 52), Qt.AspectRatioMode.KeepAspectRatio,
+                Qt.TransformationMode.SmoothTransformation,
+            ))
+            thumb = QListWidgetItem(icon, Path(path).name)
+            thumb.setData(Qt.ItemDataRole.UserRole, path)
+            thumb.setToolTip(path)
+            self.ocr_thumbnail_strip.addItem(thumb)
+        self.ocr_thumbnail_count.setText(f"{self.file_list.count()} photos")
+        current_path = self._current_image_key()
+        for index in range(self.ocr_thumbnail_strip.count()):
+            if self.ocr_thumbnail_strip.item(index).data(Qt.ItemDataRole.UserRole) == current_path:
+                self.ocr_thumbnail_strip.setCurrentRow(index)
+                break
+        self.ocr_thumbnail_strip.blockSignals(False)
+
+    def _select_ocr_thumbnail(self, item) -> None:
+        path = str(item.data(Qt.ItemDataRole.UserRole) or "")
+        for index in range(self.file_list.count()):
+            current = self.file_list.item(index)
+            if str(current.data(Qt.ItemDataRole.UserRole) or "") == path:
+                self.file_list.setCurrentRow(index)
+                return
+
+    def _apply_ocr_zoom(self, zoom_text: str) -> None:
+        if self._ocr_workbench_pixmap.isNull():
+            return
+        try:
+            factor = max(0.5, min(2.0, float(zoom_text.rstrip("%")) / 100.0))
+        except ValueError:
+            factor = 1.0
+        width = max(1, int(self._ocr_workbench_pixmap.width() * factor))
+        height = max(1, int(self._ocr_workbench_pixmap.height() * factor))
+        scaled = self._ocr_workbench_pixmap.scaled(
+            width, height, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.SmoothTransformation,
+        )
+        self.ocr_image_view.setFixedSize(scaled.size())
+        self.ocr_image_view.setPixmap(scaled)
+
+    def _refresh_ocr_workbench(self, image_key: str | None) -> None:
+        """Load the selected photo's OCR boxes and editable word rows."""
+        self._ocr_edits_dirty = False
+        self.ocr_words_table.blockSignals(True)
+        self.ocr_words_table.setRowCount(0)
+        self._ocr_workbench_pixmap = QPixmap()
+        if not image_key:
+            self.ocr_image_name.setText("NO PHOTOGRAPH")
+            self.ocr_image_view.setPixmap(QPixmap())
+            self.ocr_image_view.setText("Select a photograph to view OCR evidence.")
+            self.ocr_image_view.setFixedSize(480, 280)
+            self.ocr_words_table.blockSignals(False)
+            self.save_ocr_edits_button.setEnabled(False)
+            self.copy_ocr_button.setEnabled(False)
+            self.export_ocr_button.setEnabled(False)
+            return
+
+        source_path = Path(image_key)
+        json_path = self.ocr_results_by_image.get(image_key)
+        if json_path is None and self.inspection_folder is not None:
+            candidate = self.inspection_folder / "results" / f"{source_path.stem}_ocr.json"
+            json_path = str(candidate) if candidate.is_file() else None
+
+        payload = self._read_saved_json(Path(str(json_path))) if json_path else None
+        annotated = (
+            self.inspection_folder / "results" / f"{source_path.stem}_ocr_annotated.png"
+            if self.inspection_folder is not None else None
+        )
+        image_to_show = annotated if annotated and annotated.is_file() else source_path
+        self._ocr_workbench_pixmap = QPixmap(str(image_to_show))
+        self.ocr_image_name.setText(
+            f"{source_path.name}  ·  " + ("OCR BOX OVERLAY" if annotated and annotated.is_file() and payload else "SOURCE IMAGE")
+        )
+        if self._ocr_workbench_pixmap.isNull():
+            self.ocr_image_view.setPixmap(QPixmap())
+            self.ocr_image_view.setText("Image preview unavailable")
+            self.ocr_image_view.setFixedSize(480, 280)
+        else:
+            self._apply_ocr_zoom(self.ocr_zoom_combo.currentText())
+
+        words = payload.get("words", []) if isinstance(payload, dict) else []
+        for row_index, word in enumerate(words):
+            self.ocr_words_table.insertRow(row_index)
+            text_item = QTableWidgetItem(str(word.get("text", "")))
+            text_item.setData(Qt.ItemDataRole.UserRole, row_index)
+            confidence = float(word.get("confidence", 0) or 0)
+            confidence_text = QTableWidgetItem(f"{confidence:.1f}%")
+            tone = "ready" if confidence >= 80 else "warning" if confidence >= 50 else "error"
+            colour = {
+                "ready": QColor("#DCFCE7"),
+                "warning": QColor("#FEF3C7"),
+                "error": QColor("#FEE2E2"),
+            }[tone]
+            confidence_text.setBackground(colour)
+            confidence_text.setForeground(QColor("#334155"))
+            confidence_text.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+            box = word.get("box", {}) if isinstance(word, dict) else {}
+            coordinates = (
+                box.get("x", 0), box.get("y", 0),
+                box.get("width", 0), box.get("height", 0),
+            )
+            self.ocr_words_table.setItem(row_index, 0, text_item)
+            self.ocr_words_table.setItem(row_index, 1, confidence_text)
+            for column, value in enumerate(coordinates, start=2):
+                coordinate_item = QTableWidgetItem(str(value))
+                coordinate_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                coordinate_item.setData(Qt.ItemDataRole.FontRole, QFont("Consolas", 8))
+                self.ocr_words_table.setItem(row_index, column, coordinate_item)
+
+        self.ocr_words_table.blockSignals(False)
+        self.save_ocr_edits_button.setEnabled(False)
+        has_words = bool(words)
+        self.copy_ocr_button.setEnabled(has_words)
+        self.export_ocr_button.setEnabled(has_words)
+        self.ocr_table_note.setText(
+            f"{len(words)} text regions · {payload.get('engine', 'Tesseract') if payload else 'Tesseract'}"
+            " · Confidence is an engine score, not a probability."
+            if payload else "No saved OCR result for this photograph. Run OCR to extract text."
+        )
+
+    def _mark_ocr_edits_dirty(self, item) -> None:
+        if self._ocr_loading_table or item.column() != 0:
+            return
+        self._ocr_edits_dirty = True
+        self.save_ocr_edits_button.setEnabled(True)
+
+    def save_ocr_edits(self) -> None:
+        image_key = self._current_image_key()
+        if not image_key:
+            return
+        json_path = self.ocr_results_by_image.get(image_key)
+        if not json_path or not Path(json_path).is_file():
+            QMessageBox.information(self, "OCR result unavailable", "Run OCR on this photograph before saving edits.")
+            return
+        payload = self._read_saved_json(Path(json_path))
+        if not isinstance(payload, dict) or not isinstance(payload.get("words"), list):
+            QMessageBox.warning(self, "OCR result unavailable", "The saved OCR result could not be read.")
+            return
+        for row in range(self.ocr_words_table.rowCount()):
+            text_item = self.ocr_words_table.item(row, 0)
+            if text_item is None:
+                continue
+            word_index = text_item.data(Qt.ItemDataRole.UserRole)
+            if isinstance(word_index, int) and 0 <= word_index < len(payload["words"]):
+                payload["words"][word_index]["text"] = text_item.text().strip()
+
+        line_groups = {}
+        for word in payload["words"]:
+            key = (
+                word.get("block", 0),
+                word.get("paragraph", 0),
+                word.get("line", 0),
+            )
+            line_groups.setdefault(key, []).append(str(word.get("text", "")).strip())
+        payload["text"] = "\n".join(
+            " ".join(value for value in values if value)
+            for values in line_groups.values()
+        )
+        try:
+            Path(json_path).write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8"
+            )
+        except OSError as exc:
+            QMessageBox.warning(self, "Could not save OCR edits", str(exc))
+            return
+        self.ocr_text_by_image[image_key] = payload["text"]
+        self.ocr_html_by_image[image_key] = render_ocr_result_html(payload)
+        self.results.setHtml(self.ocr_html_by_image[image_key])
+        self._ocr_edits_dirty = False
+        self.save_ocr_edits_button.setEnabled(False)
+        self.info_label.setText("OCR corrections saved. Reference comparison can now use the edited readings.")
+
+    def copy_ocr_text(self) -> None:
+        values = []
+        for row in range(self.ocr_words_table.rowCount()):
+            item = self.ocr_words_table.item(row, 0)
+            if item and item.text().strip():
+                values.append(item.text().strip())
+        QApplication.clipboard().setText(" ".join(values))
+        self.info_label.setText(f"Copied {len(values)} OCR text region(s) to the clipboard.")
+
+    def export_ocr_csv(self) -> None:
+        image_key = self._current_image_key()
+        if not image_key or self.ocr_words_table.rowCount() == 0:
+            return
+        default_name = Path(image_key).stem + "_ocr.csv"
+        path, _ = QFileDialog.getSaveFileName(
+            self, "Export OCR rows", str(Path.home() / default_name), "CSV file (*.csv)"
+        )
+        if not path:
+            return
+        if not path.lower().endswith(".csv"):
+            path += ".csv"
+        try:
+            with open(path, "w", newline="", encoding="utf-8-sig") as handle:
+                writer = csv.writer(handle)
+                writer.writerow(["text", "confidence_percent", "x", "y", "width", "height"])
+                for row in range(self.ocr_words_table.rowCount()):
+                    writer.writerow([
+                        self.ocr_words_table.item(row, column).text()
+                        if self.ocr_words_table.item(row, column) else ""
+                        for column in range(6)
+                    ])
+        except OSError as exc:
+            QMessageBox.warning(self, "OCR export failed", str(exc))
+            return
+        self.info_label.setText(f"OCR rows exported: {Path(path).name}")
+
     def _invalidate_saved_review(self, image_key: str, *, clear_comparison: bool = False) -> None:
         """Remove derived QC output; old reviewer decisions remain fingerprinted in the audit store."""
         if self.inspection_folder is None:
@@ -2854,6 +3074,7 @@ class NewInspectionPage(QWidget):
             self.vision_results.clear()
             self._display_vision_review(None, None)
             self._display_qc_review(None, None)
+            self._refresh_ocr_workbench(None)
             self._update_photo_state()
             return
 
@@ -2924,6 +3145,7 @@ class NewInspectionPage(QWidget):
             except (OSError, ValueError) as exc:
                 self.qc_review_summary.setText(f"Saved QC review could not be loaded: {exc}")
         self._display_qc_review(image_key, qc_payload)
+        self._refresh_ocr_workbench(image_key)
         self._update_photo_state()
 
     def resizeEvent(self, event) -> None:
