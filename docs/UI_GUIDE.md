@@ -1,14 +1,19 @@
 # Using the Panel Guard AI desktop app
 
-Panel Guard AI uses a simplified industrial workspace with four main areas: **Dashboard, New inspection, History and Settings**. The inspection screen has a short workflow bar for the common tasks. Optional model-assisted tools stay under **More tools** so they do not crowd the main workflow.
+Panel Guard AI is a local engineering inspection workbench. It uses a dark navy navigation rail, a light workspace canvas, white evidence panels and compact controls. OCR, reference comparison, quality review, wire-defect review, results and reports are kept in separate workflow pages.
 
 ## Visual layout and navigation shell
 
-The desktop shell follows a Windows utility-tool layout: a compact icon rail on the left, a top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail can expand to show navigation labels. The redesigned layout uses Segoe UI typography, graphite surfaces, restrained blue actions and simple line icons.
+- The left navigation rail is dark slate and opens at 202 px with labelled Dashboard, New inspection, History and Settings destinations. It can collapse to a 58 px icon rail.
+- The workspace background is light grey (`#F1F5F9`); cards, tables and photo workspaces use white surfaces and subtle slate borders.
+- Teal (`#0D9488`) is reserved for primary actions. Green, amber and red are used only for clearly labelled status states.
+- The top bar shows the current workspace breadcrumb and a global search field for inspection IDs, names and dates.
+- The bottom telemetry strip shows local engine, CPU, GPU and database state. Hardware detection does not, by itself, mean a particular AI model is ready.
+- Typography uses Segoe UI for interface text and a monospace face for inspection IDs, timestamps, coordinates and hardware diagnostics.
 
-The **Dashboard** gives a short entry point to a new inspection, saved inspection counts and recent work.
+The Dashboard is an operations overview: saved inspections, photographs, work needing review, local processing status and a recent-inspection table with explicit Open actions. Its workflow guide is collapsed by default.
 
-The Settings page uses stacked configuration cards for inspection-data backup/restore, system diagnostics and optional local AI components. The diagnostic details remain available below the cards.
+The Settings page uses compact hardware/runtime status cards for CPU, GPU, Tesseract OCR and optional AI models. Detailed diagnostics are available separately, alongside safe backup and restore controls.
 
 ## Main navigation
 
