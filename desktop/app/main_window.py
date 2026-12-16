@@ -218,6 +218,7 @@ QScrollBar::handle:horizontal { background: #CBD5E1; min-width: 28px; border-rad
 QProgressBar { background: #E2E8F0; color: #334155; border: 1px solid #CBD5E1; border-radius: 5px; min-height: 14px; text-align: center; font-size: 8.5pt; }
 QProgressBar::chunk { background: #0D9488; border-radius: 4px; }
 QFrame#workflow_card { background: #FFFFFF; border: 1px solid #CBD5E1; border-radius: 8px; }
+QWidget#workflow_page { background: #FFFFFF; }
 QLabel#workflow_meta { color: #475569; font-size: 8.5pt; font-weight: 650; }
 """
 
@@ -1973,6 +1974,7 @@ class NewInspectionPage(QWidget):
             card_layout.setContentsMargins(6, 4, 6, 4)
             card_layout.setSpacing(0)
             page.setParent(card)
+            page.setObjectName("workflow_page")
             page.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
             page_layout = page.layout()
             if page_layout is not None:
@@ -3871,6 +3873,14 @@ class MainWindow(QMainWindow):
         self.telemetry_cpu.setText(f"CPU  ·  {report.processors} LOGICAL CORES")
         self.telemetry_gpu.setText(
             "GPU  ·  ADAPTER DETECTED" if report.graphics_adapters else "GPU  ·  CPU FALLBACK"
+        )
+        self.new_inspection_page.processing_cpu_label.setText(
+            f"CPU · {report.processors} LOGICAL CORES · FALLBACK AVAILABLE"
+        )
+        self.new_inspection_page.processing_gpu_label.setText(
+            "GPU · ADAPTER DETECTED · MODEL ACCELERATION OPTIONAL"
+            if report.graphics_adapters
+            else "GPU · NOT DETECTED · CPU FALLBACK"
         )
         self.telemetry_database.setText("LOCAL DB  ·  CONNECTED")
 
