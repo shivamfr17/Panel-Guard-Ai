@@ -97,7 +97,7 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
             for index in range(page.feature_tabs.count())
         )
         for button in (
-            page.add_button, page.original_preview_button, page.marked_preview_button,
+            page.add_button, page.phone_button, page.original_preview_button, page.marked_preview_button,
             page.ocr_button, page.batch_ocr_button, page.full_batch_button,
             page.reference_button, page.compare_button, page.qc_button,
             page.qc_mark_reviewed_button, page.qc_reopen_button,
@@ -201,6 +201,7 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.dashboard_page.recent_table.columnCount() == 3
 
         page = window.new_inspection_page
+        assert page.phone_button.text() == "Send from phone"
         assert page.feature_tabs.count() == 7
         assert page.feature_tabs.tabBar().isHidden()
         assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Report"}
