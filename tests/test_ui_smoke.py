@@ -121,7 +121,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert window.dashboard_page.home_workflow_panel.height() == 176
         assert page.add_button.icon().isNull()
         assert page.phone_button.icon().isNull()
-        assert page.component_button.text() == "Suggest components"
+        assert page.component_button.text() == "Detect components (YOLO first)"
         assert page.component_button.parentWidget() is page._blueprint_sections["defects"]
         assert page.ocr_button.text() == "Read text (OCR)"
         assert page.ocr_button.parentWidget().objectName() == "preview_ocr_card"
@@ -231,7 +231,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert "Segoe UI" in window.styleSheet()
 
         page = window.new_inspection_page
-        assert page.phone_button.text() == "Upload image\nfrom camera / mobile photo\nShow QR code"
+        assert page.phone_button.text() == "Send from phone\nScan a QR code\nSame Wi-Fi network"
         assert page.reference_photo_button.text() == "Upload photo"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
@@ -291,7 +291,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert not page.qc_mark_reviewed_button.isEnabled()
         assert not page.qc_reopen_button.isEnabled()
         assert page.qc_review_table.columnCount() == 4
-        assert page.component_button.text() == "Suggest components"
+        assert page.component_button.text() == "Detect components (YOLO first)"
         assert "Qwen3-VL" in page.vision_button.text()
         assert not page.vision_observation_selector.isEnabled()
         assert not page.vision_confirm_button.isEnabled()
