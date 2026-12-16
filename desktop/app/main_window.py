@@ -133,79 +133,79 @@ def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
 
 
 APP_STYLE = """
-QMainWindow, QWidget#root { background: #202832; color: #EAF0F5; }
+QMainWindow, QWidget#root { background: #F3F6F8; color: #172B38; }
 QWidget { font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 10.5pt; }
-QFrame#navigation_rail { background: #18212B; border-right: 1px solid #34414D; }
-QFrame#topbar { background: #1D2732; border-bottom: 1px solid #34414D; }
-QFrame#brand_mark { background: #246FE5; border: none; border-radius: 7px; }
+QFrame#navigation_rail { background: #102637; border-right: 1px solid #243E50; }
+QFrame#topbar { background: #FFFFFF; border-bottom: 1px solid #DCE5EA; }
+QFrame#brand_mark { background: #1769C2; border: none; border-radius: 7px; }
 QLabel#brand_initials { color: #FFFFFF; font-size: 14pt; font-weight: 800; }
-QLabel#brand { color: #F8F8F8; font-size: 11.5pt; font-weight: 650; }
-QLabel#brand_sub { color: #A9A9A9; font-size: 8.5pt; letter-spacing: 0.8px; }
-QLabel#topbar_title { color: #F5F5F5; font-size: 11.5pt; font-weight: 600; }
-QLabel#topbar_hint { color: #A2A2A2; font-size: 9pt; }
-QPushButton#topbar_icon { background: transparent; color: #D8D8D8; border: none; border-radius: 7px; padding: 5px; min-width: 34px; min-height: 34px; font-size: 14pt; }
-QPushButton#topbar_icon:hover { background: #3B3B3B; }
-QLineEdit#global_search { background: #363636; color: #F2F2F2; border: 1px solid #464646; border-radius: 8px; padding: 8px 13px; min-height: 28px; font-size: 10pt; }
-QLineEdit#global_search:focus { border: 1px solid #8C8C8C; background: #3B3B3B; }
-QPushButton#nav_icon_button { background: transparent; color: #C8C8C8; border: 1px solid transparent; border-radius: 8px; text-align: center; padding: 5px; min-width: 38px; max-width: 42px; min-height: 38px; max-height: 42px; font-size: 15pt; }
-QPushButton#nav_icon_button:hover { background: #393939; color: #FFFFFF; }
-QPushButton#nav_icon_button:checked { background: #414141; color: #B8A8FF; border-left: 3px solid #A899F5; }
-QPushButton#nav_text_button { background: transparent; color: #C8C8C8; border: 1px solid transparent; border-radius: 8px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 10pt; }
-QPushButton#nav_text_button:hover { background: #393939; color: #FFFFFF; }
-QPushButton#nav_text_button:checked { background: #414141; color: #B8A8FF; border-left: 3px solid #A899F5; }
-QLabel#nav_section { color: #929292; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
-QFrame#rail_separator { background: #3A3A3A; border: none; max-height: 1px; }
-QLabel#side_note { color: #B8B8B8; background: #303030; border: 1px solid #424242; border-radius: 8px; padding: 10px; font-size: 9pt; }
-QLabel#page_title { color: #F5F5F5; font-size: 21pt; font-weight: 650; }
-QLabel#page_subtitle { color: #B0B0B0; font-size: 10.5pt; }
-QLabel#muted { color: #AAAAAA; }
-QLabel#section_title { color: #F2F2F2; font-size: 12pt; font-weight: 650; }
-QLabel#metric_label { color: #B5B5B5; font-size: 9pt; font-weight: 650; }
-QLabel#metric_value { color: #FAFAFA; font-size: 21pt; font-weight: 650; }
-QLabel#metric_note { color: #AAAAAA; font-size: 9pt; }
-QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #283541; border: 1px solid #3C4B58; border-radius: 12px; }
-QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #4B4B4B; }
-QLabel#panel_heading { color: #F2F2F2; font-size: 11.5pt; font-weight: 650; }
-QLabel#panel_hint { color: #B0B0B0; font-size: 9.5pt; }
-QPushButton { background: #176B78; color: #F7FCFD; border: 1px solid #25818D; border-radius: 8px; padding: 9px 14px; min-height: 30px; font-size: 10pt; font-weight: 600; }
-QPushButton:hover { background: #1D7C89; border-color: #48A3AD; }
-QPushButton:disabled { background: #343434; border-color: #424242; color: #777777; }
-QPushButton#secondary { background: #414141; color: #EDEDED; border: 1px solid #555555; }
-QPushButton#secondary:hover { background: #505050; border-color: #6C6C6C; }
-QPushButton#secondary:checked { background: #514B65; color: #E2DAFF; border-color: #9486D8; }
-QPushButton#subtle { background: #353B46; color: #BFD7FF; border: 1px solid #52617B; }
-QPushButton#subtle:hover { background: #414C5E; }
-QPushButton#home_card_action { background: transparent; color: #DDE8FF; border: none; padding: 3px 0; text-align: left; font-size: 9pt; }
-QPushButton#home_card_action:hover { color: #FFFFFF; }
-QFrame#home_hero { background: #263F4D; border: 1px solid #3B6572; border-radius: 12px; }
-QLabel#hero_eyebrow { color: #D6E5FF; font-size: 10pt; }
-QLabel#hero_title { color: #FFFFFF; font-size: 28pt; font-weight: 650; }
-QLabel#hero_subtitle { color: #DCE7F8; font-size: 10.5pt; }
-QFrame#link_card { background: qlineargradient(x1:0, y1:0, x2:0, y2:1, stop:0 #123B91, stop:1 #1B2946); border: 1px solid rgba(255,255,255,0.12); border-radius: 9px; }
-QFrame#link_card:hover { border: 1px solid #90B7FF; background: #1D3C7C; }
-QFrame#link_card_disabled { background: #343B49; border: 1px solid #535B69; border-radius: 9px; }
-QLabel#link_icon { color: #FFFFFF; font-size: 22pt; font-weight: 650; }
-QLabel#link_title { color: #FFFFFF; font-size: 11pt; font-weight: 600; }
-QLabel#link_description { color: #CEDAF0; font-size: 9pt; }
-QFrame#favorite_card, QFrame#profile_card { background: #383838; border: 1px solid #474747; border-radius: 9px; }
-QLabel#section_heading { color: #F2F2F2; font-size: 15pt; font-weight: 550; }
-QLabel#profile_status { color: #9DC0FF; font-size: 9pt; font-weight: 650; }
-QLabel#preview_frame { background: #303030; border: 1px solid #555555; border-radius: 8px; }
-QListWidget, QTableWidget, QLineEdit { background: #303030; border: 1px solid #4A4A4A; border-radius: 7px; padding: 7px; color: #EEEEEE; font-size: 10pt; selection-background-color: #514B65; selection-color: #FFFFFF; }
+QLabel#brand { color: #142C3B; font-size: 11.5pt; font-weight: 700; }
+QLabel#brand_sub { color: #647784; font-size: 8.5pt; letter-spacing: 0.8px; }
+QLabel#topbar_title { color: #213847; font-size: 11.5pt; font-weight: 600; }
+QLabel#topbar_hint { color: #637581; font-size: 9pt; }
+QPushButton#topbar_icon { background: transparent; color: #314958; border: none; border-radius: 7px; padding: 5px; min-width: 34px; min-height: 34px; font-size: 14pt; }
+QPushButton#topbar_icon:hover { background: #EDF2F5; }
+QLineEdit#global_search { background: #F5F8FA; color: #243B49; border: 1px solid #D8E1E6; border-radius: 8px; padding: 8px 13px; min-height: 28px; font-size: 10pt; }
+QLineEdit#global_search:focus { border: 1px solid #4D9B94; background: #FFFFFF; }
+QPushButton#nav_icon_button { background: transparent; color: #C4D2DB; border: 1px solid transparent; border-radius: 8px; text-align: center; padding: 5px; min-width: 38px; max-width: 42px; min-height: 38px; max-height: 42px; font-size: 15pt; }
+QPushButton#nav_icon_button:hover { background: #1D3A4D; color: #FFFFFF; }
+QPushButton#nav_icon_button:checked { background: #21485A; color: #8FE0D3; border-left: 3px solid #35A99A; }
+QPushButton#nav_text_button { background: transparent; color: #C4D2DB; border: 1px solid transparent; border-radius: 8px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 10pt; }
+QPushButton#nav_text_button:hover { background: #1D3A4D; color: #FFFFFF; }
+QPushButton#nav_text_button:checked { background: #21485A; color: #8FE0D3; border-left: 3px solid #35A99A; }
+QLabel#nav_section { color: #A4B5C0; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
+QFrame#rail_separator { background: #294555; border: none; max-height: 1px; }
+QLabel#side_note { color: #D4DFE5; background: #1D3A4D; border: 1px solid #345466; border-radius: 8px; padding: 10px; font-size: 9pt; }
+QLabel#page_title { color: #172F3E; font-size: 21pt; font-weight: 700; }
+QLabel#page_subtitle { color: #627582; font-size: 10.5pt; }
+QLabel#muted { color: #667985; }
+QLabel#section_title { color: #1B3545; font-size: 12pt; font-weight: 700; }
+QLabel#metric_label { color: #687B86; font-size: 9pt; font-weight: 700; }
+QLabel#metric_value { color: #173748; font-size: 21pt; font-weight: 700; }
+QLabel#metric_note { color: #71828D; font-size: 9pt; }
+QFrame#panel, QFrame#metric, QFrame#surface, QFrame#tool_panel, QFrame#settings_card { background: #FFFFFF; border: 1px solid #DDE6EA; border-radius: 11px; }
+QFrame#panel_header { background: transparent; border: none; border-bottom: 1px solid #E5EBEF; }
+QLabel#panel_heading { color: #1C3544; font-size: 11.5pt; font-weight: 700; }
+QLabel#panel_hint { color: #6D7F8A; font-size: 9.5pt; }
+QPushButton { background: #0F766E; color: #FFFFFF; border: 1px solid #0F766E; border-radius: 7px; padding: 8px 13px; min-height: 30px; font-size: 10pt; font-weight: 650; }
+QPushButton:hover { background: #0B625B; border-color: #0B625B; }
+QPushButton:disabled { background: #EDF1F3; border-color: #E0E6E9; color: #96A4AC; }
+QPushButton#secondary { background: #EDF3F5; color: #294352; border: 1px solid #D6E0E5; }
+QPushButton#secondary:hover { background: #E1ECEF; border-color: #B9CDD4; }
+QPushButton#secondary:checked { background: #DDF2EE; color: #0C6259; border-color: #86C9BE; }
+QPushButton#subtle { background: #E4F2EF; color: #0C6259; border: 1px solid #BBDDD5; }
+QPushButton#subtle:hover { background: #D5ECE6; }
+QPushButton#home_card_action { background: transparent; color: #176B78; border: none; padding: 3px 0; text-align: left; font-size: 9pt; }
+QPushButton#home_card_action:hover { color: #0B625B; }
+QFrame#home_hero { background: #FFFFFF; border: 1px solid #DDE6EA; border-radius: 12px; }
+QLabel#hero_eyebrow { color: #47716E; font-size: 10pt; }
+QLabel#hero_title { color: #173748; font-size: 28pt; font-weight: 700; }
+QLabel#hero_subtitle { color: #627582; font-size: 10.5pt; }
+QFrame#link_card { background: #F8FBFC; border: 1px solid #DDE6EA; border-radius: 9px; }
+QFrame#link_card:hover { border: 1px solid #8BBDB5; background: #F0F8F6; }
+QFrame#link_card_disabled { background: #F2F5F6; border: 1px solid #DCE4E8; border-radius: 9px; }
+QLabel#link_icon { color: #1F6470; font-size: 22pt; font-weight: 650; }
+QLabel#link_title { color: #1B3545; font-size: 11pt; font-weight: 700; }
+QLabel#link_description { color: #627582; font-size: 9pt; }
+QFrame#favorite_card, QFrame#profile_card { background: #FFFFFF; border: 1px solid #DDE6EA; border-radius: 9px; }
+QLabel#section_heading { color: #1B3545; font-size: 15pt; font-weight: 650; }
+QLabel#profile_status { color: #147568; font-size: 9pt; font-weight: 700; }
+QLabel#preview_frame { background: #F6F9FA; border: 1px solid #DCE5E9; border-radius: 8px; color: #657985; }
+QListWidget, QTableWidget, QLineEdit { background: #FFFFFF; border: 1px solid #D8E2E7; border-radius: 7px; padding: 7px; color: #243B49; font-size: 10pt; selection-background-color: #DDF2EE; selection-color: #164B46; }
 QListWidget::item { padding: 9px; border-radius: 5px; }
-QListWidget::item:selected { background: #4A465A; color: #FFFFFF; }
-QHeaderView::section { background: #414141; color: #DDDDDD; border: none; border-bottom: 1px solid #555555; padding: 9px; font-size: 9pt; font-weight: 650; }
-QTableWidget { gridline-color: #4A4A4A; alternate-background-color: #353535; }
+QListWidget::item:selected { background: #DDF2EE; color: #164B46; }
+QHeaderView::section { background: #EDF3F5; color: #415966; border: none; border-bottom: 1px solid #DCE5E9; padding: 9px; font-size: 9pt; font-weight: 700; }
+QTableWidget { gridline-color: #E7EDF0; alternate-background-color: #F7F9FA; }
 QTableWidget::item { padding: 7px 6px; }
-QTextEdit { background: #303030; border: 1px solid #4A4A4A; border-radius: 7px; padding: 9px; color: #E7E7E7; font-size: 9.5pt; }
-QTabWidget::pane { background: #383838; border: 1px solid #4A4A4A; border-radius: 7px; }
-QTabBar::tab { background: #353535; color: #C5C5C5; padding: 9px 14px; margin-right: 3px; border: 1px solid #484848; border-bottom: none; border-top-left-radius: 6px; border-top-right-radius: 6px; font-size: 9pt; }
-QTabBar::tab:selected { background: #464646; color: #E2DAFF; font-weight: 650; }
-QLabel#status { color: #B8B8B8; padding: 7px 12px; background: #232323; border-top: 1px solid #363636; font-size: 8.5pt; }
-QLabel#status_dot { color: #8CB5FF; font-weight: 800; }
+QTextEdit { background: #FFFFFF; border: 1px solid #D8E2E7; border-radius: 7px; padding: 9px; color: #243B49; font-size: 9.5pt; }
+QTabWidget::pane { background: #FFFFFF; border: 1px solid #DCE5E9; border-radius: 7px; }
+QTabBar::tab { background: #EEF3F5; color: #5D707C; padding: 9px 14px; margin-right: 3px; border: 1px solid #DCE5E9; border-bottom: none; border-top-left-radius: 6px; border-top-right-radius: 6px; font-size: 9pt; }
+QTabBar::tab:selected { background: #FFFFFF; color: #0F6E65; font-weight: 700; }
+QLabel#status { color: #627582; padding: 7px 12px; background: #FFFFFF; border-top: 1px solid #DCE5E9; font-size: 8.5pt; }
+QLabel#status_dot { color: #0F766E; font-weight: 800; }
 QLineEdit { min-height: 30px; }
-QSplitter::handle { background: #262626; width: 5px; }
-QSplitter::handle:hover { background: #638FD5; }
+QSplitter::handle { background: #E5ECEF; width: 5px; }
+QSplitter::handle:hover { background: #8DBFB7; }
 """
 
 
@@ -343,189 +343,123 @@ class DashboardLinkCard(QFrame):
 
 
 class DashboardPage(QWidget):
+    """Compact operations dashboard focused on saved work and next actions."""
+
     def __init__(self, on_new_inspection, on_history, on_open_inspection=None) -> None:
         super().__init__()
         self.on_new_inspection = on_new_inspection
         self.on_history = on_history
         self.on_open_inspection = on_open_inspection
+
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(20, 18, 20, 16)
-        layout.setSpacing(12)
+        layout.setContentsMargins(22, 18, 22, 18)
+        layout.setSpacing(14)
 
-        hero = QFrame()
-        hero.setObjectName("home_hero")
-        hero_layout = QVBoxLayout(hero)
-        hero_layout.setContentsMargins(28, 22, 28, 22)
-        hero_layout.setSpacing(8)
+        heading = QHBoxLayout()
+        titles = QVBoxLayout()
+        page_title = QLabel("Inspection overview")
+        page_title.setObjectName("page_title")
+        subtitle = QLabel("Monitor saved inspections and continue your panel inspection work.")
+        subtitle.setObjectName("page_subtitle")
+        titles.addWidget(page_title)
+        titles.addWidget(subtitle)
+        heading.addLayout(titles, 1)
 
-        eyebrow = QLabel("PANEL GUARD AI  ·  LOCAL DESKTOP WORKSPACE")
-        eyebrow.setObjectName("hero_eyebrow")
-        hero_title = QLabel("Inspection tools")
-        hero_title.setObjectName("hero_title")
-        hero_subtitle = QLabel(
-            "Offline-first visual inspection for electrical control panels."
-        )
-        hero_subtitle.setObjectName("hero_subtitle")
-        hero_subtitle.setWordWrap(True)
-        hero_layout.addWidget(eyebrow)
-        hero_layout.addWidget(hero_title)
-        hero_layout.addWidget(hero_subtitle)
-
-        link_row = QHBoxLayout()
-        link_row.setSpacing(12)
-        link_row.addWidget(DashboardLinkCard(
-            "book-open", "Documentation", "Installation, user guide and troubleshooting.",
-            "Open documentation",
-            lambda: QDesktopServices.openUrl(QUrl(
-                "https://github.com/shivamfr17/Panel-Guard-Ai/tree/main/docs"
-            )),
-        ))
-        link_row.addWidget(DashboardLinkCard(
-            "github", "GitHub", "Explore source code, releases and project updates.",
-            "Open repository",
-            lambda: QDesktopServices.openUrl(QUrl(
-                "https://github.com/shivamfr17/Panel-Guard-Ai"
-            )),
-        ))
-        link_row.addWidget(DashboardLinkCard(
-            "discord", "Discord", "Community chat and project support.",
-            "", coming_soon=True,
-        ))
-        link_row.addWidget(DashboardLinkCard(
-            "kofi", "Support on Ko-fi", "Help support continued development.",
-            "", coming_soon=True,
-        ))
-        hero_layout.addLayout(link_row)
-        layout.addWidget(hero)
-
-        home_sections = QHBoxLayout()
-        home_sections.setSpacing(14)
-
-        favorites_card = QFrame()
-        favorites_card.setObjectName("favorite_card")
-        favorites_layout = QVBoxLayout(favorites_card)
-        favorites_layout.setContentsMargins(18, 15, 18, 15)
-        favorites_layout.setSpacing(8)
-        favorites_title = QLabel("Favorites")
-        favorites_title.setObjectName("section_heading")
-        favorites_note = QLabel("Quick access to the most-used work areas.")
-        favorites_note.setObjectName("muted")
-        favorites_layout.addWidget(favorites_title)
-        favorites_layout.addWidget(favorites_note)
-        favorite_actions = QHBoxLayout()
-        favorite_new = QPushButton("New inspection")
-        set_button_icon(favorite_new, "image-plus")
-        favorite_new.clicked.connect(on_new_inspection)
-        favorite_history = QPushButton("Inspection history")
-        set_button_icon(favorite_history, "clock-arrow-up")
-        favorite_history.setObjectName("secondary")
-        favorite_history.clicked.connect(on_history)
-        favorite_actions.addWidget(favorite_new)
-        favorite_actions.addWidget(favorite_history)
-        favorite_actions.addStretch(1)
-        favorites_layout.addLayout(favorite_actions)
-        home_sections.addWidget(favorites_card, 3)
-
-        profiles_card = QFrame()
-        profiles_card.setObjectName("profile_card")
-        profiles_layout = QVBoxLayout(profiles_card)
-        profiles_layout.setContentsMargins(18, 15, 18, 15)
-        profiles_layout.setSpacing(7)
-        profiles_title = QLabel("Profiles")
-        profiles_title.setObjectName("section_heading")
-        profile_status = QLabel("●  LOCAL WORKSPACE")
-        profile_status.setObjectName("profile_status")
-        profile_note = QLabel(
-            "Photographs and inspection records stay on this computer. "
-            "Core workflows remain available in CPU mode."
-        )
-        profile_note.setObjectName("muted")
-        profile_note.setWordWrap(True)
-        profiles_layout.addWidget(profiles_title)
-        profiles_layout.addWidget(profile_status)
-        profiles_layout.addWidget(profile_note, 1)
-        home_sections.addWidget(profiles_card, 2)
-        layout.addLayout(home_sections)
+        new_button = QPushButton("New inspection")
+        set_button_icon(new_button, "image-plus")
+        new_button.setMinimumHeight(40)
+        new_button.clicked.connect(on_new_inspection)
+        history_button = QPushButton("View history")
+        set_button_icon(history_button, "clock-arrow-up")
+        history_button.setObjectName("secondary")
+        history_button.setMinimumHeight(40)
+        history_button.clicked.connect(on_history)
+        heading.addWidget(history_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        heading.addWidget(new_button, 0, Qt.AlignmentFlag.AlignVCenter)
+        layout.addLayout(heading)
 
         metrics = QHBoxLayout()
-        metrics.setSpacing(8)
-        self.inspection_metric = MetricCard("Inspections", "0", "Saved workspaces")
-        self.photo_metric = MetricCard("Photographs", "0", "Original images")
-        self.storage_metric = MetricCard("Processing", "Local", "Files stay on this PC")
+        metrics.setSpacing(10)
+        self.inspection_metric = MetricCard("Saved inspections", "0", "Local workspaces")
+        self.photo_metric = MetricCard("Photographs", "0", "Imported original images")
+        self.storage_metric = MetricCard("Processing", "Local", "Offline-first workspace")
         metrics.addWidget(self.inspection_metric)
         metrics.addWidget(self.photo_metric)
         metrics.addWidget(self.storage_metric)
         layout.addLayout(metrics)
 
         content = QHBoxLayout()
-        content.setSpacing(10)
+        content.setSpacing(14)
 
         recent_panel, recent_layout = make_panel(
-            "Recent inspections", "Your latest saved workspaces."
+            "Recent inspections", "Open a saved workspace to continue where you left off."
         )
-        header_actions = QHBoxLayout()
-        header_actions.addStretch(1)
-        view_all = QPushButton("View history")
-        set_button_icon(view_all, "external-link")
-        view_all.setObjectName("secondary")
-        view_all.clicked.connect(on_history)
-        header_actions.addWidget(view_all)
-        recent_layout.addLayout(header_actions)
-
         self.recent_table = QTableWidget(0, 3)
         self.recent_table.setMinimumWidth(0)
         self.recent_table.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.recent_table.setHorizontalHeaderLabels(["INSPECTION", "PHOTOS", "LAST UPDATED"])
+        self.recent_table.setHorizontalHeaderLabels(
+            ["INSPECTION", "PHOTOS", "LAST UPDATED"]
+        )
         self.recent_table.verticalHeader().setVisible(False)
         self.recent_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.recent_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.recent_table.setAlternatingRowColors(True)
-        self.recent_table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        self.recent_table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.recent_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.recent_table.setMinimumHeight(260)
+        self.recent_table.horizontalHeader().setSectionResizeMode(
+            0, QHeaderView.ResizeMode.Stretch
+        )
+        self.recent_table.horizontalHeader().setSectionResizeMode(
+            1, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.recent_table.horizontalHeader().setSectionResizeMode(
+            2, QHeaderView.ResizeMode.ResizeToContents
+        )
+        self.recent_table.setMinimumHeight(330)
         self.recent_table.cellDoubleClicked.connect(self.open_recent_inspection)
-        recent_layout.addWidget(self.recent_table)
+        recent_layout.addWidget(self.recent_table, 1)
         content.addWidget(recent_panel, 3)
 
-        quick_panel, quick_layout = make_panel(
-            "Quick actions", "Open the task you need."
+        status_panel, status_layout = make_panel(
+            "Workspace status", "Local processing and model readiness."
         )
-        new_button = QPushButton("New inspection")
-        set_button_icon(new_button, "image-plus")
-        new_button.setMinimumHeight(40)
-        new_button.clicked.connect(on_new_inspection)
-        history_button = QPushButton("Browse history")
-        set_button_icon(history_button, "clock-arrow-up")
-        history_button.setObjectName("secondary")
-        history_button.setMinimumHeight(38)
-        history_button.clicked.connect(on_history)
-        quick_layout.addWidget(new_button)
-        quick_layout.addWidget(history_button)
-        quick_layout.addSpacing(8)
-        divider = QFrame()
-        divider.setFrameShape(QFrame.Shape.HLine)
-        divider.setStyleSheet("color: #394247;")
-        quick_layout.addWidget(divider)
-        quick_heading = QLabel("PROCESSING MODE")
-        quick_heading.setObjectName("metric_label")
-        quick_layout.addWidget(quick_heading)
-        quick_mode = QLabel("LOCAL / OFFLINE")
-        quick_mode.setStyleSheet("color: #A9D76A; font-weight: 800;")
-        quick_layout.addWidget(quick_mode)
-        quick_note = QLabel(
-            "OCR, image processing and optional AI checks run on this computer. "
-            "CPU mode remains available when GPU acceleration cannot be used."
+        status_value = QLabel("●  LOCAL MODE READY")
+        status_value.setStyleSheet(
+            "color: #0F766E; background: #E4F2EF; border: 1px solid #BBDDD5; "
+            "border-radius: 6px; padding: 9px; font-size: 9pt; font-weight: 800;"
         )
-        quick_note.setWordWrap(True)
-        quick_note.setObjectName("muted")
-        quick_layout.addWidget(quick_note)
-        quick_layout.addStretch(1)
-        content.addWidget(quick_panel, 1)
+        status_layout.addWidget(status_value)
+        status_heading = QLabel("Processing")
+        status_heading.setObjectName("metric_label")
+        status_layout.addWidget(status_heading)
+        status_text = QLabel(
+            "Photos, OCR and inspection records are processed on this computer. "
+            "CPU mode remains available without a supported GPU."
+        )
+        status_text.setObjectName("muted")
+        status_text.setWordWrap(True)
+        status_layout.addWidget(status_text)
+        separator = QFrame()
+        separator.setFrameShape(QFrame.Shape.HLine)
+        separator.setStyleSheet("color: #DCE5E9;")
+        status_layout.addWidget(separator)
+        next_heading = QLabel("WORKFLOW")
+        next_heading.setObjectName("metric_label")
+        status_layout.addWidget(next_heading)
+        for line in (
+            "01  Import panel photographs",
+            "02  Read visible labels with OCR",
+            "03  Compare against an approved reference",
+            "04  Review findings and export a report",
+        ):
+            item = QLabel(line)
+            item.setObjectName("muted")
+            item.setWordWrap(True)
+            status_layout.addWidget(item)
+        status_layout.addStretch(1)
+        content.addWidget(status_panel, 1)
         layout.addLayout(content, 1)
-        layout.addStretch(1)
+
         self.refresh()
 
     def open_recent_inspection(self, row_index: int, _column: int = 0) -> None:
@@ -540,8 +474,8 @@ class DashboardPage(QWidget):
         try:
             rows = list_inspections(limit=500)
             total_photos = sum(int(row.get("photo_count", 0)) for row in rows)
-            self.inspection_metric.update_value(str(len(rows)), "Saved workspaces")
-            self.photo_metric.update_value(str(total_photos), "Imported originals")
+            self.inspection_metric.update_value(str(len(rows)), "Local workspaces")
+            self.photo_metric.update_value(str(total_photos), "Imported original images")
             self.recent_table.setRowCount(min(8, len(rows)))
             for index, row in enumerate(rows[:8]):
                 updated = str(row.get("updated_at") or row.get("created_at") or "")
