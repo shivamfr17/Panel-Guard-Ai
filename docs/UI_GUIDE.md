@@ -1,20 +1,26 @@
 # Using the Panel Guard AI desktop app
 
-Panel Guard AI is organized around four primary areas: **Dashboard, New inspection, History and Settings**. The New inspection landing page is for project details and photographs. Each inspection task opens as its own page, with a clear way back to the photograph workspace.
+Panel Guard AI is a local engineering inspection workbench with four primary areas: **Dashboard, New inspection, History and General configuration**. It uses a dark navy navigation rail, a light workspace canvas, white evidence panels and compact controls. The full colour, typography and layout specification is in [UI_DESIGN_SYSTEM.md](UI_DESIGN_SYSTEM.md).
 
 ## Visual layout and navigation shell
 
-The desktop shell uses a compact dark-navy icon rail, a light working area, a white top toolbar with Back and Menu controls, the Panel Guard AI identity, and a search field for saved inspections. The rail expands to show navigation labels. The visual system uses Segoe UI typography, white panels, clear table hierarchy and restrained teal action accents.
+The desktop shell uses a dark navy rail, white top toolbar, workspace breadcrumb, global search and a bottom telemetry strip for engine, CPU, GPU and local database state. The rail opens with labels and can collapse to icons. Industrial teal is reserved for primary actions; status colours are used only for pass/ready, warning/review and failure/error states. Inspection IDs, timestamps, OCR confidence and diagnostics use monospace text.
 
-The **Dashboard** is an inspection overview rather than a promotional landing page. It contains:
-- **New inspection** and **View history** actions at the top.
-- Summary metrics for saved inspections, imported photographs and local processing.
-- A searchable-workflow entry point through the recent-inspections table; double-click a row to reopen it.
-- A **Workspace status** panel describing local processing and the standard inspection workflow.
+The **Dashboard** is an actionable inspection overview. It contains:
+- Metrics for saved inspections, imported photographs, workspaces needing review and local processing.
+- A recent-inspections table with status pills and an explicit **Open** action; double-click also opens a workspace.
+- A compact four-step workflow guide, collapsed by default.
+- Clickable **Needs review** and **Processing** metrics for History and General configuration.
 
 The **New inspection** landing page starts with an inspection name and photographs. The navigation panel opens each available inspection feature on its own page. Defect detection remains unavailable until a labelled dataset has been used to train and independently validate a suitable model; the interface must not imply that OCR or generic component proposals are defect detection.
 
-The **Photographs** page is arranged as three panes: a list of imported photographs, a large preview of the selected original/marked image, and a compact **Open a feature** panel. Selecting **Read labels**, **Reference comparison**, **Review findings**, **Component suggestions**, **Visual AI** or **Reports** opens a separate feature page. Each feature page has a **Back to photos** action. The photo list, preview and project-name controls are not kept on screen while working inside a feature page.
+The **Photographs** page is a project landing workspace: inspection name, photograph list, large preview and a compact feature navigator. Selecting **Read labels**, **Reference comparison**, **Review findings**, **Component suggestions**, **Visual AI** or **Reports** opens a separate feature page. Each feature page has a **Back to photos** action. The photo list, preview and project-name controls are not kept on screen while working inside a feature page.
+
+The **OCR workbench** has a single-row **Run OCR / Run All / Full Pipeline** toolbar. The left image viewport shows the source or Tesseract's derived OCR overlay, supports zoom and scroll-based pan, and includes a horizontal photo thumbnail strip. The right-hand word table shows editable text, the OCR engine confidence score and bounding-box coordinates. **Save edits** writes corrected text into the OCR result JSON and invalidates stale comparison/QC results. **Copy** copies the current OCR text; **Export CSV** exports text, confidence and coordinates. Confidence is an engine score, not a probability.
+
+**History** includes keyword search, a status filter, coloured status pills, open/rename actions and a single **Export** menu for PDF or JSON.
+
+**General configuration** presents CPU, GPU, Tesseract and optional AI readiness as a 2×2 status grid. YOLO, Grounding DINO and Qwen3-VL have individual readiness badges. Technical details are available in a collapsed diagnostics section; inspection data backup/restore remains available.
 
 The Settings page uses stacked configuration cards for inspection-data backup/restore, system diagnostics and optional local AI components. The diagnostic details remain available below the cards.
 
@@ -23,7 +29,7 @@ The Settings page uses stacked configuration cards for inspection-data backup/re
 - **Dashboard** — see saved inspection and photo counts, open a recent inspection or start a new one.
 - **New inspection** — add photographs, then open OCR, comparison, review, component, visual AI or report pages.
 - **History** — search, open or rename saved inspections and export their reports.
-- **Settings** — check hardware, local OCR/AI runtime readiness and backup/restore.
+- **General configuration** — check CPU, GPU, Tesseract, optional model runtimes and backup/restore.
 
 ## Display, scrolling and keyboard behavior
 
