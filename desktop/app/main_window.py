@@ -653,7 +653,11 @@ class DashboardPage(QWidget):
             tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
             tile.setIcon(app_icon(icon_name, 42))
             tile.setIconSize(QSize(42, 42))
-            tile.clicked.connect(callback)
+            if callable(callback):
+                tile.clicked.connect(callback)
+            else:
+                tile.setEnabled(False)
+                tile.setToolTip("This action is unavailable from the current page context.")
             tiles.addWidget(tile, 1)
             self.home_tiles.append(tile)
         home_layout.addLayout(tiles)
