@@ -44,10 +44,10 @@ Use **More tools** for optional component suggestions and local visual AI. Compo
 
 1. Open **New inspection**, enter an inspection name and add the panel photographs.
 2. Choose **Read labels** and run OCR or **Process entire inspection**.
-3. If you have an approved CSV/XLSX list, choose **Compare reference**, select the file and run comparison.
-4. Choose **Review findings** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
+3. If you have an approved CSV/XLSX list, choose **Compare**, select the file and run comparison.
+4. Choose **Review** and check each prompt against the original photograph. Record reviewer decisions where appropriate.
 5. Use **More tools** only if the optional local model dependencies have been installed and are ready.
-6. Choose **Export report** and export the PDF or JSON record.
+6. Choose **Report** and export the PDF or JSON record.
 
 ## Resume a saved inspection
 
