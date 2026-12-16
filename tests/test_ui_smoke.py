@@ -96,6 +96,9 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert "New inspection" in window.dashboard_page.home_tiles[0].text()
         assert "Inspection history" in window.dashboard_page.home_tiles[1].text()
         assert "Settings" in window.dashboard_page.home_tiles[2].text()
+        assert all(tile.title_label.text() == tile.text() for tile in window.dashboard_page.home_tiles)
+        assert all(tile.description_label.wordWrap() for tile in window.dashboard_page.home_tiles)
+        assert all(not tile.icon_label.pixmap().isNull() for tile in window.dashboard_page.home_tiles)
         assert page.add_button.icon().isNull()
         assert page.phone_button.icon().isNull()
         assert page.component_button.text() == "Suggest components"

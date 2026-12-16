@@ -142,7 +142,7 @@ def set_button_icon(button: QPushButton, name: str, size: int = 18) -> None:
 
 APP_STYLE = """
 QMainWindow, QWidget#root { background: #F1F5F9; color: #111827; }
-QWidget { background-color: #F1F5F9; color: #111827; font-family: "Segoe UI Variable", "Segoe UI", Arial, sans-serif; font-size: 10pt; }
+QWidget { background-color: #F1F5F9; color: #111827; font-family: "Segoe UI", Arial, sans-serif; font-size: 9.5pt; }
 QLabel { background: transparent; }
 QScrollArea#workspace_scroll_area { background: #F1F5F9; border: none; }
 QScrollArea#workspace_scroll_area > QWidget > QWidget { background: #F1F5F9; }
@@ -150,7 +150,7 @@ QFrame#navigation_rail { background: #0F172A; border-right: 1px solid #1E293B; }
 QFrame#topbar { background: #FFFFFF; border-bottom: 1px solid #CBD5E1; }
 QFrame#brand_mark { background: #0F172A; border: none; border-radius: 5px; }
 QLabel#brand_initials { color: #FFFFFF; font-size: 13pt; font-weight: 800; }
-QLabel#brand { color: #0F172A; font-size: 11pt; font-weight: 700; }
+QLabel#brand { color: #0F172A; font-size: 10.5pt; font-weight: 650; }
 QLabel#brand_sub { color: #64748B; font-size: 8pt; letter-spacing: 0.7px; }
 QLabel#topbar_title { color: #475569; font-size: 9pt; font-weight: 650; }
 QLabel#topbar_hint { color: #64748B; font-size: 9pt; }
@@ -161,7 +161,7 @@ QLineEdit#global_search:focus { border: 1px solid #64748B; background: #FFFFFF; 
 QPushButton#nav_icon_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 7px 9px; min-width: 38px; max-width: 196px; min-height: 38px; max-height: 42px; font-size: 9.5pt; }
 QPushButton#nav_icon_button:hover { background: #1E293B; color: #FFFFFF; }
 QPushButton#nav_icon_button:checked { background: #1E293B; color: #FFFFFF; border-left: 3px solid #64748B; }
-QPushButton#nav_text_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 9.5pt; }
+QPushButton#nav_text_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 9pt; }
 QPushButton#nav_text_button:hover { background: #1E293B; color: #FFFFFF; }
 QPushButton#nav_text_button:checked { background: #1E293B; color: #FFFFFF; border-left: 3px solid #64748B; }
 QLabel#nav_section { color: #94A3B8; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
@@ -606,29 +606,48 @@ class DashboardPage(QWidget):
             }
             QLabel#home_brand {
                 color: #FFFFFF; background: transparent;
-                font-size: 12pt; font-weight: 500;
+                font-family: "Segoe UI", Arial, sans-serif;
+                font-size: 10pt; font-weight: 500;
             }
             QLabel#home_title {
                 color: #FFFFFF; background: transparent;
-                font-size: 29pt; font-weight: 700;
+                font-family: "Segoe UI", Arial, sans-serif;
+                font-size: 21pt; font-weight: 650;
             }
             QPushButton#home_tile {
-                color: #FFFFFF;
+                color: rgba(255,255,255,0);
                 background: rgba(8, 39, 112, 225);
                 border: 1px solid rgba(255,255,255,35);
-                border-radius: 10px;
+                border-radius: 12px;
                 text-align: left;
-                padding: 22px 20px;
-                min-height: 178px;
-                font-size: 15pt;
-                font-weight: 650;
+                padding: 0;
+                min-height: 142px;
             }
-            QPushButton#home_tile:hover { background: rgba(5, 29, 91, 245); }
+            QPushButton#home_tile:hover {
+                background: rgba(5, 29, 91, 245);
+                border-color: rgba(255,255,255,85);
+            }
+            QLabel#home_tile_icon {
+                color: #E8EEF6;
+                background: rgba(255,255,255,18);
+                border: 1px solid rgba(255,255,255,28);
+                border-radius: 10px;
+            }
+            QLabel#home_tile_title {
+                color: #FFFFFF; background: transparent;
+                font-family: "Segoe UI", Arial, sans-serif;
+                font-size: 11.5pt; font-weight: 650;
+            }
+            QLabel#home_tile_description {
+                color: #D6E2F4; background: transparent;
+                font-family: "Segoe UI", Arial, sans-serif;
+                font-size: 9pt; font-weight: 400;
+            }
         """)
 
         home_layout = QVBoxLayout(shell)
-        home_layout.setContentsMargins(34, 24, 34, 28)
-        home_layout.setSpacing(18)
+        home_layout.setContentsMargins(30, 22, 30, 24)
+        home_layout.setSpacing(10)
 
         brand = QLabel("Panel Guard AI")
         brand.setObjectName("home_brand")
@@ -636,23 +655,68 @@ class DashboardPage(QWidget):
         page_title.setObjectName("home_title")
         home_layout.addWidget(brand)
         home_layout.addWidget(page_title)
-        home_layout.addSpacing(28)
+        home_layout.addSpacing(18)
 
         tiles = QHBoxLayout()
         tiles.setSpacing(14)
         tile_specs = (
-            ("New inspection\n\nUpload and inspect a panel photograph", "image-plus", self.on_new_inspection),
-            ("Inspection history\n\nOpen a saved inspection", "clock-arrow-up", self.on_history),
-            ("Settings\n\nHardware, storage and local configuration", "settings", self.on_settings),
+            ("New inspection", "Upload and inspect panel photographs", "image-plus", self.on_new_inspection),
+            ("Inspection history", "Open a saved inspection", "clock-arrow-up", self.on_history),
+            ("Settings", "Hardware, storage and app configuration", "settings", self.on_settings),
         )
         self.home_tiles = []
-        for label, icon_name, callback in tile_specs:
-            tile = QPushButton(label)
+        for title_text, description_text, icon_name, callback in tile_specs:
+            tile = QPushButton(title_text)
             tile.setObjectName("home_tile")
+            tile.setAccessibleName(f"{title_text}. {description_text}")
+            tile.setToolTip(f"{title_text} — {description_text}")
+            tile.setCursor(Qt.CursorShape.PointingHandCursor)
             tile.setMinimumWidth(0)
+            tile.setFixedHeight(146)
             tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-            tile.setIcon(app_icon(icon_name, 42))
-            tile.setIconSize(QSize(42, 42))
+
+            # Separate labels provide distinct font sizes and safe word wrapping.
+            tile_layout = QHBoxLayout(tile)
+            tile_layout.setContentsMargins(20, 18, 20, 18)
+            tile_layout.setSpacing(16)
+
+            icon_label = QLabel()
+            icon_label.setObjectName("home_tile_icon")
+            icon_label.setFixedSize(42, 42)
+            icon_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            icon_label.setPixmap(icon_pixmap(icon_name, 26))
+            icon_label.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+
+            text_column = QWidget(tile)
+            text_column.setMinimumWidth(0)
+            text_column.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents, True)
+            text_layout = QVBoxLayout(text_column)
+            text_layout.setContentsMargins(0, 0, 0, 0)
+            text_layout.setSpacing(6)
+
+            title_label = QLabel(title_text)
+            title_label.setObjectName("home_tile_title")
+            title_label.setWordWrap(True)
+            title_label.setMinimumWidth(0)
+
+            description_label = QLabel(description_text)
+            description_label.setObjectName("home_tile_description")
+            description_label.setWordWrap(True)
+            description_label.setMinimumWidth(0)
+            description_label.setSizePolicy(
+                QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred
+            )
+
+            text_layout.addWidget(title_label)
+            text_layout.addWidget(description_label)
+            text_layout.addStretch(1)
+            tile_layout.addWidget(icon_label, 0, Qt.AlignmentFlag.AlignVCenter)
+            tile_layout.addWidget(text_column, 1)
+
+            tile.title_label = title_label
+            tile.description_label = description_label
+            tile.icon_label = icon_label
+
             if callable(callback):
                 tile.clicked.connect(callback)
             else:
@@ -4499,7 +4563,7 @@ class MainWindow(QMainWindow):
 
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
         button = QPushButton()
-        set_button_icon(button, icon, 20)
+        set_button_icon(button, icon, 18)
         button.setObjectName("nav_text_button")
         button.setText(label)
         button.setFixedSize(182, 42)
