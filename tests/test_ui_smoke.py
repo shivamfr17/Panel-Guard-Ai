@@ -126,7 +126,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert page.ocr_button.text() == "Read text (OCR)"
         assert page.ocr_button.parentWidget() is page._blueprint_sections["preview"]
         assert page.reference_photo_button.text() == "Upload photo"
-        assert page.reference_button.text() == "upload csv file"
+        assert page.reference_button.text() == "Upload CSV file"
         assert page.export_pdf_button.text() == "make a pdf report"
 
         window.toggle_sidebar()
