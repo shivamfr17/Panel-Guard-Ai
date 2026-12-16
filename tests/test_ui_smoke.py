@@ -46,6 +46,18 @@ def test_workspace_pages_fit_viewport_without_horizontal_scrolling(monkeypatch, 
         qapp.processEvents()
 
 
+def test_tinted_icons_do_not_mutate_the_shared_icon_cache(qapp):
+    from desktop.app import main_window
+
+    cached_icon = main_window.icon_pixmap("menu", 18)
+    original_cache_key = cached_icon.cacheKey()
+    button = main_window.QPushButton()
+    main_window.set_button_icon(button, "menu", 18, color="#334155")
+
+    assert not button.icon().isNull()
+    assert main_window.icon_pixmap("menu", 18).cacheKey() == original_cache_key
+
+
 def test_ctrl_mouse_wheel_is_not_treated_as_ui_zoom(qapp):
     from PySide6.QtCore import QPoint, QPointF, Qt
     from PySide6.QtGui import QWheelEvent
@@ -99,6 +111,14 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert all(tile.title_label.text() == tile.text() for tile in window.dashboard_page.home_tiles)
         assert all(tile.description_label.wordWrap() for tile in window.dashboard_page.home_tiles)
         assert all(not tile.icon_label.pixmap().isNull() for tile in window.dashboard_page.home_tiles)
+        assert all(tile.text_column.objectName() == "home_tile_text_column" for tile in window.dashboard_page.home_tiles)
+        assert all(tile.height() == 190 for tile in window.dashboard_page.home_tiles)
+        assert len(window.dashboard_page.home_workflow_steps) == 4
+        assert [step.text() for step in window.dashboard_page.home_workflow_steps] == [
+            "Upload photograph", "Read visible labels",
+            "Compare CSV reference", "Review and export",
+        ]
+        assert window.dashboard_page.home_workflow_panel.height() == 176
         assert page.add_button.icon().isNull()
         assert page.phone_button.icon().isNull()
         assert page.component_button.text() == "Suggest components"
@@ -106,8 +126,8 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert page.ocr_button.text() == "Read text (OCR)"
         assert page.ocr_button.parentWidget() is page._blueprint_sections["preview"]
         assert page.reference_photo_button.text() == "Upload photo"
-        assert page.reference_button.text() == "upload csv file"
-        assert page.export_pdf_button.text() == "make a pdf report"
+        assert page.reference_button.text() == "Upload CSV file"
+        assert page.export_pdf_button.text() == "Make a PDF report"
 
         window.toggle_sidebar()
         assert window.sidebar.width() == 58
