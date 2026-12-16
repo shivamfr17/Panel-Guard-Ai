@@ -28,7 +28,7 @@ The target software cost is **₹0**. The core app is designed around free/open-
 - Second verification layer using a locally hosted vision-language model through Ollama.
 - Local inspection records with PDF/JSON report export, including original photographs and saved findings.
 - Optional online links for the project website, GitHub and community support.
-- Companion mobile scanner planned for capturing photographs and transferring them over the local network.
+- Temporary QR-based phone photo transfer over the same local Wi-Fi network; no mobile app or cloud account is required.
 
 ## Planned architecture
 
@@ -46,6 +46,10 @@ docs/                   # Architecture, setup and project decisions
 ## Desktop interface
 
 The desktop app uses a simplified industrial workspace with a compact navigation rail and four main areas: **Dashboard**, **New inspection**, **History** and **Settings**. The inspection screen presents a short workflow bar for **Photos**, **Read labels**, **Compare**, **Review** and **Report**. Optional component suggestions and local visual AI remain under **More tools**. Wire-condition detection is clearly marked as planned because a validated wire-defect model is not yet available. See the [desktop user guide](docs/UI_GUIDE.md) and [icon attribution](docs/ICON_ATTRIBUTION.md).
+
+## Send photographs from a phone
+
+From **New inspection → Photos**, choose **Send from phone**. Panel Guard AI displays a temporary QR code; scan it with a phone on the same trusted Wi-Fi network, select photos in the browser and send them directly to the active inspection. The receiver accepts validated JPG, JPEG, PNG, WEBP and BMP files up to 40 MB each. It runs only while the connection window is open. Transfers stay on the local network and do not use cloud storage. The temporary link is not encrypted, so use a trusted private Wi-Fi network and stop the receiver when finished. See the [phone transfer instructions](docs/UI_GUIDE.md#send-photographs-from-a-phone).
 
 ## Inspection reports
 
