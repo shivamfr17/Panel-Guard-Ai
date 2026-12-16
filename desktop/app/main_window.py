@@ -433,13 +433,13 @@ class DashboardPage(QWidget):
         recent_panel, recent_layout = make_panel(
             "Recent inspections", "Open a workspace to continue inspection."
         )
-        self.recent_table = QTableWidget(0, 5)
+        self.recent_table = QTableWidget(0, 6)
         self.recent_table.setMinimumWidth(0)
         self.recent_table.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         self.recent_table.setHorizontalHeaderLabels(
-            ["INSPECTION", "PHOTOS", "STATUS", "LAST UPDATED", "ACTION"]
+            ["INSPECTION", "ID", "PHOTOS", "STATUS", "LAST UPDATED", "ACTION"]
         )
         self.recent_table.verticalHeader().setVisible(False)
         self.recent_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -448,7 +448,7 @@ class DashboardPage(QWidget):
         self.recent_table.setAlternatingRowColors(True)
         header = self.recent_table.horizontalHeader()
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in (1, 2, 3, 4):
+        for column in (1, 2, 3, 4, 5):
             header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
         self.recent_table.setMinimumHeight(330)
         self.recent_table.cellDoubleClicked.connect(self.open_recent_inspection)
@@ -522,24 +522,30 @@ class DashboardPage(QWidget):
             for index, row in enumerate(rows[:8]):
                 updated = str(row.get("updated_at") or row.get("created_at") or "")
                 updated = updated.replace("T", " ")[:16]
+                inspection_id = str(row.get("id", ""))
                 title_item = QTableWidgetItem(str(row.get("title", "Untitled inspection")))
-                title_item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
+                title_item.setData(Qt.ItemDataRole.UserRole, inspection_id)
                 title_item.setToolTip("Double-click to open this inspection")
                 self.recent_table.setItem(index, 0, title_item)
 
+                id_item = QTableWidgetItem(inspection_id[:8].upper())
+                id_item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
+                id_item.setToolTip(inspection_id)
+                self.recent_table.setItem(index, 1, id_item)
+
                 photo_item = QTableWidgetItem(str(row.get("photo_count", 0)))
                 photo_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                photo_item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
-                self.recent_table.setItem(index, 1, photo_item)
+                photo_item.setData(Qt.ItemDataRole.UserRole, inspection_id)
+                self.recent_table.setItem(index, 2, photo_item)
 
                 status = str(row.get("status", "IN_PROGRESS")).replace("_", " ")
                 badge = status_pill(status, status_tone(status))
-                self.recent_table.setCellWidget(index, 2, badge)
+                self.recent_table.setCellWidget(index, 3, badge)
 
                 time_item = QTableWidgetItem(updated or "—")
-                time_item.setData(Qt.ItemDataRole.FontRole, self.recent_table.font())
+                time_item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
                 time_item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                self.recent_table.setItem(index, 3, time_item)
+                self.recent_table.setItem(index, 4, time_item)
 
                 open_button = QPushButton("Open")
                 open_button.setObjectName("secondary")
@@ -547,12 +553,12 @@ class DashboardPage(QWidget):
                 open_button.clicked.connect(
                     lambda _checked=False, row_number=index: self.open_recent_inspection(row_number)
                 )
-                self.recent_table.setCellWidget(index, 4, open_button)
+                self.recent_table.setCellWidget(index, 5, open_button)
 
             if not rows:
                 self.recent_table.setRowCount(1)
                 self.recent_table.setItem(0, 0, QTableWidgetItem("No inspections saved yet"))
-                for column in (1, 2, 3, 4):
+                for column in (1, 2, 3, 4, 5):
                     self.recent_table.setItem(0, column, QTableWidgetItem("—"))
         except (OSError, RuntimeError, sqlite3.Error) as exc:
             self.inspection_metric.update_value("—", "Database unavailable")
@@ -630,12 +636,12 @@ class InspectionHistoryPage(QWidget):
 
         panel, panel_layout = make_panel("Saved inspections")
         self.on_open_inspection = on_open_inspection
-        self.records = QTableWidget(0, 4)
+        self.records = QTableWidget(0, 5)
         self.records.setMinimumWidth(0)
         self.records.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
-        self.records.setHorizontalHeaderLabels(["INSPECTION", "PHOTOS", "STATUS", "CREATED"])
+        self.records.setHorizontalHeaderLabels(["INSPECTION", "ID", "PHOTOS", "STATUS", "CREATED"])
         self.records.verticalHeader().setVisible(False)
         self.records.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.records.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
@@ -643,7 +649,7 @@ class InspectionHistoryPage(QWidget):
         self.records.itemSelectionChanged.connect(self._update_rename_button)
         self.records.setAlternatingRowColors(True)
         self.records.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
-        for column in (1, 2, 3):
+        for column in (1, 2, 3, 4):
             self.records.horizontalHeader().setSectionResizeMode(
                 column, QHeaderView.ResizeMode.ResizeToContents
             )
@@ -673,7 +679,7 @@ class InspectionHistoryPage(QWidget):
             status_value = str(row.get("status", "IN_PROGRESS")).upper()
             haystack = " ".join(
                 str(row.get(key, "")) for key in
-                ("title", "status", "created_at", "photo_count")
+                ("title", "id", "status", "created_at", "photo_count")
             ).casefold()
             if query and query not in haystack:
                 continue
@@ -689,8 +695,10 @@ class InspectionHistoryPage(QWidget):
         self.records.setRowCount(len(rows))
         for row_index, row in enumerate(rows):
             created = str(row.get("created_at", "")).replace("T", " ")[:16]
+            inspection_id = str(row.get("id", ""))
             values = (
                 str(row.get("title", "Untitled inspection")),
+                inspection_id[:8].upper(),
                 str(row.get("photo_count", 0)),
                 str(row.get("status", "IN_PROGRESS")).replace("_", " ").title(),
                 created or "—",
@@ -698,12 +706,17 @@ class InspectionHistoryPage(QWidget):
             for column, value in enumerate(values):
                 item = QTableWidgetItem(value)
                 if column == 0:
-                    item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
+                    item.setData(Qt.ItemDataRole.UserRole, inspection_id)
                 if column == 1:
+                    item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
+                    item.setToolTip(inspection_id)
+                if column == 2:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if column == 4:
+                    item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
                 self.records.setItem(row_index, column, item)
             status_value = str(row.get("status", "IN_PROGRESS")).replace("_", " ")
-            self.records.setCellWidget(row_index, 2, status_pill(status_value, status_tone(status_value)))
+            self.records.setCellWidget(row_index, 3, status_pill(status_value, status_tone(status_value)))
         self._update_rename_button()
         self.count_label.setText(f"Showing {len(rows)} of {len(self._rows)} inspections")
 
