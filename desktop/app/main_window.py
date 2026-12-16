@@ -1269,6 +1269,8 @@ class NewInspectionPage(QWidget):
         self.preview_rotation = 0
         self.result_zoom = 1.0
         self.result_rotation = 0
+        self.wire_preview_zoom = 1.0
+        self.wire_preview_rotation = 0
         self._mobile_receiver = None
         self.mobile_transfer_status = None
         self.mobile_photo_received.connect(self._register_mobile_photo)
@@ -1761,6 +1763,53 @@ class NewInspectionPage(QWidget):
         wire_status.setWordWrap(True)
         wire_status.setObjectName("muted")
         wire_panel_layout.addWidget(wire_status)
+
+        wire_evidence_panel, wire_evidence_layout = make_panel(
+            "Defect image preview",
+            "Zoom the original photo or inspect a saved model-candidate overlay. A candidate box is not a confirmed defect."
+        )
+        self.wire_preview_mode_label = QLabel("No photograph selected")
+        self.wire_preview_mode_label.setObjectName("muted")
+        wire_evidence_layout.addWidget(self.wire_preview_mode_label)
+        wire_preview_toolbar = QHBoxLayout()
+        self.wire_preview_zoom_out = QPushButton("−")
+        self.wire_preview_zoom_out.setObjectName("secondary")
+        self.wire_preview_zoom_out.setFixedWidth(36)
+        self.wire_preview_zoom_out.clicked.connect(lambda: self._change_wire_preview_zoom(-0.2))
+        self.wire_preview_zoom_label = QLabel("100%")
+        self.wire_preview_zoom_label.setObjectName("muted")
+        self.wire_preview_zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.wire_preview_zoom_label.setMinimumWidth(44)
+        self.wire_preview_zoom_in = QPushButton("+")
+        self.wire_preview_zoom_in.setObjectName("secondary")
+        self.wire_preview_zoom_in.setFixedWidth(36)
+        self.wire_preview_zoom_in.clicked.connect(lambda: self._change_wire_preview_zoom(0.2))
+        self.wire_preview_rotate = QPushButton("Rotate")
+        self.wire_preview_rotate.setObjectName("secondary")
+        self.wire_preview_rotate.clicked.connect(self._rotate_wire_preview)
+        self.wire_preview_fit = QPushButton("Fit")
+        self.wire_preview_fit.setObjectName("secondary")
+        self.wire_preview_fit.clicked.connect(self._reset_wire_preview)
+        for control in (
+            self.wire_preview_zoom_out, self.wire_preview_zoom_label,
+            self.wire_preview_zoom_in, self.wire_preview_rotate, self.wire_preview_fit,
+        ):
+            wire_preview_toolbar.addWidget(control)
+        wire_preview_toolbar.addStretch(1)
+        wire_evidence_layout.addLayout(wire_preview_toolbar)
+        self.wire_preview_label = QLabel("Select a panel photo to preview it.")
+        self.wire_preview_label.setObjectName("preview_frame")
+        self.wire_preview_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.wire_preview_label.setMinimumSize(0, 260)
+        self.wire_preview_label.setWordWrap(True)
+        self.wire_preview_scroll = QScrollArea()
+        self.wire_preview_scroll.setWidgetResizable(False)
+        self.wire_preview_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.wire_preview_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.wire_preview_scroll.setWidget(self.wire_preview_label)
+        wire_evidence_layout.addWidget(self.wire_preview_scroll, 1)
+        wire_panel_layout.addWidget(wire_evidence_panel, 1)
+
         self.wire_scan_button = QPushButton("Wire scan unavailable")
         self.wire_scan_button.setObjectName("secondary")
         self.wire_scan_button.setEnabled(False)
@@ -2046,6 +2095,46 @@ class NewInspectionPage(QWidget):
         self.info_label.setText(
             f"Reference photograph saved: {saved.name}. It is available for manual visual comparison."
         )
+
+    def _refresh_wire_preview(self, image_key: str | None = None) -> None:
+        image_key = image_key or self._current_image_key()
+        if image_key is None:
+            self.wire_preview_mode_label.setText("No photograph selected")
+            self.wire_preview_label.setPixmap(QPixmap())
+            self.wire_preview_label.setText("Select a panel photo to preview it.")
+            self.wire_preview_label.setMinimumSize(0, 260)
+            return
+        source = Path(image_key)
+        overlay_value = self.component_overlay_by_image.get(image_key)
+        overlay = Path(overlay_value) if overlay_value else None
+        if overlay is not None and overlay.is_file():
+            display_path = overlay
+            self.wire_preview_mode_label.setText(
+                "SAVED MODEL-CANDIDATE OVERLAY · VERIFY EACH BOX MANUALLY"
+            )
+        else:
+            display_path = source
+            self.wire_preview_mode_label.setText(
+                "ORIGINAL PHOTO · NO VALIDATED WIRE-DEFECT OVERLAY AVAILABLE"
+            )
+        self.wire_preview_zoom_label.setText(f"{int(self.wire_preview_zoom * 100)}%")
+        self._draw_image_in_scroll(
+            self.wire_preview_label, self.wire_preview_scroll, display_path,
+            self.wire_preview_zoom, self.wire_preview_rotation,
+        )
+
+    def _change_wire_preview_zoom(self, amount: float) -> None:
+        self.wire_preview_zoom = min(3.0, max(0.4, self.wire_preview_zoom + amount))
+        self._refresh_wire_preview()
+
+    def _rotate_wire_preview(self) -> None:
+        self.wire_preview_rotation = (self.wire_preview_rotation + 90) % 360
+        self._refresh_wire_preview()
+
+    def _reset_wire_preview(self) -> None:
+        self.wire_preview_zoom = 1.0
+        self.wire_preview_rotation = 0
+        self._refresh_wire_preview()
 
     def _update_wire_findings(self, proposals) -> None:
         """Show wire-related model candidates with their image-space coordinates."""
@@ -3166,6 +3255,7 @@ class NewInspectionPage(QWidget):
             self.component_output_by_image[image_key] = output_text
             self.component_overlay_by_image[image_key] = str(overlay_path)
             self.component_count_by_image[image_key] = len(proposals)
+            self._refresh_wire_preview(image_key)
             if self.result_overlay_mode_by_image.get(image_key) != "comparison":
                 self.result_overlay_mode_by_image[image_key] = "components"
             self._refresh_results_view(image_key)
@@ -3499,6 +3589,7 @@ class NewInspectionPage(QWidget):
             self.component_results.clear()
             self.vision_results.clear()
             self._refresh_results_view(None)
+            self._refresh_wire_preview(None)
             self._display_vision_review(None, None)
             self._display_qc_review(None, None)
             self._update_photo_state()
@@ -3570,6 +3661,7 @@ class NewInspectionPage(QWidget):
                 self.qc_review_summary.setText(f"Saved QC review could not be loaded: {exc}")
         self._display_qc_review(image_key, qc_payload)
         self._refresh_results_view(image_key)
+        self._refresh_wire_preview(image_key)
         self._update_photo_state()
 
     def resizeEvent(self, event) -> None:
