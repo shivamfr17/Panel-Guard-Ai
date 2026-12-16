@@ -1795,6 +1795,7 @@ class NewInspectionPage(QWidget):
     def connect_phone(self) -> None:
         if not self._ensure_inspection_workspace():
             return
+        receiver = None
         try:
             import io
             import qrcode
@@ -1814,10 +1815,8 @@ class NewInspectionPage(QWidget):
             if not qr_pixmap.loadFromData(image_buffer.getvalue(), "PNG"):
                 raise RuntimeError("The QR code could not be displayed.")
         except Exception as exc:
-            try:
+            if receiver is not None:
                 receiver.stop()
-            except (UnboundLocalError, AttributeError):
-                pass
             QMessageBox.warning(self, "Phone connection unavailable", str(exc))
             return
 
