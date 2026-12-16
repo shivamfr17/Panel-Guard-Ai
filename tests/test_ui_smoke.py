@@ -75,8 +75,8 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
         assert window.global_search.placeholderText() == "Search inspections, names or dates…"
         assert all(button.toolTip() for button in window.nav_buttons.values())
         assert all(not button.icon().isNull() for button in window.nav_buttons.values())
-        assert not window.back_button.icon().isNull()
-        assert not window.menu_button.icon().isNull()
+        assert window.back_button.text() == "←"
+        assert window.menu_button.text() == "☰"
         assert len(window.global_search.actions()) >= 1
 
         # The dashboard is an operations page, not a promotional link-card landing page.
@@ -99,8 +99,7 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
             page.component_button, page.vision_button, page.vision_confirm_button,
             page.vision_dismiss_button, page.vision_reopen_button,
             page.export_pdf_button, page.export_json_button,
-            page.reference_mode_button, page.quick_ocr_button,
-            page.quick_compare_button, page.quick_review_button, page.quick_report_button,
+            *page.workflow_buttons.values(),
         ):
             assert not button.icon().isNull()
 
@@ -190,7 +189,7 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.about_page is not None
         assert set(window.nav_buttons) == {0, 1, 2, 3}
         assert window.nav_buttons[0].isChecked()
-        assert "F3F6F8" in window.styleSheet()
+        assert "background-color: #F3F6F8" in window.styleSheet()
         assert "0F766E" in window.styleSheet()
         assert "font-size: 10.5pt" in window.styleSheet()
         assert "font-size: 21pt" in window.styleSheet()
@@ -201,29 +200,32 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert page.phone_button.text() == "Send from phone"
         assert page.feature_tabs.count() == 7
         assert page.feature_tabs.tabBar().isHidden()
-        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Report"}
+        assert set(page.workflow_buttons) == {
+            "Read labels", "Reference comparison", "Review findings",
+            "Component suggestions", "Visual AI", "Reports",
+        }
         assert not page.wire_mode_button.isEnabled()
-        assert "training required" in page.wire_mode_button.text()
-        assert page.reference_mode_button.isEnabled()
-        page.reference_mode_button.click()
-        assert page.feature_tabs.currentIndex() == 2
-        page.feature_tabs.setCurrentIndex(0)
+        assert "not trained" in page.wire_mode_button.text()
         assert page.photo_workspace.count() == 3
-        assert not page.quick_ocr_button.isEnabled()
-        assert not page.quick_compare_button.isEnabled()
-        assert not page.quick_review_button.isEnabled()
-        assert not page.quick_report_button.isEnabled()
-        assert page.advanced_tools.count() == 3
-        page.workflow_buttons["Read labels"].click()
-        assert page.feature_tabs.currentIndex() == 1
-        page.workflow_buttons["Compare"].click()
-        assert page.feature_tabs.currentIndex() == 2
-        page.advanced_tools.setCurrentIndex(1)
-        assert page.feature_tabs.currentIndex() == 4
-        assert page.advanced_tools.currentIndex() == 0
-        page.advanced_tools.setCurrentIndex(2)
-        assert page.feature_tabs.currentIndex() == 5
-        assert page.advanced_tools.currentIndex() == 0
+        assert len(page.feature_back_buttons) == 6
+        assert not page.photos_overview.isHidden()
+
+        # Each tool opens a separate feature page and offers a direct return to photos.
+        for label, expected_index in (
+            ("Read labels", 1),
+            ("Reference comparison", 2),
+            ("Review findings", 3),
+            ("Component suggestions", 4),
+            ("Visual AI", 5),
+            ("Reports", 6),
+        ):
+            page.workflow_buttons[label].click()
+            assert page.feature_tabs.currentIndex() == expected_index
+            assert page.photos_overview.isHidden()
+            page.feature_back_buttons[expected_index - 1].click()
+            assert page.feature_tabs.currentIndex() == 0
+            assert not page.photos_overview.isHidden()
+
         assert [page.feature_tabs.tabText(i) for i in range(7)] == [
             "01  Photos", "02  OCR", "03  Reference", "04  Review",
             "05  Components", "06  Visual AI", "07  Reports",
