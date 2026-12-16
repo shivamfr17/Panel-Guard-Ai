@@ -25,9 +25,11 @@ Panel Guard AI is designed to run across a range of personal computers. These ar
 - Do not automatically install CUDA, PyTorch GPU builds, drivers or large model weights.
 - Model-specific compatibility is separate from application compatibility. A computer may run the desktop app and OCR while being unable to run a particular VLM or detector efficiently.
 
-## Optional AI layers
+## Component-detection runtime and optional AI layers
 
-YOLO, Grounding DINO and Ollama/Qwen3-VL are optional specialist layers. Each needs its own dependency, model-file, device and memory checks. The app must never claim a model ran when it did not. No particular model speed or accuracy is guaranteed until benchmarked on representative hardware.
+PyTorch, TorchVision, Ultralytics YOLO and OpenCV are required project dependencies for the Components detection feature. The source launcher installs them and the Windows installer bundles them. The desktop shell can still open if a local runtime is damaged, but Components detection must report the missing dependency instead of silently pretending to run. A trained electrical-panel checkpoint (`models/panel_components.pt`) is a separate required asset and is not currently included in the repository. Without that checkpoint, component and wire-defect detection cannot run.
+
+Grounding DINO and Ollama/Qwen3-VL remain optional specialist layers. Each needs its own model files, device and memory checks. The app must never claim a model ran when it did not. No particular model speed or accuracy is guaranteed until benchmarked on representative hardware.
 
 ## Compatibility test matrix
 
