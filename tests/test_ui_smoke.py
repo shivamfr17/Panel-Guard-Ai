@@ -70,26 +70,26 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
 
     window = _build_window(monkeypatch, main_window)
     try:
-        assert window.sidebar.width() == 58
-        assert window.topbar_title.text() == "Dashboard"
-        assert window.global_search.placeholderText() == "Search inspections, names or dates…"
+        assert window.sidebar.width() == 202
+        assert window.topbar_title.text() == "WORKSPACE  /  DASHBOARD"
+        assert window.global_search.placeholderText() == "Search by inspection ID, name or date…"
         assert all(button.toolTip() for button in window.nav_buttons.values())
         assert all(not button.icon().isNull() for button in window.nav_buttons.values())
-        assert not window.back_button.icon().isNull()
-        assert not window.menu_button.icon().isNull()
-        assert len(window.global_search.actions()) >= 1
+        assert window.back_button.text() == "←"
+        assert window.menu_button.text() == "☰"
+        assert window.global_search.isClearButtonEnabled()
 
-        cards = window.dashboard_page.findChildren(main_window.DashboardLinkCard)
-        assert len(cards) == 4
-        assert sum(card.objectName() == "link_card_disabled" for card in cards) == 2
-        for card in cards:
-            icon_labels = [
-                label for label in card.findChildren(main_window.QLabel)
-                if label.objectName() == "link_icon"
-            ]
-            assert len(icon_labels) == 1
-            assert icon_labels[0].pixmap() is not None
-            assert not icon_labels[0].pixmap().isNull()
+        # The dashboard is an operations page, not a promotional link-card landing page.
+        assert not any(
+            frame.objectName() in {"home_hero", "link_card", "link_card_disabled", "favorite_card", "profile_card"}
+            for frame in window.dashboard_page.findChildren(main_window.QFrame)
+        )
+        assert window.dashboard_page.recent_table.columnCount() == 6
+        assert window.dashboard_page.inspection_metric is not None
+        assert window.dashboard_page.photo_metric is not None
+        assert window.dashboard_page.storage_metric is not None
+        assert window.dashboard_page.review_metric is not None
+        assert not window.dashboard_page.workflow_guide.isVisible()
 
         page = window.new_inspection_page
         assert all(
@@ -104,15 +104,17 @@ def test_atlasos_inspired_shell_has_icon_rail_search_and_project_cards(monkeypat
             page.component_button, page.vision_button, page.vision_confirm_button,
             page.vision_dismiss_button, page.vision_reopen_button,
             page.export_pdf_button, page.export_json_button,
+            page.save_ocr_edits_button, page.copy_ocr_button, page.export_ocr_button,
+            *page.workflow_buttons.values(),
         ):
             assert not button.icon().isNull()
 
         window.toggle_sidebar()
-        assert window.sidebar.width() == 202
-        assert all(button.objectName() == "nav_text_button" for button in window.nav_buttons.values())
-        window.toggle_sidebar()
         assert window.sidebar.width() == 58
         assert all(button.objectName() == "nav_icon_button" for button in window.nav_buttons.values())
+        window.toggle_sidebar()
+        assert window.sidebar.width() == 202
+        assert all(button.objectName() == "nav_text_button" for button in window.nav_buttons.values())
     finally:
         window.close()
         qapp.processEvents()
@@ -127,7 +129,7 @@ def test_topbar_search_opens_filtered_inspection_history(monkeypatch, qapp):
         window.search_saved_inspections()
         assert window.pages.currentIndex() == 2
         assert window.history_page.search.text() == "Motor Control"
-        assert window.topbar_title.text() == "History"
+        assert window.topbar_title.text() == "WORKSPACE  /  INSPECTION HISTORY"
     finally:
         window.close()
         qapp.processEvents()
@@ -193,36 +195,55 @@ def test_main_window_uses_focused_one_feature_per_page_navigation(monkeypatch, q
         assert window.about_page is not None
         assert set(window.nav_buttons) == {0, 1, 2, 3}
         assert window.nav_buttons[0].isChecked()
-        assert "202832" in window.styleSheet()
-        assert "176B78" in window.styleSheet()
-        assert "font-size: 10.5pt" in window.styleSheet()
-        assert "font-size: 21pt" in window.styleSheet()
+        assert "background-color: #F1F5F9" in window.styleSheet()
+        assert "#0D9488" in window.styleSheet()
+        assert "font-size: 10pt" in window.styleSheet()
+        assert "font-size: 20pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
-        assert window.dashboard_page.recent_table.columnCount() == 3
+        assert window.dashboard_page.recent_table.columnCount() == 6
 
         page = window.new_inspection_page
         assert page.phone_button.text() == "Send from phone"
         assert page.feature_tabs.count() == 7
         assert page.feature_tabs.tabBar().isHidden()
-        assert set(page.workflow_buttons) == {"Photos", "Read labels", "Compare", "Review", "Report"}
+        assert set(page.workflow_buttons) == {
+            "Read labels", "Reference comparison", "Review findings",
+            "Component suggestions", "Visual AI", "Reports",
+        }
         assert not page.wire_mode_button.isEnabled()
-        assert page.advanced_tools.count() == 3
-        page.workflow_buttons["Read labels"].click()
-        assert page.feature_tabs.currentIndex() == 1
-        page.workflow_buttons["Compare"].click()
-        assert page.feature_tabs.currentIndex() == 2
-        page.advanced_tools.setCurrentIndex(1)
-        assert page.feature_tabs.currentIndex() == 4
-        assert page.advanced_tools.currentIndex() == 0
-        page.advanced_tools.setCurrentIndex(2)
-        assert page.feature_tabs.currentIndex() == 5
-        assert page.advanced_tools.currentIndex() == 0
+        assert "not trained" in page.wire_mode_button.text()
+        assert page.photo_workspace.count() == 3
+        assert len(page.feature_back_buttons) == 6
+        assert not page.photos_overview.isHidden()
+
+        # Each tool opens a separate feature page and offers a direct return to photos.
+        for label, expected_index in (
+            ("Read labels", 1),
+            ("Reference comparison", 2),
+            ("Review findings", 3),
+            ("Component suggestions", 4),
+            ("Visual AI", 5),
+            ("Reports", 6),
+        ):
+            page.workflow_buttons[label].click()
+            assert page.feature_tabs.currentIndex() == expected_index
+            assert page.photos_overview.isHidden()
+            page.feature_back_buttons[expected_index - 1].click()
+            assert page.feature_tabs.currentIndex() == 0
+            assert not page.photos_overview.isHidden()
+
         assert [page.feature_tabs.tabText(i) for i in range(7)] == [
             "01  Photos", "02  OCR", "03  Reference", "04  Review",
             "05  Components", "06  Visual AI", "07  Reports",
         ]
         assert page.file_list.count() == 0
+        assert page.ocr_words_table.columnCount() == 6
+        assert page.ocr_thumbnail_strip is not None
+        assert page.ocr_image_scroll is not None
         assert not page.ocr_button.isEnabled()
+        assert not page.batch_ocr_button.isEnabled()
+        assert not page.full_batch_button.isEnabled()
+        assert not page.save_ocr_edits_button.isEnabled()
         assert not page.batch_ocr_button.isEnabled()
         assert not page.full_batch_button.isEnabled()
         assert not page.compare_button.isEnabled()
@@ -282,6 +303,124 @@ def test_preview_can_switch_between_original_and_colour_coded_image(tmp_path, mo
         page.close()
 
 
+def test_settings_show_hardware_and_runtime_status_grid(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    page = main_window.HardwareDiagnosticsPage()
+    try:
+        assert isinstance(page.cpu_card, main_window.RuntimeStatusCard)
+        assert isinstance(page.gpu_card, main_window.RuntimeStatusCard)
+        assert isinstance(page.ocr_card, main_window.RuntimeStatusCard)
+        assert isinstance(page.ai_card, main_window.RuntimeStatusCard)
+        assert set(page.ai_badges) == {"yolo", "grounding", "qwen"}
+        assert page.details.isHidden()
+        assert page.details_toggle.isCheckable()
+        page.details_toggle.setChecked(True)
+        assert not page.details.isHidden()
+        page.details_toggle.setChecked(False)
+        assert page.details.isHidden()
+    finally:
+        page.close()
+
+
+def test_settings_do_not_mark_yolo_ready_without_a_panel_checkpoint(tmp_path, monkeypatch, qapp):
+    from desktop.app import main_window
+    from desktop.services.hardware_info import HardwareReport
+    from desktop.services.runtime_check import RuntimeCheck
+
+    model_path = tmp_path / "models" / "panel_components.pt"
+    model_path.parent.mkdir()
+    monkeypatch.setattr(main_window, "configured_model_path", lambda: model_path)
+    report = HardwareReport(
+        operating_system="Windows 11",
+        architecture="AMD64",
+        ram_gb=16.0,
+        processors=8,
+        graphics_adapters=["NVIDIA Quadro P620"],
+        graphics_type="Dedicated",
+        meets_ram_minimum=None,
+        has_graphics_adapter=True,
+        execution_guidance="CPU fallback remains available.",
+        notes=[],
+    )
+    checks = [
+        RuntimeCheck("Tesseract OCR", True, True, "READY", ["Version: 5.4.0"]),
+        RuntimeCheck("YOLO / PyTorch", True, True, "GPU RUNTIME AVAILABLE", ["Ultralytics installed"]),
+        RuntimeCheck("Grounding DINO", False, False, "SETUP INCOMPLETE", ["Local checkpoint missing"]),
+        RuntimeCheck("Ollama / Qwen3-VL 2B", False, False, "OLLAMA NOT RUNNING", ["Local Ollama unavailable"]),
+    ]
+    page = main_window.HardwareDiagnosticsPage()
+    try:
+        page._show_report((report, checks))
+        assert page.ai_badges["yolo"].text() == "YOLO · WEIGHTS MISSING"
+        assert page.ai_badges["yolo"].objectName() == "status_warning"
+        assert "trained checkpoint: missing" in page.ai_card.detail_label.text()
+
+        model_path.write_bytes(b"test checkpoint placeholder")
+        page._show_report((report, checks))
+        assert page.ai_badges["yolo"].text() == "YOLO · CHECKPOINT FOUND"
+        assert page.ai_badges["yolo"].objectName() == "status_warning"
+    finally:
+        page.close()
+
+
+def test_ocr_workbench_loads_edits_and_persists_word_text(tmp_path, monkeypatch, qapp):
+    import json
+    from PIL import Image
+    from PySide6.QtCore import Qt
+    from PySide6.QtWidgets import QListWidgetItem
+    from desktop.app import main_window
+
+    folder = tmp_path / "inspection-ocr"
+    originals = folder / "originals"
+    results = folder / "results"
+    originals.mkdir(parents=True)
+    results.mkdir()
+    photo = originals / "panel.jpg"
+    Image.new("RGB", (320, 200), "white").save(photo)
+    annotated = results / "panel_ocr_annotated.png"
+    Image.new("RGB", (320, 200), "white").save(annotated)
+    result_path = results / "panel_ocr.json"
+    result_path.write_text(json.dumps({
+        "engine": "Tesseract",
+        "text": "MCB 01",
+        "words": [
+            {"text": "MCB", "confidence": 96.4,
+             "box": {"x": 10, "y": 12, "width": 50, "height": 18},
+             "block": 1, "paragraph": 1, "line": 1},
+            {"text": "01", "confidence": 62.5,
+             "box": {"x": 66, "y": 12, "width": 20, "height": 18},
+             "block": 1, "paragraph": 1, "line": 1},
+        ],
+    }), encoding="utf-8")
+
+    page = main_window.NewInspectionPage()
+    try:
+        page.inspection_folder = folder
+        item = QListWidgetItem(photo.name)
+        item.setData(Qt.ItemDataRole.UserRole, str(photo))
+        page.file_list.addItem(item)
+        page.ocr_results_by_image[str(photo)] = str(result_path)
+        page.file_list.setCurrentItem(item)
+
+        assert page.ocr_words_table.rowCount() == 2
+        assert page.ocr_words_table.item(0, 0).text() == "MCB"
+        assert page.ocr_words_table.item(0, 1).text() == "96.4%"
+        assert page.ocr_thumbnail_strip.count() == 1
+        assert page.ocr_image_view.pixmap() is not None
+        assert not page.ocr_image_view.pixmap().isNull()
+
+        page.ocr_words_table.item(0, 0).setText("MCCB")
+        assert page.save_ocr_edits_button.isEnabled()
+        page.save_ocr_edits()
+        saved = json.loads(result_path.read_text(encoding="utf-8"))
+        assert saved["words"][0]["text"] == "MCCB"
+        assert saved["text"] == "MCCB 01"
+        assert not page.save_ocr_edits_button.isEnabled()
+    finally:
+        page.close()
+
+
 def test_main_window_opens_saved_inspection_and_navigates_to_workspace(monkeypatch, qapp):
     from desktop.app import main_window
 
@@ -295,7 +434,7 @@ def test_main_window_opens_saved_inspection_and_navigates_to_workspace(monkeypat
         window.open_inspection("inspection-42")
         assert opened == ["inspection-42"]
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text() == "New inspection"
+        assert window.topbar_title.text() == "WORKSPACE  /  NEW INSPECTION"
     finally:
         window.close()
         qapp.processEvents()
@@ -309,13 +448,20 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
     try:
         window.navigate_to(1)
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text() == "New inspection"
+        assert window.topbar_title.text() == "WORKSPACE  /  NEW INSPECTION"
         assert window.nav_buttons[1].isChecked()
         assert sum(button.isChecked() for button in window.nav_buttons.values()) == 1
 
+        window.new_inspection_page.workflow_buttons["Read labels"].click()
+        assert window.topbar_title.text() == (
+            "WORKSPACE  /  NEW INSPECTION  /  OCR WORKBENCH"
+        )
+        window.new_inspection_page.feature_back_buttons[0].click()
+        assert window.topbar_title.text() == "WORKSPACE  /  NEW INSPECTION"
+
         window.navigate_to(3)
         assert window.pages.currentIndex() == 3
-        assert window.topbar_title.text() == "Settings"
+        assert window.topbar_title.text() == "WORKSPACE  /  GENERAL CONFIGURATION"
         assert window.nav_buttons[3].isChecked()
         assert sum(button.isChecked() for button in window.nav_buttons.values()) == 1
     finally:
@@ -446,6 +592,44 @@ def test_load_inspection_restores_photos_and_saved_analysis(tmp_path, monkeypatc
         assert page.ocr_button.isEnabled()
         assert page.full_batch_button.isEnabled()
         assert page.export_json_button.isEnabled()
+    finally:
+        page.close()
+
+
+def test_history_status_filter_and_export_menu(monkeypatch, qapp):
+    from desktop.app import main_window
+
+    monkeypatch.setattr(main_window, "list_inspections", lambda limit=100: [])
+    page = main_window.InspectionHistoryPage()
+    try:
+        page._rows = [
+            {"id": "1", "title": "Active panel", "photo_count": 1, "status": "IN_PROGRESS",
+             "created_at": "2026-12-14T10:00:00+00:00"},
+            {"id": "2", "title": "Completed panel", "photo_count": 2, "status": "COMPLETE",
+             "created_at": "2026-12-13T10:00:00+00:00"},
+            {"id": "3", "title": "Review panel", "photo_count": 3, "status": "NEEDS_REVIEW",
+             "created_at": "2026-12-12T10:00:00+00:00"},
+            {"id": "4", "title": "Failed panel", "photo_count": 1, "status": "FAILED",
+             "created_at": "2026-12-11T10:00:00+00:00"},
+        ]
+        page._apply_filter()
+        assert page.records.rowCount() == 4
+        assert page.records.cellWidget(0, 3).objectName() == "status_warning"
+        assert page.records.cellWidget(1, 3).objectName() == "status_ready"
+        assert page.records.cellWidget(2, 3).objectName() == "status_warning"
+        assert page.records.cellWidget(3, 3).objectName() == "status_error"
+
+        page.status_filter.setCurrentIndex(3)
+        assert page.records.rowCount() == 1
+        assert page.records.item(0, 0).text() == "Review panel"
+
+        assert page.export_button.text().startswith("Export")
+        assert [action.text() for action in page.export_menu.actions()] == [
+            "Export PDF…", "Export JSON…"
+        ]
+        assert not page.export_button.isEnabled()
+        page.records.selectRow(0)
+        assert page.export_button.isEnabled()
     finally:
         page.close()
 

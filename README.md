@@ -45,7 +45,7 @@ docs/                   # Architecture, setup and project decisions
 
 ## Desktop interface
 
-The desktop app uses a simplified industrial workspace with a compact navigation rail and four main areas: **Dashboard**, **New inspection**, **History** and **Settings**. The inspection screen presents a short workflow bar for **Photos**, **Read labels**, **Compare**, **Review** and **Report**. Optional component suggestions and local visual AI remain under **More tools**. Wire-condition detection is clearly marked as planned because a validated wire-defect model is not yet available. See the [desktop user guide](docs/UI_GUIDE.md) and [icon attribution](docs/ICON_ATTRIBUTION.md).
+The desktop app uses an industrial slate/navy shell with a breadcrumb/search header and local hardware telemetry strip. Its four primary areas are **Dashboard**, **New inspection**, **History** and **General configuration**. OCR has a three-zone workbench with Run OCR / Run All / Full Pipeline actions, a zoomable image with OCR evidence, thumbnail strip and editable confidence/coordinate table. History includes status filtering and a grouped PDF/JSON Export menu; Settings displays CPU, GPU, Tesseract and optional AI readiness in a 2×2 grid. OCR, reference comparison, review, component suggestions, local visual AI and reports open on individual feature pages. See the [UI design system](docs/UI_DESIGN_SYSTEM.md), [desktop user guide](docs/UI_GUIDE.md) and [icon attribution](docs/ICON_ATTRIBUTION.md).
 
 ## Send photographs from a phone
 
