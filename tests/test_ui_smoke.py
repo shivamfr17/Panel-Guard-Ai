@@ -46,6 +46,18 @@ def test_workspace_pages_fit_viewport_without_horizontal_scrolling(monkeypatch, 
         qapp.processEvents()
 
 
+def test_tinted_icons_do_not_mutate_the_shared_icon_cache(qapp):
+    from desktop.app import main_window
+
+    cached_icon = main_window.icon_pixmap("menu", 18)
+    original_cache_key = cached_icon.cacheKey()
+    button = main_window.QPushButton()
+    main_window.set_button_icon(button, "menu", 18, color="#334155")
+
+    assert not button.icon().isNull()
+    assert main_window.icon_pixmap("menu", 18).cacheKey() == original_cache_key
+
+
 def test_ctrl_mouse_wheel_is_not_treated_as_ui_zoom(qapp):
     from PySide6.QtCore import QPoint, QPointF, Qt
     from PySide6.QtGui import QWheelEvent
