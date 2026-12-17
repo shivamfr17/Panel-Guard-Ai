@@ -147,11 +147,12 @@ if (Test-Path -LiteralPath $testInstallRoot) {
 }
 $installLog = Join-Path $env:TEMP ("PanelGuardAI-Install-Test-" + [guid]::NewGuid().ToString("N") + ".log")
 $installLogArgument = '/LOG="' + $installLog + '"'
+$installDirArgument = '/DIR="' + $testInstallRoot + '"'
 $installerArguments = @(
     "/VERYSILENT",
     "/SUPPRESSMSGBOXES",
     "/NORESTART",
-    "/DIR=$testInstallRoot",
+    $installDirArgument,
     $installLogArgument
 )
 Write-Host "Installing to a custom destination (same path users can choose in the wizard): $testInstallRoot"
