@@ -119,7 +119,7 @@ button.addEventListener("click", async () => {
   if (!files.length) { statusBox.textContent = "Tap Choose photos first."; return; }
   const oversized = files.filter(file => file.size > maxBytes);
   if (oversized.length) {
-    statusBox.textContent = "These files are larger than 40 MB:\\n" + oversized.map(file => file.name).join("\\n");
+    statusBox.textContent = "These files are larger than 40 MB:\n" + oversized.map(file => file.name).join("\n");
     return;
   }
   button.disabled = true;
@@ -145,7 +145,7 @@ button.addEventListener("click", async () => {
     }
   }
   statusBox.textContent = sent + " photo(s) sent." +
-    (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
+    (failed.length ? "\nNot sent:\n" + failed.join("\n") : "");
   button.disabled = false;
   chooseButton.disabled = false;
   button.textContent = sent ? "Send again" : "Retry sending photos";
