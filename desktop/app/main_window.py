@@ -636,7 +636,7 @@ class DashboardPage(QWidget):
                 border-radius: 13px;
                 text-align: left;
                 padding: 0;
-                min-height: 186px;
+                min-height: 166px;
             }
             QPushButton#home_tile:hover {
                 background: rgba(5, 29, 91, 250);
