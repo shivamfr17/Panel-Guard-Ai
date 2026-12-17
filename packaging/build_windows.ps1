@@ -139,10 +139,9 @@ if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }
 
 Write-Step "Testing silent install, installed startup and uninstall"
 $installerPath = (Resolve-Path "release\PanelGuardAI-Setup-0.1.1.exe").Path
-# Test the installer's actual default per-user location. Avoid overriding
-# Inno Setup's /DIR switch here: this verifies the same destination normal
-# users receive when they click Next in the setup wizard.
-$testInstallRoot = Join-Path $env:LOCALAPPDATA "Programs\Panel Guard AI"
+# Exercise a non-default destination to verify that users can choose another
+# drive/folder in the setup wizard. Inno Setup exposes the same choice via /DIR.
+$testInstallRoot = Join-Path $env:TEMP ("PanelGuardAI-CustomInstall-" + [guid]::NewGuid().ToString("N"))
 if (Test-Path -LiteralPath $testInstallRoot) {
     throw "Refusing to overwrite an existing Panel Guard AI installation at '$testInstallRoot'. Run the release smoke test on a clean Windows account."
 }
@@ -152,9 +151,10 @@ $installerArguments = @(
     "/VERYSILENT",
     "/SUPPRESSMSGBOXES",
     "/NORESTART",
+    "/DIR=$testInstallRoot",
     $installLogArgument
 )
-Write-Host "Installing to the default per-user location: $testInstallRoot"
+Write-Host "Installing to a custom destination (same path users can choose in the wizard): $testInstallRoot"
 $installProcess = Start-Process -FilePath $installerPath -ArgumentList $installerArguments -Wait -PassThru
 if ($installProcess.ExitCode -ne 0) {
     if (Test-Path -LiteralPath $installLog) {
