@@ -45,6 +45,10 @@ p{color:#bac8d0;line-height:1.55;margin:0 0 20px}
 button{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:11px;background:#16839a;color:white;font-weight:750;font-size:1rem;padding:14px 18px;cursor:pointer;touch-action:manipulation}
 button:active:not(:disabled){background:#116b7e}
 button:disabled{opacity:.45;cursor:not-allowed}
+button.picker{width:100%;min-height:156px;margin:0;padding:20px;border:2px dashed #6d8797;border-radius:14px;background:#1c2933;color:#edf4f7;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;text-align:center;font-weight:400;white-space:normal}
+button.picker:active:not(:disabled){background:#223746;border-color:#8bb7ca}
+button.picker strong{color:#fff;font-size:1.05rem}
+button.picker span:last-child{color:#b6c8d1;font-size:.88rem;line-height:1.4}
 #status{margin-top:15px;padding:12px 13px;border-radius:9px;background:#1c2933;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem;line-height:1.45;color:#d6e5e9}
 small{display:block;margin-top:18px;color:#91a7b2;line-height:1.5}
 @media(max-width:380px){main{padding:17px}.picker{min-height:140px}}
@@ -54,12 +58,12 @@ small{display:block;margin-top:18px;color:#91a7b2;line-height:1.5}
 <div class="brand"><span class="brand-mark">PG</span> Panel Guard AI · Local photo transfer</div>
 <h1>Send photos to Panel Guard AI</h1>
 <p>Choose one or more panel photographs from your phone. On most phones, you can select images from your gallery or take a new photo.</p>
-<input id="photos" type="file" accept="image/*" multiple aria-describedby="picker-help">
-<label class="picker" for="photos">
+<input id="photos" type="file" accept="image/*" multiple aria-describedby="picker-help" hidden>
+<button id="choose" class="picker" type="button" aria-controls="photos">
   <span class="picker-icon" aria-hidden="true">＋</span>
   <strong>Choose photos</strong>
-  <span id="picker-help">Tap here to open your photo gallery or camera.</span>
-</label>
+  <span id="picker-help">Tap to open your photo gallery or camera.</span>
+</button>
 <ul id="file-list" aria-live="polite"><li>No photos selected yet.</li></ul>
 <button id="send" type="button" disabled>Send photos to computer</button>
 <div id="status" role="status" aria-live="polite">Choose photos to begin.</div>
@@ -72,7 +76,11 @@ const button = document.getElementById("send");
 const statusBox = document.getElementById("status");
 const fileList = document.getElementById("file-list");
 const pickerHelp = document.getElementById("picker-help");
+const chooseButton = document.getElementById("choose");
 const maxBytes = 40 * 1024 * 1024;
+
+// Open the native picker directly from a trusted tap for reliable mobile behaviour.
+chooseButton.addEventListener("click", () => picker.click());
 
 function formatSize(bytes) {
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
@@ -115,6 +123,7 @@ button.addEventListener("click", async () => {
     return;
   }
   button.disabled = true;
+  chooseButton.disabled = true;
   let sent = 0, failed = [];
   for (const file of files) {
     statusBox.textContent = "Sending " + (sent + failed.length + 1) + " of " + files.length + ": " + file.name;
@@ -138,7 +147,8 @@ button.addEventListener("click", async () => {
   statusBox.textContent = sent + " photo(s) sent." +
     (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
   button.disabled = false;
-  button.textContent = "Send again";
+  chooseButton.disabled = false;
+  button.textContent = sent ? "Send again" : "Retry sending photos";
 });
 </script></body></html>
 """
