@@ -719,7 +719,6 @@ class DashboardPage(QWidget):
         home_layout.addWidget(brand)
         home_layout.addWidget(page_title)
         home_layout.addWidget(page_subtitle)
-        home_layout.addStretch(1)
 
         tiles = QHBoxLayout()
         tiles.setSpacing(14)
@@ -736,7 +735,7 @@ class DashboardPage(QWidget):
             tile.setToolTip(f"{title_text} — {description_text}")
             tile.setCursor(Qt.CursorShape.PointingHandCursor)
             tile.setMinimumWidth(0)
-            tile.setFixedHeight(190)
+            tile.setFixedHeight(166)
             tile.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
             # Separate labels provide distinct font sizes and safe word wrapping.
@@ -793,12 +792,11 @@ class DashboardPage(QWidget):
             tiles.addWidget(tile, 1)
             self.home_tiles.append(tile)
         home_layout.addLayout(tiles)
-        home_layout.addStretch(1)
 
         self.home_workflow_panel = QFrame()
         workflow_panel = self.home_workflow_panel
         workflow_panel.setObjectName("home_workflow_panel")
-        workflow_panel.setFixedHeight(176)
+        workflow_panel.setFixedHeight(154)
         workflow_layout = QVBoxLayout(workflow_panel)
         workflow_layout.setContentsMargins(22, 16, 22, 16)
         workflow_layout.setSpacing(14)
