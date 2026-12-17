@@ -55,7 +55,7 @@ def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch)
             assert b'id="choose" class="picker" type="button"' in page
             assert b'chooseButton.addEventListener("click", () => picker.click())' in page
             assert b"Choose photos" in page
-            assert b'statusBox.textContent = "These files are larger than 40 MB:\\n"' in page
+            assert b'statusBox.textContent = "These files are larger than 40 MB:\n"' in page
             assert b'id="send" type="button" disabled' in page
             assert b'accept="image/*" multiple' in page
             assert b"picker.addEventListener(\"change\"" in page
