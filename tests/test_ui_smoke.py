@@ -118,8 +118,8 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         )
         assert len(window.dashboard_page.home_workflow_steps) == 4
         assert [step.text() for step in window.dashboard_page.home_workflow_steps] == [
-            "Upload photograph", "Read visible labels",
-            "Compare CSV reference", "Review and export",
+            "Upload photograph", "Preview photos",
+            "Run inspection", "Review and export",
         ]
         assert window.dashboard_page.home_workflow_panel.height() == 154
         assert page.add_button.icon().isNull()
@@ -131,7 +131,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert page.blueprint_compare_button.parentWidget().objectName() == "preview_ocr_card"
         assert page.preview_photo_selector.objectName() == "preview_photo_selector"
         assert page.reference_photo_button.text() == "Upload photo"
-        assert page.reference_button.text() == "Upload CSV file"
+        assert page.reference_button.text() == "Upload CSV or XLSX"
         assert page.export_pdf_button.text() == "Make a PDF report"
 
         window.toggle_sidebar()
@@ -268,15 +268,15 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         for label, tab_index, page_key in workflow_destinations:
             page.workflow_buttons[label].click()
             assert page.feature_tabs.currentIndex() == tab_index
-            assert page.blueprint_stack.currentWidget() is page._blueprint_sections[page_key]
+            assert page.blueprint_stack.currentWidget().widget() is page._blueprint_sections[page_key]
 
         page.advanced_tools.setCurrentIndex(1)
         assert page.feature_tabs.currentIndex() == 4
-        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["defects"]
+        assert page.blueprint_stack.currentWidget().widget() is page._blueprint_sections["defects"]
         assert page.advanced_tools.currentIndex() == 0
         page.advanced_tools.setCurrentIndex(2)
         assert page.feature_tabs.currentIndex() == 5
-        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["text_values"]
+        assert page.blueprint_stack.currentWidget().widget() is page._blueprint_sections["text_values"]
         assert page.advanced_tools.currentIndex() == 0
 
         assert [page.feature_tabs.tabText(i) for i in range(9)] == [
@@ -307,7 +307,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
 
         page._focus_blueprint_section("defects")
         page._navigate_blueprint_page("defects", -1)
-        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
+        assert page.blueprint_stack.currentWidget().widget() is page._blueprint_sections["preview"]
     finally:
         window.close()
         qapp.processEvents()
@@ -412,7 +412,7 @@ def test_main_window_opens_saved_inspection_and_navigates_to_workspace(monkeypat
         window.open_inspection("inspection-42")
         assert opened == ["inspection-42"]
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text().startswith("WORKSPACE  /  NEW INSPECTION")
+        assert window.topbar_title.text() == "WORKSPACE  /  PHOTOS"
     finally:
         window.close()
         qapp.processEvents()
@@ -426,7 +426,7 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
     try:
         window.navigate_to(1)
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text().startswith("WORKSPACE  /  NEW INSPECTION")
+        assert window.topbar_title.text() == "WORKSPACE  /  PHOTOS"
         assert window.nav_buttons[1].isChecked()
         assert sum(button.isChecked() for button in window.nav_buttons.values()) == 1
 
@@ -706,15 +706,15 @@ def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, mo
         assert page.title_input.text() == "MCC Line 1 Control Panel"
         assert page.file_list.count() == 1
         assert page.file_list.currentRow() == 0
-        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
+        assert page.blueprint_stack.currentWidget().widget() is page._blueprint_sections["preview"]
         assert page.preview_photo_selector.count() == 1
         assert page.preview_photo_selector.currentText() == "saved-panel.jpg"
-        assert "No OCR result yet" in page.preview_ocr_text.text()
+        assert "No OCR result yet" in page.preview_ocr_text.toPlainText()
 
         page.preview_add_button.click()
         assert page.file_list.count() == 2
         assert page.file_list.currentRow() == 1
-        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
+        assert page.blueprint_stack.currentWidget().widget() is page._blueprint_sections["preview"]
         assert page.preview_photo_selector.count() == 2
         assert page.preview_photo_selector.currentText() == "saved-panel-2.png"
 
@@ -1035,3 +1035,104 @@ def test_new_inspection_removes_only_empty_folder_when_database_creation_fails(
         assert messages and "database is locked" in messages[0]
     finally:
         page.close()
+
+
+def test_sample_review_export_reset_and_reopen(monkeypatch, tmp_path, qapp):
+    """Run actual Qt controls, storage, comparison, review and both exporters."""
+    import time
+    import json
+    from desktop.app import main_window as ui
+    from desktop.services import image_store, sqlite_store
+
+    root = tmp_path / "inspections"
+    root.mkdir()
+    monkeypatch.setattr(image_store, "inspection_root", lambda: root)
+    monkeypatch.setattr(sqlite_store, "inspection_root", lambda: root)
+    errors = []
+    for method in ("warning", "critical", "information"):
+        monkeypatch.setattr(ui.QMessageBox, method, lambda *args: errors.append(args[1:]))
+    window = ui.MainWindow()
+    page = window.new_inspection_page
+    window.resize(980, 640)
+    window.show()
+
+    def wait_for_task():
+        deadline = time.monotonic() + 30
+        while page._worker is not None and time.monotonic() < deadline:
+            qapp.processEvents()
+            time.sleep(0.01)
+        assert page._worker is None
+        qapp.processEvents()
+
+    try:
+        # The quality-check runner may lack Tesseract. A deterministic OCR
+        # fixture keeps this UI test independent of the optional system binary.
+        from desktop.services import ocr_service
+        if not os.environ.get("PANEL_GUARD_TEST_LIVE_OCR"):
+            monkeypatch.setattr(ocr_service, "configure_tesseract", lambda: {
+                "version": "test", "path": "test", "language": "eng",
+            })
+            monkeypatch.setattr(ocr_service.pytesseract, "image_to_data", lambda *a, **k: {
+                "text": ["PUMP 24", "MOTOR 36", "RELAY 78"], "conf": [99]*3,
+                "left": [220]*3, "top": [100, 245, 390], "width": [350]*3,
+                "height": [60]*3, "block_num": [1]*3, "par_num": [1]*3,
+                "line_num": [1, 2, 3], "page_num": [1]*3, "word_num": [1]*3,
+            })
+        window.dashboard_page.sample_action.click()
+        assert not page.new_button.isEnabled()
+        assert not page.phone_button.isEnabled()
+        wait_for_task()
+        assert not errors
+        assert page.steps["results"].isChecked()
+        assert page.reference_photo_path is None
+        key = page._current_image_key()
+        assert page.comparison_payload_by_image[key]["summary"]["matched_count"] == 2
+        assert page._result_image_path(key).is_file()
+        assert page.result_image_label.pixmap().width() > 100
+        page.steps["defect_details"].click()
+        page.qc_note_input.setPlainText("Check label")
+        page.qc_mark_reviewed_button.click()
+        assert page.qc_review_table.item(0, 2).text() == "REVIEWED"
+        page.steps["report"].click()
+        for ext, button in (("pdf", page.export_pdf_button), ("json", page.export_json_button)):
+            target = tmp_path / ("inspection." + ext)
+            monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *args: (str(target), ""))
+            button.click()
+            assert target.stat().st_size > 500
+        assert (tmp_path / "inspection.pdf").read_bytes().startswith(b"%PDF")
+        assert "Check label" in str(json.loads((tmp_path / "inspection.json").read_text(encoding="utf-8")))
+        saved = page.active_inspection_id
+        window.navigate_to(0)
+        window.dashboard_page.home_tiles[0].click()
+        assert page.file_list.count() == 0 and page.reference_path is None
+        assert not page.title_input.text() and not page.export_pdf_button.isEnabled()
+        assert not page.comparison_payload_by_image and not page.qc_review_payload_by_image
+        window.global_search.setText(saved)
+        window.global_search.returnPressed.emit()
+        assert window.history_page.records.rowCount() == 1
+        window.open_inspection(saved)
+        assert page.steps["results"].isChecked()
+        assert page.qc_review_table.item(0, 2).text() == "REVIEWED"
+        assert not errors
+    finally:
+        wait_for_task()
+        window.close()
+
+
+def test_task_failure_restores_controls_and_retry(monkeypatch, qapp):
+    import time
+    from desktop.app import main_window as ui
+
+    page = ui.NewInspectionPage()
+    failures = []
+    def fail():
+        raise RuntimeError("test failure")
+    page._start_background_task(fail, page.add_button, "Working", "Add", None, failures.append)
+    deadline = time.monotonic() + 5
+    while page._worker is not None and time.monotonic() < deadline:
+        qapp.processEvents()
+        time.sleep(.01)
+    assert failures and "test failure" in failures[0]
+    assert page.steps["upload"].isChecked() and page.add_button.isEnabled()
+    assert page.phone_button.isEnabled() and page.new_button.isEnabled()
+    page.close()
