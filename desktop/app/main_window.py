@@ -8,7 +8,7 @@ from functools import lru_cache
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, QUrl, Qt, QThread, Signal, Slot
+from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, QUrl, Qt, QThread, QTimer, Signal, Slot
 from PySide6.QtGui import QColor, QDesktopServices, QFont, QIcon, QPainter, QPixmap, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
@@ -62,7 +62,7 @@ from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.services.component_pipeline import scan_components
 from desktop.services.component_detector import configured_model_path
-from desktop.services.inspection_verdict import build_verdict, verdict_text
+from desktop.services.inspection_verdict import build_verdict
 from desktop.services.ocr_service import run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
 from desktop.services.batch_processing import run_batch_ocr, run_batch_inspection
@@ -609,98 +609,22 @@ class DashboardPage(QWidget):
         shell.setObjectName("blueprint_home")
         shell.setStyleSheet("""
             QWidget#blueprint_home {
-                background: qlineargradient(x1:0, y1:0, x2:0, y2:1,
-                    stop:0 #2868E8, stop:0.40 #1749B7,
-                    stop:0.54 #252525, stop:1 #252525);
+                background: #F1F5F9;
                 color: #FFFFFF;
             }
-            QLabel#home_brand {
-                color: #FFFFFF; background: transparent;
-                font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 10pt; font-weight: 500;
-            }
-            QLabel#home_title {
-                color: #FFFFFF; background: transparent;
-                font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 22pt; font-weight: 650;
-            }
-            QLabel#home_subtitle {
-                color: #D6E2F4; background: transparent;
-                font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 9.5pt; font-weight: 400;
-            }
-            QPushButton#home_tile {
-                color: rgba(255,255,255,0);
-                background: rgba(8, 39, 112, 238);
-                border: 1px solid rgba(255,255,255,42);
-                border-radius: 13px;
-                text-align: left;
-                padding: 0;
-                min-height: 166px;
-            }
-            QPushButton#home_tile:hover {
-                background: rgba(5, 29, 91, 250);
-                border-color: rgba(255,255,255,100);
-            }
-            QWidget#home_tile_text_column,
-            QWidget#home_workflow_step {
-                background-color: transparent;
-                border: none;
-            }
-            QLabel#home_tile_icon {
-                color: #E8EEF6;
-                background: rgba(255,255,255,18);
-                border: 1px solid rgba(255,255,255,35);
-                border-radius: 11px;
-            }
-            QLabel#home_tile_title {
-                color: #FFFFFF; background: transparent;
-                font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 12pt; font-weight: 650;
-            }
-            QLabel#home_tile_description {
-                color: #DCE7F7; background: transparent;
-                font-family: "Segoe UI", Arial, sans-serif;
-                font-size: 9.5pt; font-weight: 400;
-            }
-            QFrame#home_workflow_panel {
-                background: rgba(12, 24, 45, 170);
-                border: 1px solid rgba(255,255,255,35);
-                border-radius: 13px;
-            }
-            QLabel#home_workflow_heading {
-                color: #FFFFFF; background: transparent;
-                font-size: 9pt; font-weight: 700;
-                letter-spacing: 0.7px;
-            }
-            QLabel#home_workflow_subtitle {
-                color: #B9CBE4; background: transparent;
-                font-size: 8.5pt; font-weight: 400;
-            }
-            QLabel#home_step_number {
-                color: #EAF2FF;
-                background: rgba(67, 112, 185, 120);
-                border: 1px solid rgba(180,205,245,80);
-                border-radius: 15px;
-                font-size: 8.5pt; font-weight: 700;
-            }
-            QLabel#home_step_title {
-                color: #FFFFFF; background: transparent;
-                font-size: 9.5pt; font-weight: 650;
-            }
-            QLabel#home_step_description {
-                color: #B9CBE4; background: transparent;
-                font-size: 8pt; font-weight: 400;
-            }
-            QFrame#home_workflow_separator {
-                background: rgba(214,226,244,55);
-                border: none; max-width: 1px;
-            }
-            QLabel#home_offline_note {
-                color: #B9CBE4; background: transparent;
-                font-size: 8pt; font-weight: 600;
-                letter-spacing: 0.35px;
-            }
+            QLabel#home_brand { color: #0F766E; font-weight: 700; }
+            QLabel#home_title { color: #0F172A; font-size: 22pt; font-weight: 700; }
+            QLabel#home_subtitle, QLabel#home_tile_description, QLabel#home_offline_note { color: #475569; }
+            QPushButton#home_tile { color: transparent; background: white; padding: 0; border-radius: 8px; }
+            QPushButton#home_tile:hover { border: 2px solid #0D9488; }
+            QWidget#home_tile_text_column, QWidget#home_workflow_step { background: transparent; }
+            QLabel#home_tile_icon { background: #0F766E; border-radius: 6px; }
+            QLabel#home_tile_title { color: #0F172A; font-size: 12pt; font-weight: 700; }
+            QFrame#home_workflow_panel { background: #10233D; border-radius: 8px; }
+            QLabel#home_workflow_heading, QLabel#home_step_title { color: white; font-weight: 650; }
+            QLabel#home_workflow_subtitle, QLabel#home_step_description { color: #CBD5E1; font-size: 9pt; }
+            QLabel#home_step_number { color: white; background: #0F766E; border-radius: 5px; }
+            QFrame#home_workflow_separator { background: #334155; }
         """)
 
         home_layout = QVBoxLayout(shell)
@@ -709,7 +633,7 @@ class DashboardPage(QWidget):
 
         brand = QLabel("Panel Guard AI")
         brand.setObjectName("home_brand")
-        page_title = QLabel("Home")
+        page_title = QLabel("Inspection desk")
         page_title.setObjectName("home_title")
         page_subtitle = QLabel(
             "A local workspace for panel photographs, label comparison and inspection review."
@@ -815,10 +739,10 @@ class DashboardPage(QWidget):
         step_row.setSpacing(14)
         self.home_workflow_steps = []
         workflow_steps = (
-            ("Upload photograph", "Choose the panel images to inspect"),
-            ("Read visible labels", "Extract printed text with OCR"),
-            ("Compare CSV reference", "Check labels against expected values"),
-            ("Review and export", "Check findings and create a PDF report"),
+            ("Upload photograph", "From PC or phone"),
+            ("Preview photos", "Check image quality"),
+            ("Run inspection", "OCR and optional CSV match"),
+            ("Review and export", "Save PDF or JSON"),
         )
         for index, (step_title_text, step_description_text) in enumerate(workflow_steps, start=1):
             step_widget = QWidget(workflow_panel)
@@ -872,6 +796,11 @@ class DashboardPage(QWidget):
         offline_note.setObjectName("home_offline_note")
         offline_note.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         home_layout.addWidget(offline_note)
+        self.sample_action = QPushButton("Try a sample inspection")
+        self.sample_action.setObjectName("primary")
+        self.sample_action.setToolTip("Synthetic labels and CSV • runs local OCR and comparison")
+        home_layout.addWidget(self.sample_action, 0, Qt.AlignmentFlag.AlignLeft)
+        home_layout.addStretch()
 
         layout.addWidget(shell, 1)
 
@@ -907,7 +836,7 @@ class DashboardPage(QWidget):
                 title_item.setToolTip("Double-click to open this inspection")
                 self.recent_table.setItem(index, 0, title_item)
 
-                id_item = QTableWidgetItem(inspection_id[:8].upper())
+                id_item = QTableWidgetItem(inspection_id[-8:].upper())
                 id_item.setData(Qt.ItemDataRole.FontRole, QFont("Cascadia Mono", 8))
                 id_item.setToolTip(inspection_id)
                 self.recent_table.setItem(index, 1, id_item)
@@ -1046,7 +975,7 @@ class InspectionHistoryPage(QWidget):
             row for row in self._rows
             if not query or query in " ".join(
                 str(row.get(key, "")) for key in
-                ("title", "status", "created_at", "photo_count")
+                ("id", "title", "status", "created_at", "photo_count")
             ).casefold()
         ]
         self.records.setRowCount(len(rows))
@@ -2352,625 +2281,269 @@ class NewInspectionPage(QWidget):
 
         clear_layout(root)
         self.workflow_scroll.hide()
-        root.setContentsMargins(18, 12, 18, 12)
-        root.setSpacing(0)
+        root.setContentsMargins(16, 12, 16, 10)
+        root.setSpacing(9)
+        self.setStyleSheet("""
+            QPushButton { min-height: 22px; padding: 6px 10px; }
+            QPushButton#step { background: #E2E8F0; border: none; color: #475569; }
+            QPushButton#step:checked { background: #0F766E; color: white; }
+            QPushButton#step:hover { border: 1px solid #0D9488; }
+            QPushButton#step:disabled { color: #8493A7; }
+            QPushButton#primary { background: #0F766E; color: white; }
+            QPushButton#primary:hover { background: #115E59; }
+            QPushButton#primary:disabled { background: #E2E8F0; color: #64748B; }
+            QFrame#surface, QWidget#preview_ocr_card { background: white; border: 1px solid #CBD5E1; border-radius: 6px; }
+            QLabel#notice { background: #E0F2F1; color: #115E59; padding: 6px 10px; border-radius: 4px; }
+        """)
 
-        self.blueprint_stack = QStackedWidget()
-        self.blueprint_stack.setObjectName("inspection_page_stack")
-        self.blueprint_stack.setMinimumSize(0, 0)
-        self.blueprint_stack.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        self.blueprint_stack.setStyleSheet(
-            "QStackedWidget#inspection_page_stack { background: #FFFFFF; border: none; }"
-        )
+        def row(layout, *controls):
+            line = QHBoxLayout()
+            line.setSpacing(6)
+            for control in controls:
+                line.addWidget(control)
+            layout.addLayout(line)
+            return line
 
-        self._blueprint_page_order = (
-            "upload", "preview", "defects", "defect_details", "reference",
-            "processing", "results", "text_values", "report",
-        )
-        self._blueprint_tab_for_key = {
-            "upload": 0,
-            "preview": 1,
-            "defects": 6,
-            "defect_details": 3,
-            "reference": 2,
-            "processing": 2,
-            "results": 7,
-            "text_values": 1,
-            "report": 8,
-        }
-        self._blueprint_sections = {}
-        self._blueprint_next_buttons = {}
+        def note(layout, text, style="muted"):
+            label = QLabel(text)
+            label.setWordWrap(True)
+            label.setObjectName(style)
+            layout.addWidget(label)
+            return label
 
-        page_title_style = (
-            "background: transparent; color: #090909; "
-            "font-size: 29px; font-weight: 750; padding: 2px 0 8px 0;"
-        )
-        muted_style = "background: transparent; color: #4B5563; font-size: 12px;"
-        tile_style = """
-            QPushButton {
-                color: #111827; background: #CBD3DC; border: none;
-                border-radius: 24px; padding: 22px;
-                font-size: 17px; font-weight: 550;
-            }
-            QPushButton:hover { background: #BAC5D1; }
-            QPushButton:disabled { color: #77808B; background: #D8DDE3; }
-        """
-        action_style = """
-            QPushButton {
-                color: #080808; background: transparent; border: none;
-                padding: 8px 12px; font-size: 22px; font-weight: 700;
-            }
-            QPushButton:hover { color: #334155; }
-            QPushButton:disabled { color: #929292; }
-        """
-        zoom_style = """
-            QPushButton {
-                background: transparent; color: #111827; border: none;
-                padding: 4px 10px; min-width: 28px; min-height: 28px;
-                font-size: 18px; font-weight: 600;
-            }
-            QLabel { background: transparent; color: #333333; }
-        """
-        image_area_style = (
-            "QScrollArea { background: #CBD3DC; border: none; border-radius: 24px; }"
-            "QScrollArea > QWidget > QWidget { background: #CBD3DC; }"
-        )
-        image_label_style = (
-            "QLabel#preview_frame { background: #CBD3DC; border: none; "
-            "border-radius: 22px; color: #1F2937; }"
-        )
-        next_labels = {
-            "upload": "Open preview",
-            "preview": "View defects",
-            "defects": "Defect details",
-            "defect_details": "Reference inspection",
-            "reference": "Compare with reference",
-            "processing": "Processing…",
-            "results": "All text values",
-            "text_values": "PDF report",
-            "report": "Return home",
-        }
-
-        def add_section(key: str, title_text: str):
-            page = QWidget()
-            page.setObjectName("blueprint_page")
-            page.setStyleSheet(
-                "QWidget#blueprint_page { background: #FFFFFF; color: #111111; }"
-            )
-            page_layout = QVBoxLayout(page)
-            page_layout.setContentsMargins(16, 8, 16, 8)
-            page_layout.setSpacing(8)
-
-            header = QHBoxLayout()
-            back = QPushButton("← Home" if key == "upload" else "← Back")
-            back.setObjectName("secondary")
-            back.setMinimumHeight(34)
-            back.clicked.connect(
-                lambda _checked=False, current=key: self._navigate_blueprint_page(current, -1)
-            )
-            header.addWidget(back, 0, Qt.AlignmentFlag.AlignLeft)
-            header.addStretch(1)
-            step = QLabel(
-                f"{self._blueprint_page_order.index(key) + 1:02d} / "
-                f"{len(self._blueprint_page_order):02d}"
-            )
-            step.setStyleSheet(muted_style)
-            header.addWidget(step, 0, Qt.AlignmentFlag.AlignRight)
-            page_layout.addLayout(header)
-
-            title = QLabel(title_text)
-            title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-            title.setStyleSheet(page_title_style)
-            page_layout.addWidget(title)
-
-            content = QVBoxLayout()
-            content.setContentsMargins(0, 2, 0, 2)
-            content.setSpacing(12)
-            page_layout.addLayout(content, 1)
-
-            footer = QHBoxLayout()
-            footer.addStretch(1)
-            next_button = QPushButton(next_labels[key] + "  →")
-            next_button.setObjectName("primary")
-            next_button.setMinimumHeight(38)
-            next_button.setMinimumWidth(150)
-            next_button.clicked.connect(
-                lambda _checked=False, current=key: self._navigate_blueprint_page(current, 1)
-            )
-            if key == "processing":
-                next_button.setEnabled(False)
-            footer.addWidget(next_button)
-            page_layout.addLayout(footer)
-
-            index = self.blueprint_stack.addWidget(page)
-            self._blueprint_sections[key] = page
-            self._blueprint_next_buttons[key] = next_button
-            return content
-
-        # 1. Upload image.
-        upload = add_section("upload", "Upload panel photographs")
-        upload_intro = QLabel(
-            "Start by choosing panel photographs from this computer or transfer them from your phone. "
-            "After a successful upload, Panel Guard AI opens the preview automatically."
-        )
-        upload_intro.setWordWrap(True)
-        upload_intro.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        upload_intro.setStyleSheet(
-            "background: transparent; color: #475569; font-size: 14px; padding: 8px 18px;"
-        )
-        upload.addWidget(upload_intro)
-
-        upload_row = QHBoxLayout()
-        upload_row.setSpacing(22)
-        upload_row.addStretch(1)
-        self.add_button.setText("Choose photos\nfrom this computer\nJPG · PNG · WEBP · BMP")
-        self.add_button.setToolTip("Open the file picker and import one or more panel photographs.")
-        self.add_button.setIcon(QIcon())
-        self.add_button.setStyleSheet(tile_style)
-        self.add_button.setMinimumSize(300, 205)
-        self.add_button.setMaximumSize(430, 260)
-        self.add_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
-        self.phone_button.setToolTip("Open a temporary QR connection for transferring photos from your phone.")
-        self.phone_button.setIcon(QIcon())
-        self.phone_button.setStyleSheet(tile_style)
-        self.phone_button.setMinimumSize(300, 205)
-        self.phone_button.setMaximumSize(430, 260)
-        self.phone_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        upload_row.addWidget(self.add_button, 1)
-        upload_row.addWidget(self.phone_button, 1)
-        upload_row.addStretch(1)
-        upload.addStretch(1)
-        upload.addLayout(upload_row)
-        self.upload_status_label = QLabel("No photographs added yet.")
-        self.upload_status_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.upload_status_label.setWordWrap(True)
-        self.upload_status_label.setStyleSheet(
-            "background: transparent; color: #475569; font-size: 12px; padding: 8px;"
-        )
-        upload.addWidget(self.upload_status_label)
-        upload.addStretch(1)
-
-        # 2. Image preview: photo workspace on the left, readable OCR panel on the right.
-        preview_layout = add_section("preview", "Image preview")
-
-        preview_toolbar = QHBoxLayout()
-        preview_toolbar.setSpacing(10)
         self.preview_photo_selector = QComboBox()
         self.preview_photo_selector.setObjectName("preview_photo_selector")
-        self.preview_photo_selector.setMinimumWidth(220)
-        self.preview_photo_selector.setMaximumWidth(420)
-        self.preview_photo_selector.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed
-        )
-        self.preview_photo_selector.setToolTip("Switch between photographs in this inspection.")
+        self.preview_photo_selector.setMinimumContentsLength(14)
+        self.preview_photo_selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.preview_photo_selector.currentIndexChanged.connect(self._select_preview_photo)
+        self.new_button = QPushButton("+ New")
+        self.new_button.clicked.connect(self.reset_workspace)
+        self.title_input.show()
+        self.title_input.setPlaceholderText("Inspection name (optional)")
+        self.count_label.show()
+        meta = row(root, self.title_input, self.count_label, self.preview_photo_selector, self.new_button)
+        meta.setStretch(0, 3)
+        meta.setStretch(2, 2)
 
-        self.preview_add_button = QPushButton("Add photos")
-        set_button_icon(self.preview_add_button, "image-plus", 18)
-        self.preview_add_button.setObjectName("secondary")
-        self.preview_add_button.setToolTip("Open the file picker to add more panel photographs.")
-        self.preview_add_button.clicked.connect(self.add_photographs)
-
-        self.preview_phone_button = QPushButton("Send from phone")
-        set_button_icon(self.preview_phone_button, "camera", 18)
-        self.preview_phone_button.setObjectName("secondary")
-        self.preview_phone_button.setToolTip("Receive more photographs from a phone using a temporary QR code.")
-        self.preview_phone_button.clicked.connect(self.connect_phone)
-
-        preview_toolbar.addWidget(QLabel("PHOTO"))
-        preview_toolbar.addWidget(self.preview_photo_selector, 1)
-        preview_toolbar.addWidget(self.preview_add_button)
-        preview_toolbar.addWidget(self.preview_phone_button)
-        preview_layout.addLayout(preview_toolbar)
-
-        preview_workspace = QSplitter(Qt.Orientation.Horizontal)
-        preview_workspace.setObjectName("preview_workspace_splitter")
-        preview_workspace.setChildrenCollapsible(False)
-        preview_workspace.setHandleWidth(8)
-
-        image_card = QFrame()
-        image_card.setObjectName("preview_image_card")
-        image_card.setStyleSheet(
-            "QFrame#preview_image_card { background: #F1F5F9; border: 1px solid #D7DEE7; border-radius: 12px; }"
-        )
-        image_card_layout = QVBoxLayout(image_card)
-        image_card_layout.setContentsMargins(14, 12, 14, 12)
-        image_card_layout.setSpacing(10)
-
-        image_card_header = QHBoxLayout()
-        image_heading = QLabel("PHOTOGRAPH")
-        image_heading.setStyleSheet("background: transparent; color: #334155; font-size: 11px; font-weight: 750; letter-spacing: 0.6px;")
-        image_card_header.addWidget(image_heading)
-        image_card_header.addStretch(1)
-
-        self.selected_label = QLabel("No photograph selected")
-        self.selected_label.setObjectName("muted")
-        self.selected_label.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
-        self.selected_label.setWordWrap(True)
-        image_card_header.addWidget(self.selected_label, 2)
-        image_card_layout.addLayout(image_card_header)
-
-        preview_modes = QHBoxLayout()
-        self.original_preview_button = QPushButton("Original")
-        set_button_icon(self.original_preview_button, "image", 16)
-        self.original_preview_button.setObjectName("secondary")
-        self.original_preview_button.setCheckable(True)
-        self.original_preview_button.clicked.connect(lambda: self._set_preview_mode("original"))
-        self.marked_preview_button = QPushButton("Marked result")
-        set_button_icon(self.marked_preview_button, "scan-line", 16)
-        self.marked_preview_button.setObjectName("secondary")
-        self.marked_preview_button.setCheckable(True)
-        self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
-        preview_modes.addWidget(self.original_preview_button)
-        preview_modes.addWidget(self.marked_preview_button)
-        preview_modes.addStretch(1)
-        image_card_layout.addLayout(preview_modes)
-
-        self.preview_scroll.setWidgetResizable(False)
-        self.preview_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.preview_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.preview_scroll.setMinimumHeight(320)
-        self.preview_scroll.setMaximumHeight(16777215)
-        self.preview_scroll.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        self.preview_scroll.setStyleSheet(
-            "QScrollArea { background: #D8E0E8; border: none; border-radius: 9px; }"
-            "QScrollArea > QWidget > QWidget { background: #D8E0E8; }"
-        )
-        self.preview.setStyleSheet(
-            "QLabel#preview_frame { background: #D8E0E8; border: none; border-radius: 9px; color: #334155; }"
-        )
-        image_card_layout.addWidget(self.preview_scroll, 1)
-
-        preview_image_footer = QHBoxLayout()
-        self.preview_legend = QLabel(
-            "<span style='color:#16834A;font-weight:700'>■ MATCHED</span> &nbsp; "
-            "<span style='color:#C43D3D;font-weight:700'>■ NOT IN LIST</span> &nbsp; "
-            "<span style='color:#B66B0A;font-weight:700'>■ CHECK</span>"
-        )
-        self.preview_legend.setTextFormat(Qt.TextFormat.RichText)
-        self.preview_legend.setWordWrap(True)
-        preview_image_footer.addWidget(self.preview_legend, 1)
-
-        preview_zoom = QHBoxLayout()
-        self.preview_zoom_out_button.setToolTip("Zoom out")
-        self.preview_zoom_in_button.setToolTip("Zoom in")
-        for control in (
-            self.preview_zoom_out_button, self.preview_zoom_label,
-            self.preview_zoom_in_button, self.preview_rotate_button, self.preview_fit_button,
-        ):
-            control.setMinimumHeight(32)
-            preview_zoom.addWidget(control)
-        preview_image_footer.addLayout(preview_zoom)
-        image_card_layout.addLayout(preview_image_footer)
-        preview_workspace.addWidget(image_card)
-
-        ocr_card = QFrame()
-        ocr_card.setObjectName("preview_ocr_card")
-        ocr_card.setStyleSheet(
-            "QFrame#preview_ocr_card { background: #FFFFFF; border: 1px solid #D7DEE7; border-radius: 12px; }"
-        )
-        ocr_card_layout = QVBoxLayout(ocr_card)
-        ocr_card_layout.setContentsMargins(16, 14, 16, 14)
-        ocr_card_layout.setSpacing(10)
-
-        ocr_heading = QLabel("EXTRACTED TEXT")
-        ocr_heading.setStyleSheet("background: transparent; color: #0F172A; font-size: 13px; font-weight: 800; letter-spacing: 0.5px;")
-        ocr_card_layout.addWidget(ocr_heading)
-        ocr_subtitle = QLabel(
-            "Text recognized from the selected photograph. Verify important labels against the original image."
-        )
-        ocr_subtitle.setWordWrap(True)
-        ocr_subtitle.setStyleSheet("background: transparent; color: #64748B; font-size: 11px;")
-        ocr_card_layout.addWidget(ocr_subtitle)
-
-        self.preview_ocr_text = QLabel(
-            "No OCR result yet. Choose “Read text (OCR)” to extract visible labels from this photograph."
-        )
-        self.preview_ocr_text.setObjectName("preview_ocr_text")
-        self.preview_ocr_text.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignTop)
-        self.preview_ocr_text.setWordWrap(True)
-        self.preview_ocr_text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        self.preview_ocr_text.setStyleSheet(
-            "QLabel#preview_ocr_text { background: transparent; color: #334155; font-size: 12px; padding: 4px; }"
-        )
-        preview_ocr_scroll = QScrollArea()
-        preview_ocr_scroll.setObjectName("preview_ocr_scroll")
-        preview_ocr_scroll.setWidgetResizable(True)
-        preview_ocr_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        preview_ocr_scroll.setStyleSheet(
-            "QScrollArea { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 8px; }"
-            "QScrollArea > QWidget > QWidget { background: #F8FAFC; }"
-        )
-        preview_ocr_scroll.setWidget(self.preview_ocr_text)
-        ocr_card_layout.addWidget(preview_ocr_scroll, 1)
-
-        ocr_tip = QLabel("OCR can misread small, blurred or angled labels. Treat the extracted text as a draft, not verified data.")
-        ocr_tip.setWordWrap(True)
-        ocr_tip.setStyleSheet("background: transparent; color: #64748B; font-size: 10px;")
-        ocr_card_layout.addWidget(ocr_tip)
-
-        self.ocr_button.setText("Read text (OCR)")
-        self.ocr_button.setObjectName("preview_primary_action")
-        self.ocr_button.setMinimumHeight(44)
-        self.ocr_button.setStyleSheet(
-            "QPushButton#preview_primary_action { color: white; background: #0F766E; border: none; border-radius: 8px; padding: 10px 14px; font-size: 13px; font-weight: 700; }"
-            "QPushButton#preview_primary_action:hover { background: #115E59; }"
-            "QPushButton#preview_primary_action:disabled { background: #CBD5E1; color: #64748B; }"
-        )
-        self.blueprint_compare_button = QPushButton("Compare with reference")
-        self.blueprint_compare_button.setObjectName("preview_secondary_action")
-        self.blueprint_compare_button.setMinimumHeight(42)
-        self.blueprint_compare_button.setStyleSheet(
-            "QPushButton#preview_secondary_action { color: #0F172A; background: #E2E8F0; border: 1px solid #CBD5E1; border-radius: 8px; padding: 9px 12px; font-size: 12px; font-weight: 650; }"
-            "QPushButton#preview_secondary_action:hover { background: #CBD5E1; }"
-        )
-        self.blueprint_compare_button.setToolTip("Open the reference page to add an approved CSV/Excel list and reference photograph.")
-        self.blueprint_compare_button.clicked.connect(
-            lambda _checked=False: self._focus_blueprint_section("reference")
-        )
-        ocr_card_layout.addWidget(self.ocr_button)
-        ocr_card_layout.addWidget(self.blueprint_compare_button)
-        preview_workspace.addWidget(ocr_card)
-        preview_workspace.setStretchFactor(0, 7)
-        preview_workspace.setStretchFactor(1, 4)
-        preview_workspace.setSizes([760, 420])
-        preview_layout.addWidget(preview_workspace, 1)
-
-        # 3. Defects image view.
-        defects_layout = add_section("defects", "Defects")
-        self.wire_preview_mode_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.wire_preview_mode_label.setStyleSheet(
-            "background: transparent; color: #444444; font-size: 12px;"
-        )
-        defects_layout.addWidget(self.wire_preview_mode_label)
-        self.wire_status.setText(
-            "WIRE-DEFECT DETECTION UNAVAILABLE. No validated wire-damage model is installed. "
-            "Component suggestions are unconfirmed candidates, not proof of damaged wiring."
-        )
-        self.wire_status.setWordWrap(True)
-        self.wire_status.setStyleSheet(muted_style)
-        defects_layout.addWidget(self.wire_status)
-        defects_layout.addWidget(self.component_button, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.wire_preview_scroll.setMinimumHeight(230)
-        self.wire_preview_scroll.setMaximumHeight(470)
-        self.wire_preview_scroll.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        self.wire_preview_scroll.setStyleSheet(image_area_style)
-        self.wire_preview_label.setStyleSheet(image_label_style)
-        defects_layout.addWidget(self.wire_preview_scroll, 1)
-
-        defect_zoom = QHBoxLayout()
-        defect_zoom.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        for control in (
-            self.wire_preview_zoom_out, self.wire_preview_zoom_label,
-            self.wire_preview_zoom_in, self.wire_preview_fit,
-        ):
-            control.setStyleSheet(zoom_style)
-            defect_zoom.addWidget(control)
-        defects_layout.addLayout(defect_zoom)
-
-        # 4. Defect details.
-        detail_layout = add_section("defect_details", "Defect details")
-        self.wire_findings_text = QTextEdit()
-        self.wire_findings_text.setReadOnly(True)
-        self.wire_findings_text.setMinimumHeight(180)
-        self.wire_findings_text.setPlaceholderText(
-            "Defect location, wire and type of defect will appear here."
-        )
-        self.wire_findings_text.setStyleSheet(
-            "QTextEdit { background: #CBD3DC; color: #111827; border: none; "
-            "border-radius: 24px; padding: 22px; font-size: 14px; }"
-        )
-        self.wire_findings_text.setPlainText(
-            "Wire-defect detection is not available in this build. "
-            "A validated local wire-defect model is required before wire names, "
-            "defect types or defect coordinates can be reported. No wire defect is inferred. "
-            "Component-model suggestions, if present, are unverified candidates only."
-        )
-        detail_layout.addWidget(self.wire_findings_text, 1)
-
-        # 5. Reference inspection.
-        reference_layout = add_section("reference", "Reference inspection")
-        reference_row = QHBoxLayout()
-        reference_row.setSpacing(36)
-        reference_row.addStretch(1)
-        self.reference_photo_button.setText("Upload photo")
-        self.reference_photo_button.setIcon(QIcon())
-        self.reference_photo_button.setStyleSheet(tile_style)
-        self.reference_photo_button.setMinimumSize(240, 185)
-        self.reference_photo_button.setMaximumSize(360, 235)
-        self.reference_photo_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        self.reference_button.setText("Upload CSV file")
-        self.reference_button.setIcon(QIcon())
-        self.reference_button.setStyleSheet(tile_style)
-        self.reference_button.setMinimumSize(240, 185)
-        self.reference_button.setMaximumSize(360, 235)
-        self.reference_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        reference_row.addWidget(self.reference_photo_button, 1)
-        reference_row.addWidget(self.reference_button, 1)
-        reference_row.addStretch(1)
-        reference_layout.addStretch(1)
-        reference_layout.addLayout(reference_row)
-        self.reference_photo_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.reference_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.reference_photo_label.setStyleSheet(muted_style)
-        self.reference_label.setStyleSheet(muted_style)
-        reference_layout.addWidget(self.reference_photo_label)
-        reference_layout.addWidget(self.reference_label)
-        reference_layout.addStretch(1)
-
-        # 6. Processing.
-        processing_layout = add_section("processing", "Processing")
-        processing_box = QFrame()
-        processing_box.setObjectName("blueprint_processing_box")
-        processing_box.setStyleSheet(
-            "QFrame#blueprint_processing_box { background: #CBD3DC; border: none; "
-            "border-radius: 24px; }"
-        )
-        processing_box.setMinimumHeight(220)
-        processing_box_layout = QVBoxLayout(processing_box)
-        processing_box_layout.setContentsMargins(24, 24, 24, 24)
-        processing_box_layout.setSpacing(16)
-        self.processing_status_label.setText("INSPECTION PROCESSING")
-        self.processing_status_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.processing_status_label.setStyleSheet(
-            "background: transparent; color: #111827; font-size: 16px; font-weight: 650;"
-        )
-        self.processing_gpu_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.processing_gpu_label.setStyleSheet(
-            "background: transparent; color: #374151; font-size: 12px;"
-        )
-        self.processing_progress.setStyleSheet(
-            "QProgressBar { background: #E8EBEF; color: #111827; border: none; "
-            "border-radius: 7px; min-height: 16px; text-align: center; }"
-            "QProgressBar::chunk { background: #64748B; border-radius: 7px; }"
-        )
-        processing_box_layout.addStretch(1)
-        processing_box_layout.addWidget(self.processing_status_label)
-        processing_box_layout.addWidget(self.processing_gpu_label)
-        processing_box_layout.addWidget(self.processing_progress)
-        processing_box_layout.addStretch(1)
-        processing_layout.addStretch(1)
-        processing_layout.addWidget(processing_box)
-        processing_layout.addStretch(1)
-
-        # 7. Results.
-        results_layout = add_section("results", "Results")
-        self.result_image_scroll.setMinimumHeight(230)
-        self.result_image_scroll.setMaximumHeight(470)
-        self.result_image_scroll.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        self.result_image_scroll.setStyleSheet(image_area_style)
-        self.result_image_label.setStyleSheet(image_label_style)
-        results_layout.addWidget(self.result_image_scroll, 1)
-
-        result_zoom = QHBoxLayout()
-        result_zoom.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        for control in (
-            self.result_zoom_out_button, self.result_zoom_label,
-            self.result_zoom_in_button, self.result_fit_button,
-        ):
-            control.setStyleSheet(zoom_style)
-            result_zoom.addWidget(control)
-        results_layout.addLayout(result_zoom)
-        self.result_colour_legend.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.result_colour_legend.setStyleSheet(
-            "background: transparent; color: #111827; font-size: 13px; padding: 8px;"
-        )
-        results_layout.addWidget(self.result_colour_legend)
-
-        # 8. All text values.
-        values_layout = add_section("text_values", "All text values")
-        self.result_details.setMinimumHeight(220)
-        self.result_details.setStyleSheet(
-            "QTextEdit { background: #CBD3DC; color: #111827; border: none; "
-            "border-radius: 24px; padding: 20px; font-size: 13px; }"
-        )
-        values_layout.addWidget(self.result_details, 1)
-
-        # 9. PDF report.
-        report_layout = add_section("report", "PDF report")
-        self.export_pdf_button.setText("Make a PDF report")
-        self.export_pdf_button.setIcon(QIcon())
-        self.export_pdf_button.setStyleSheet(tile_style)
-        self.export_pdf_button.setMinimumSize(250, 180)
-        self.export_pdf_button.setMaximumSize(340, 230)
-        report_layout.addStretch(1)
-        report_layout.addWidget(self.export_pdf_button, 0, Qt.AlignmentFlag.AlignHCenter)
-        report_layout.addStretch(1)
-
-        root.addWidget(self.blueprint_stack, 1)
+        self.steps = {}
+        step_row = QHBoxLayout()
+        step_row.setSpacing(5)
+        for index, (key, name) in enumerate((
+            ("upload", "Photos"), ("preview", "Preview"), ("reference", "Inspect"),
+            ("results", "Results"), ("defect_details", "Review"), ("report", "Export"),
+        ), 1):
+            button = QPushButton(f"{index}  {name}")
+            button.setObjectName("step")
+            button.setCheckable(True)
+            button.clicked.connect(lambda checked=False, key=key: self._focus_blueprint_section(key))
+            step_row.addWidget(button, 1)
+            self.steps[key] = button
+        self.advanced_tools.setItemText(0, "AI tools")
+        self.advanced_tools.show()
+        step_row.addWidget(self.advanced_tools)
+        root.addLayout(step_row)
+        self.blueprint_stack = QStackedWidget()
         self.blueprint_scroll = None
-        self._focus_section(0)
-
-    def _navigate_blueprint_page(self, key: str, direction: int) -> None:
-        """Move between independent workflow screens without scrolling the whole workflow."""
-        order = self._blueprint_page_order
-        if key not in order:
-            return
-        current_index = order.index(key)
-        if direction < 0:
-            if current_index == 0:
-                self.homeRequested.emit()
-            else:
-                self._focus_blueprint_section(order[current_index - 1])
-            return
-
-        if key == "upload" and self.file_list.count() == 0:
-            QMessageBox.information(
-                self, "Upload a photograph", "Choose a panel photograph before opening the preview."
-            )
-            return
-        if key == "reference":
-            self._start_blueprint_reference_check()
-            return
-        if key == "processing":
-            return
-        if key == "report":
-            self.homeRequested.emit()
-            return
-        if current_index + 1 < len(order):
-            self._focus_blueprint_section(order[current_index + 1])
-
-    def _start_blueprint_reference_check(self) -> None:
-        """Run OCR and reference comparison from the comparison action on page 3."""
-        if self.file_list.count() == 0:
-            return
-        if self.reference_path is None or self.reference_photo_path is None:
-            self._focus_section(2)
-            QMessageBox.information(
-                self, "Reference files required",
-                "Upload both the reference photo and CSV file, then choose Compare with reference again."
-            )
-            return
-        self._focus_blueprint_section("processing")
-        self.full_batch_button.click()
-
-    def _focus_blueprint_section(self, key: str) -> None:
-        page = self._blueprint_sections.get(key)
-        if page is None:
-            return
-        self.blueprint_stack.setCurrentWidget(page)
-        tab_index = self._blueprint_tab_for_key.get(key)
-        if tab_index is not None and self.feature_tabs.currentIndex() != tab_index:
-            self.feature_tabs.setCurrentIndex(tab_index)
-
-    def _focus_section(self, index: int) -> None:
-        """Map existing task callbacks onto their standalone workflow screen."""
-        section_map = {
-            0: "upload",
-            1: "preview",
-            2: "reference",
-            3: "defect_details",
-            4: "defects",
-            5: "text_values",
-            6: "defects",
-            7: "results",
-            8: "report",
+        root.addWidget(self.blueprint_stack, 1)
+        self._blueprint_sections = {}
+        self._blueprint_tab_for_key = {
+            "upload": 0, "preview": 1, "reference": 2, "processing": 2,
+            "results": 7, "defect_details": 3, "report": 8, "defects": 6, "text_values": 5,
         }
-        key = section_map.get(index)
-        if key is None:
+
+        def screen(key, title):
+            frame = QFrame()
+            frame.setObjectName("surface")
+            layout = QVBoxLayout(frame)
+            layout.setContentsMargins(16, 12, 16, 12)
+            layout.setSpacing(8)
+            note(layout, title, "section_title")
+            scroll = QScrollArea()
+            scroll.setWidgetResizable(True)
+            scroll.setFrameShape(QFrame.Shape.NoFrame)
+            scroll.setWidget(frame)
+            self.blueprint_stack.addWidget(scroll)
+            self._blueprint_sections[key] = frame
+            return layout
+
+        upload = screen("upload", "Add panel photographs")
+        note(upload, "Select one or more files. Originals stay on this computer and each inspection is saved automatically.")
+        upload.addStretch()
+        self.add_button.setText("Choose photos from PC\nJPG, PNG, WEBP or BMP")
+        self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
+        for button in (self.add_button, self.phone_button):
+            button.setIcon(QIcon())
+            button.setMinimumHeight(116)
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        row(upload, self.add_button, self.phone_button)
+        self.upload_status_label = note(upload, "No photographs added yet.")
+        upload.addStretch()
+        self.demo_button = QPushButton("Try a sample inspection")
+        self.demo_button.clicked.connect(self.start_sample)
+        upload.addWidget(self.demo_button)
+        note(upload, "The sample uses synthetic labels and a CSV with one intentional mismatch. It runs the real local OCR engine.")
+
+        preview = screen("preview", "Check the selected photograph")
+        self.preview_add_button = QPushButton("Add photos")
+        self.preview_add_button.clicked.connect(self.add_photographs)
+        self.preview_phone_button = QPushButton("Send from phone")
+        self.preview_phone_button.clicked.connect(self.connect_phone)
+        self.original_preview_button.setText("Original")
+        self.marked_preview_button.setText("Marked result")
+        row(preview, self.original_preview_button, self.marked_preview_button,
+            self.preview_add_button, self.preview_phone_button)
+        split = QHBoxLayout()
+        preview.addLayout(split, 1)
+        self.preview_scroll.setWidgetResizable(False)
+        self.preview_scroll.setMinimumSize(180, 164)
+        self.preview_scroll.setMaximumHeight(16777215)
+        self.preview_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        split.addWidget(self.preview_scroll, 3)
+        card = QWidget()
+        card.setObjectName("preview_ocr_card")
+        side = QVBoxLayout(card)
+        note(side, "Visible labels", "section_title")
+        self.preview_ocr_text = QTextEdit()
+        self.preview_ocr_text.setReadOnly(True)
+        self.preview_ocr_text.setAcceptRichText(False)
+        self.preview_ocr_text.setMinimumWidth(0)
+        side.addWidget(self.preview_ocr_text, 1)
+        self.ocr_button.setText("Read text (OCR)")
+        self.ocr_button.setObjectName("secondary")
+        side.addWidget(self.ocr_button)
+        self.blueprint_compare_button = QPushButton("Inspect all photos →")
+        self.blueprint_compare_button.setObjectName("primary")
+        self.blueprint_compare_button.clicked.connect(lambda: self._focus_blueprint_section("reference"))
+        side.addWidget(self.blueprint_compare_button)
+        split.addWidget(card, 2)
+        row(preview, self.preview_zoom_out_button, self.preview_zoom_label, self.preview_zoom_in_button,
+            self.preview_rotate_button, self.preview_fit_button).addStretch()
+
+        reference = screen("reference", "Inspect all photographs")
+        note(reference, "Run OCR and quality checks on every photo. Add a CSV or XLSX with a label column to also compare expected labels.")
+        self.reference_button.setText("Upload CSV or XLSX")
+        self.reference_photo_button.setText("Upload photo")
+        self.reference_label.setWordWrap(True)
+        self.reference_label.show()
+        row(reference, self.reference_button, self.reference_label).setStretch(1, 1)
+        self.full_batch_button.setObjectName("primary")
+        self.full_batch_button.setText("Run inspection")
+        reference.addWidget(self.full_batch_button)
+        note(reference, "Optional reference photo for manual review only", "section_title")
+        row(reference, self.reference_photo_button, self.reference_photo_label).setStretch(1, 1)
+        self.reference_photo_preview.setMinimumHeight(80)
+        reference.addWidget(self.reference_photo_preview, 1)
+
+        processing = screen("processing", "Running local checks")
+        processing.addStretch()
+        self.processing_status_label.setWordWrap(True)
+        processing.addWidget(self.processing_status_label)
+        processing.addWidget(self.processing_progress)
+        processing.addStretch()
+
+        results = screen("results", "Inspection results")
+        self.result_image_scroll.setMinimumSize(180, 190)
+        self.result_image_scroll.setMaximumHeight(16777215)
+        self.result_image_scroll.setWidgetResizable(False)
+        self.result_image_scroll.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.result_details.setMinimumSize(180, 150)
+        panels = QSplitter(Qt.Orientation.Horizontal)
+        panels.addWidget(self.result_image_scroll)
+        panels.addWidget(self.result_details)
+        panels.setChildrenCollapsible(False)
+        panels.setSizes([550, 390])
+        results.addWidget(panels, 1)
+        row(results, self.result_zoom_out_button, self.result_zoom_label, self.result_zoom_in_button,
+            self.result_rotate_button, self.result_fit_button).addStretch()
+        results.addWidget(self.result_colour_legend)
+
+        review = screen("defect_details", "Review findings for this photo")
+        self.qc_review_table.setMinimumHeight(142)
+        review.addWidget(self.qc_button)
+        review.addWidget(self.qc_review_widget, 1)
+
+        report = screen("report", "Export the saved inspection")
+        note(report, "The report includes all photos and saved results. Check open findings before sharing. Export does not run additional analysis.")
+        report.addStretch()
+        self.export_pdf_button.setText("Make a PDF report")
+        self.export_pdf_button.setObjectName("primary")
+        row(report, self.export_pdf_button, self.export_json_button)
+        report.addStretch()
+        note(report, "Photographs and OCR cannot verify electrical continuity or certify safety.", "notice")
+
+        components = screen("defects", "Optional component suggestions")
+        self.wire_status.setText("WIRE-DEFECT DETECTION UNAVAILABLE. Component suggestions require local model files and human review.")
+        components.addWidget(self.wire_status)
+        components.addWidget(self.component_button)
+        components.addWidget(self.wire_preview_mode_label)
+        self.wire_preview_scroll.setMinimumHeight(160)
+        components.addWidget(self.wire_preview_scroll, 1)
+        row(components, self.wire_preview_zoom_out, self.wire_preview_zoom_label, self.wire_preview_zoom_in,
+            self.wire_preview_rotate, self.wire_preview_fit).addStretch()
+        components.addWidget(self.component_results)
+        vision = screen("text_values", "Optional visual review")
+        note(vision, "Requires Ollama and the local Qwen3-VL model. Review each suggestion against the original.")
+        vision.addWidget(self.vision_button)
+        vision.addWidget(self.vision_results, 1)
+        vision.addWidget(self.vision_observation_selector)
+        vision.addWidget(self.vision_reviewer_input)
+        vision.addWidget(self.vision_note_input)
+        row(vision, self.vision_confirm_button, self.vision_dismiss_button, self.vision_reopen_button)
+
+        self.info_label.setObjectName("notice")
+        self.info_label.setTextFormat(Qt.TextFormat.PlainText)
+        self.info_label.setText("Choose photographs or try the sample inspection.")
+        self.info_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        root.addWidget(self.info_label)
+        for button, name in (
+            (self.ocr_button, "scan-text"), (self.qc_button, "clipboard-check"),
+            (self.original_preview_button, "image"), (self.marked_preview_button, "scan-line"),
+            (self.reference_button, "file-spreadsheet"), (self.reference_photo_button, "image-plus"),
+            (self.export_json_button, "braces"), (self.qc_mark_reviewed_button, "check"),
+            (self.qc_reopen_button, "rotate-ccw"),
+        ):
+            set_button_icon(button, name, 16, color="#334155")
+        self._focus_section(0)
+        self._update_photo_state()
+
+    def _navigate_blueprint_page(self, key, direction):
+        order = list(self.steps)
+        if key not in order:
+            self._focus_blueprint_section("preview")
+        elif key == "upload" and direction < 0:
+            self.homeRequested.emit()
+        else:
+            index = order.index(key) + direction
+            if 0 <= index < len(order) and self.steps[order[index]].isEnabled():
+                self._focus_blueprint_section(order[index])
+
+    def _focus_blueprint_section(self, key):
+        if key not in self._blueprint_sections:
             return
-        if 0 <= index < self.feature_tabs.count():
+        self.blueprint_stack.setCurrentIndex(list(self._blueprint_sections).index(key))
+        self.feature_tabs.setCurrentIndex(self._blueprint_tab_for_key[key])
+        for name, button in self.steps.items():
+            button.setChecked(name == key or (key == "processing" and name == "reference"))
+        QTimer.singleShot(0, self, self._redraw_visible_image)
+
+    def _redraw_visible_image(self):
+        current = self.file_list.currentItem()
+        if current is None:
+            return
+        key = list(self._blueprint_sections)[self.blueprint_stack.currentIndex()]
+        if key == "preview":
+            self._render_current_preview(current)
+        elif key == "results":
+            self._refresh_results_view()
+        elif key == "defects":
+            self._refresh_wire_preview()
+
+    def _focus_section(self, index):
+        keys = ("upload", "preview", "reference", "defect_details", "defects",
+                "text_values", "defects", "results", "report")
+        if 0 <= index < len(keys):
+            self._focus_blueprint_section(keys[index])
             self.feature_tabs.setCurrentIndex(index)
-        page = self._blueprint_sections.get(key)
-        if page is not None:
-            self.blueprint_stack.setCurrentWidget(page)
 
     def _show_reference_photo(self, path: Path | None) -> None:
         self.reference_photo_path = Path(path) if path is not None else None
@@ -3144,22 +2717,21 @@ class NewInspectionPage(QWidget):
             return None
         return payload if isinstance(payload, dict) else None
 
-    def load_inspection(self, inspection_id: str) -> int:
-        """Restore a saved workspace and its locally persisted results into this page."""
-        if self._worker is not None and self._worker.isRunning():
-            raise RuntimeError("Wait for the current task to finish before opening another inspection.")
-        row = next(
-            (item for item in list_inspections(limit=500) if str(item.get("id")) == str(inspection_id)),
-            None,
-        )
-        if row is None:
-            raise ValueError("The selected inspection no longer exists.")
-        folder = Path(str(row.get("folder_path") or "")).expanduser()
-        if not folder.is_dir():
-            raise ValueError("The saved inspection folder is missing. Its records were not changed.")
-        originals_root = (folder / "originals").resolve()
-        photo_rows = list_inspection_photos(inspection_id)
-
+    def reset_workspace(self):
+        """Leave saved files intact and clear every photo-bound view and input."""
+        if self._worker is not None or self._mobile_receiver is not None:
+            QMessageBox.information(self, "Inspection busy", "Finish the current task before starting another inspection.")
+            return False
+        self.inspection_folder = None
+        self.active_inspection_id = None
+        self.current_inspection_title = ""
+        self.title_input.clear()
+        self.reference_path = self._pending_reference_source = None
+        self.reference_label.setText("No reference selected")
+        self._show_reference_photo(None)
+        self.preview_mode = "original"
+        self.result_zoom = self.wire_preview_zoom = 1.0
+        self.result_rotation = self.wire_preview_rotation = 0
         self.file_list.clear()
         self.ocr_results_by_image.clear()
         self.ocr_text_by_image.clear()
@@ -3173,6 +2745,70 @@ class NewInspectionPage(QWidget):
         self.vision_review_html_by_image.clear()
         self.vision_review_payload_by_image.clear()
         self.qc_review_payload_by_image.clear()
+        self.show_preview(None)
+        self.qc_reviewer_input.clear()
+        self.vision_reviewer_input.clear()
+        self.upload_status_label.setText("No photographs added yet.")
+        self.info_label.setText("Choose photographs or try the sample inspection.")
+        self._focus_section(0)
+        return True
+
+    def start_sample(self):
+        """Import synthetic evidence through the regular storage and OCR paths."""
+        from tempfile import TemporaryDirectory
+        from PySide6.QtGui import QImage
+
+        if not self.reset_workspace():
+            return
+        try:
+            with TemporaryDirectory() as temp:
+                source = Path(temp) / "sample-labels.png"
+                reference = Path(temp) / "sample-reference.csv"
+                image = QImage(1000, 560, QImage.Format.Format_RGB32)
+                image.fill(Qt.GlobalColor.white)
+                painter = QPainter(image)
+                try:
+                    font = QFont("Arial")
+                    font.setPixelSize(82)
+                    font.setBold(True)
+                    painter.setFont(font)
+                    painter.setPen(QColor("#13243A"))
+                    for row, label in enumerate(("PUMP 24", "MOTOR 36", "RELAY 78")):
+                        painter.drawText(220, 160 + row * 145, label)
+                finally:
+                    painter.end()
+                if not image.save(str(source)):
+                    raise OSError("Could not write the sample photograph.")
+                reference.write_text("label\nPUMP 24\nMOTOR 36\nRELAY 79\n", encoding="utf-8")
+                self.title_input.setText("Sample • Synthetic panel labels")
+                if not self._ensure_inspection_workspace():
+                    return
+                self._pending_reference_source = str(reference)
+                self._attach_reference_to_workspace()
+                self._import_photographs([str(source)])
+                if self.file_list.count():
+                    self.run_full_batch_inspection()
+        except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+            self._pending_reference_source = None
+            QMessageBox.warning(self, "Sample unavailable", str(exc))
+
+    def load_inspection(self, inspection_id: str) -> int:
+        """Restore a saved workspace and its locally persisted results into this page."""
+        if self._worker is not None or self._mobile_receiver is not None:
+            raise RuntimeError("Wait for the current task to finish before opening another inspection.")
+        row = next(
+            (item for item in list_inspections(limit=500) if str(item.get("id")) == str(inspection_id)),
+            None,
+        )
+        if row is None:
+            raise ValueError("The selected inspection no longer exists.")
+        folder = Path(str(row.get("folder_path") or "")).expanduser()
+        if not folder.is_dir():
+            raise ValueError("The saved inspection folder is missing. Its records were not changed.")
+        originals_root = (folder / "originals").resolve()
+        photo_rows = list_inspection_photos(inspection_id)
+
+        self.reset_workspace()
         self.inspection_folder = folder
         self.active_inspection_id = str(inspection_id)
         self.current_inspection_title = str(row.get("title") or "Untitled inspection")
@@ -3293,10 +2929,11 @@ class NewInspectionPage(QWidget):
         self._display_qc_review(None, None)
         if loaded:
             self.file_list.setCurrentRow(0)
+            self.upload_status_label.setText(f"{loaded} saved photograph(s)")
+            self._focus_blueprint_section("results" if self._current_image_key() in self.ocr_results_by_image else "preview")
         self._update_photo_state()
         self.info_label.setText(
-            f"Resumed inspection: {self.current_inspection_title} · "
-            f"{loaded} photograph(s) restored · saved analysis loaded where available."
+            f"Resumed inspection: {loaded} photograph(s) with available saved results."
         )
         if warnings:
             QMessageBox.warning(
@@ -3492,6 +3129,9 @@ class NewInspectionPage(QWidget):
         if self.inspection_folder is None and not self._ensure_inspection_workspace():
             return
 
+        self._import_photographs(paths)
+
+    def _import_photographs(self, paths):
         imported, errors = 0, []
         last_added_row = -1
         for source in paths:
@@ -3529,7 +3169,21 @@ class NewInspectionPage(QWidget):
 
     def _update_photo_state(self) -> None:
         count = self.file_list.count()
-        self.count_label.setText(f"{count} photograph(s)")
+        self.count_label.setText(f"{count} photo" + ("" if count == 1 else "s"))
+        if self._worker is not None:
+            return
+        self.new_button.setEnabled(True)
+        self.phone_button.setEnabled(True)
+        self.demo_button.setEnabled(True)
+        self.demo_button.setVisible(self.inspection_folder is None and not count)
+        self.title_input.setEnabled(True)
+        self.advanced_tools.setEnabled(bool(count))
+        for key, button in self.steps.items():
+            button.setEnabled(key == "upload" or bool(count))
+        self.steps["defect_details"].setEnabled(self._current_image_key() in self.ocr_results_by_image)
+        self.steps["results"].setEnabled(bool(self.ocr_results_by_image or self.component_output_by_image or self.vision_review_payload_by_image))
+        if self.steps["defect_details"].isChecked() and not self.steps["defect_details"].isEnabled():
+            self._focus_blueprint_section("preview")
         self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
         self.ocr_button.setEnabled(count > 0)
         self.batch_ocr_button.setEnabled(count > 0)
@@ -3585,7 +3239,7 @@ class NewInspectionPage(QWidget):
         self, task, busy_button, busy_text, normal_text, on_success, on_failure,
         *, pass_progress: bool = False,
     ) -> None:
-        if self._worker is not None and self._worker.isRunning():
+        if self._worker is not None or self._mobile_receiver is not None:
             return
         for widget in (
             self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button, self.reference_button,
@@ -3594,6 +3248,11 @@ class NewInspectionPage(QWidget):
             self.export_pdf_button, self.export_json_button,
         ):
             widget.setEnabled(False)
+        for control in (*self.steps.values(), self.advanced_tools, self.title_input,
+                        self.new_button, self.phone_button, self.demo_button, self.blueprint_compare_button):
+            control.setEnabled(False)
+        self._return_key = list(self._blueprint_sections)[self.blueprint_stack.currentIndex()]
+        self._focus_blueprint_section("processing")
         busy_button.setText(busy_text)
         self.processing_status_label.setText("PROCESSING · LOCAL WORKER RUNNING")
         self.processing_progress.setRange(0, 0)
@@ -3631,7 +3290,10 @@ class NewInspectionPage(QWidget):
         self.processing_progress.setValue(100)
         self.processing_progress.setFormat("Processing complete")
         if self._worker_success_callback is not None:
-            self._worker_success_callback(result)
+            try:
+                self._worker_success_callback(result)
+            except (OSError, ValueError, RuntimeError, sqlite3.Error) as exc:
+                self._handle_task_failure(str(exc))
 
     @Slot(str)
     def _handle_task_failure(self, message: str) -> None:
@@ -3659,6 +3321,8 @@ class NewInspectionPage(QWidget):
         self.reference_button.setEnabled(True)
         self.reference_photo_button.setEnabled(True)
         self._update_photo_state()
+        if self._blueprint_sections["processing"] is self.blueprint_stack.currentWidget().widget():
+            self._focus_blueprint_section(self._return_key)
 
     def _invalidate_saved_review(self, image_key: str, *, clear_comparison: bool = False) -> None:
         """Remove derived QC output; old reviewer decisions remain fingerprinted in the audit store."""
@@ -3733,7 +3397,7 @@ class NewInspectionPage(QWidget):
         for row, finding in enumerate(findings):
             values = (
                 str(finding.get("id") or ""),
-                str(finding.get("code") or ""),
+                str(finding.get("code") or "").replace("_", " ").capitalize(),
                 str(finding.get("review_status") or "OPEN"),
                 str(finding.get("evidence") or ""),
             )
@@ -4074,10 +3738,9 @@ class NewInspectionPage(QWidget):
             compare_ok = int(summary.get("comparison_success_count", 0))
             compare_total = int(summary.get("comparison_attempted_count", 0))
             qc_ok = int(summary.get("qc_success_count", 0))
+            reference_summary = f"Matches checked on {compare_ok}/{compare_total} photos" if reference_path else "No reference"
             self.info_label.setText(
-                verdict_text(build_verdict(batch))
-                + f" (OCR {ocr_ok}/{total} · reference checks {compare_ok}/{compare_total}"
-                f" · QC {qc_ok}/{total}; details saved in batch_inspection_summary.json.)"
+                f"{build_verdict(batch)['headline']}  ·  OCR {ocr_ok}/{total}  ·  {reference_summary}  ·  QC {qc_ok}/{total}"
             )
             errors = batch.get("errors") or []
             if errors:
@@ -4104,7 +3767,7 @@ class NewInspectionPage(QWidget):
                 progress_callback=progress,
             ),
             self.full_batch_button, "Processing inspection…",
-            "Process entire inspection", on_success, on_failure,
+            "Run inspection", on_success, on_failure,
             pass_progress=True,
         )
 
@@ -4321,6 +3984,7 @@ class NewInspectionPage(QWidget):
             self.preview_mode = "original"
             self.show_preview(current_item)
         self._display_qc_review(current_key, None)
+        self._refresh_results_view()
         self._update_photo_state()
         self._focus_section(2)
 
@@ -4504,6 +4168,7 @@ class NewInspectionPage(QWidget):
             return
 
         source = Path(image_key)
+        self.result_colour_legend.setVisible(self._result_image_path(image_key).name.endswith("_comparison_overlay.png"))
         self._draw_image_in_scroll(
             self.result_image_label, self.result_image_scroll,
             self._result_image_path(image_key), self.result_zoom, self.result_rotation,
@@ -4606,7 +4271,7 @@ class NewInspectionPage(QWidget):
             selector.addItem(item.text(), index)
         selector.setCurrentIndex(current_row if 0 <= current_row < selector.count() else -1)
         selector.blockSignals(False)
-        selector.setEnabled(selector.count() > 0)
+        selector.setEnabled(selector.count() > 0 and self._worker is None)
 
     def _select_preview_photo(self, selector_index: int) -> None:
         if selector_index < 0:
@@ -4625,7 +4290,7 @@ class NewInspectionPage(QWidget):
             self.preview.setPixmap(QPixmap())
             self.preview.setText("Choose photos from the upload screen to begin.")
             self.preview.setMinimumSize(0, 220)
-            self.preview_ocr_text.setText(
+            self.preview_ocr_text.setPlainText(
                 "No photograph selected. Choose or add a panel photograph to read its visible labels."
             )
             self._sync_preview_photo_selector()
@@ -4675,7 +4340,7 @@ class NewInspectionPage(QWidget):
         ))
         if hasattr(self, "preview_ocr_text"):
             extracted = self.ocr_text_by_image.get(image_key, "").strip()
-            self.preview_ocr_text.setText(
+            self.preview_ocr_text.setPlainText(
                 extracted if extracted else
                 "No OCR result yet.\n\nChoose “Read text (OCR)” to extract visible labels from this photograph. "
                 "The original image remains unchanged."
@@ -4719,16 +4384,13 @@ class NewInspectionPage(QWidget):
 
     def resizeEvent(self, event) -> None:
         super().resizeEvent(event)
-        current = self.file_list.currentItem()
-        if current is not None:
-            self._render_current_preview(current)
-            self._refresh_results_view(current.data(Qt.ItemDataRole.UserRole))
+        self._redraw_visible_image()
 
 
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
         (0, "house", "Dashboard"),
-        (1, "scan-line", "New inspection"),
+        (1, "scan-line", "Workspace"),
         (2, "clock-arrow-up", "History"),
         (3, "settings", "Settings"),
     ]
@@ -4737,7 +4399,7 @@ class MainWindow(QMainWindow):
         super().__init__()
         initialize_database()
         self.setWindowTitle("Panel Guard AI")
-        self.resize(1440, 920)
+        self.resize(QSize(1440, 920).boundedTo(self.screen().availableGeometry().size() - QSize(28, 64)))
         self.setMinimumSize(980, 640)
         self.setStyleSheet(APP_STYLE)
 
@@ -4784,12 +4446,13 @@ class MainWindow(QMainWindow):
 
         self.pages = QStackedWidget()
         self.dashboard_page = DashboardPage(
-            lambda: self.navigate_to(1),
+            self.start_inspection,
             lambda: self.navigate_to(2),
             self.open_inspection,
             lambda: self.navigate_to(3),
         )
         self.new_inspection_page = NewInspectionPage()
+        self.dashboard_page.sample_action.clicked.connect(self.open_sample)
         self.new_inspection_page.homeRequested.connect(lambda: self.navigate_to(0))
         self.history_page = InspectionHistoryPage(self.open_inspection)
         self.hardware_page = HardwareDiagnosticsPage()
@@ -4877,7 +4540,8 @@ class MainWindow(QMainWindow):
 
         self.topbar_title = QLabel("WORKSPACE  /  DASHBOARD")
         self.topbar_title.setObjectName("topbar_title")
-        self.topbar_title.setMinimumWidth(180)
+        self.topbar_title.setMinimumWidth(120)
+        self.topbar_title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         topbar_layout.addWidget(self.topbar_title)
         topbar_layout.addStretch(1)
 
@@ -4888,6 +4552,7 @@ class MainWindow(QMainWindow):
             app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
         )
         self.global_search.setClearButtonEnabled(True)
+        self.global_search.setMinimumWidth(110)
         self.global_search.setMaximumWidth(360)
         self.global_search.returnPressed.connect(self.search_saved_inspections)
         topbar_layout.addWidget(self.global_search, 1)
@@ -4902,6 +4567,7 @@ class MainWindow(QMainWindow):
         self.setCentralWidget(root)
 
         self._navigation_history = []
+        self.back_button.setEnabled(False)
         self.new_inspection_page.feature_tabs.currentChanged.connect(
             self._update_topbar_breadcrumb
         )
@@ -4924,6 +4590,14 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(telemetry, 1)
         self.hardware_page.diagnostics_updated.connect(self._update_telemetry)
         self.navigate_to(0, record_history=False)
+
+    def open_sample(self):
+        self.navigate_to(1)
+        self.new_inspection_page.start_sample()
+
+    def start_inspection(self):
+        if self.new_inspection_page.reset_workspace():
+            self.navigate_to(1)
 
     def open_inspection(self, inspection_id: str) -> None:
         try:
@@ -4981,6 +4655,7 @@ class MainWindow(QMainWindow):
     def search_saved_inspections(self) -> None:
         query = self.global_search.text().strip()
         if not query:
+            self.history_page.search.clear()
             self.navigate_to(2)
             self.history_page.search.setFocus()
             return
@@ -4996,6 +4671,7 @@ class MainWindow(QMainWindow):
             self._navigation_history.append(current)
             self._navigation_history = self._navigation_history[-20:]
         self.pages.setCurrentIndex(index)
+        self.back_button.setEnabled(bool(self._navigation_history))
         titles = ["DASHBOARD", "NEW INSPECTION", "INSPECTION HISTORY", "GENERAL CONFIGURATION"]
         if index == 1:
             self._update_topbar_breadcrumb()
@@ -5014,13 +4690,13 @@ class MainWindow(QMainWindow):
         if self.pages.currentIndex() != 1:
             return
         feature_names = (
-            "PHOTOGRAPHS", "READ LABELS / OCR", "REFERENCE COMPARISON",
+            "PHOTOS", "PREVIEW", "INSPECT",
             "QUALITY REVIEW", "COMPONENT SUGGESTIONS", "VISUAL AI",
-            "WIRE DEFECTS", "RESULTS", "REPORT",
+            "COMPONENTS", "RESULTS", "EXPORT",
         )
         page_index = self.new_inspection_page.feature_tabs.currentIndex()
         feature = feature_names[page_index] if 0 <= page_index < len(feature_names) else "WORKSPACE"
-        self.topbar_title.setText("WORKSPACE  /  NEW INSPECTION  /  " + feature)
+        self.topbar_title.setText("WORKSPACE  /  " + feature)
 
     def _update_telemetry(self, report, checks) -> None:
         self.telemetry_engine.setText("ENGINE  ·  READY")
