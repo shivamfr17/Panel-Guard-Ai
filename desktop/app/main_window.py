@@ -1180,7 +1180,7 @@ class HardwareDiagnosticsPage(QWidget):
         self.cpu_card = RuntimeStatusCard("CPU", "Not checked")
         self.gpu_card = RuntimeStatusCard("GPU", "Not checked")
         self.ocr_card = RuntimeStatusCard("Tesseract OCR", "Not checked")
-        self.ai_card = RuntimeStatusCard("Optional AI models", "Runtime checks not yet run")
+        self.ai_card = RuntimeStatusCard("Required AI models", "Runtime checks not yet run")
         self.ai_badges = {}
         ai_badge_row = QHBoxLayout()
         for key, label in (
@@ -1275,11 +1275,11 @@ class HardwareDiagnosticsPage(QWidget):
         self.cpu_card.set_state("CHECKING", "Reading processor and memory information.", "warning")
         self.gpu_card.set_state("CHECKING", "Enumerating graphics adapters.", "warning")
         self.ocr_card.set_state("CHECKING", "Checking Tesseract and English language data.", "warning")
-        self.ai_card.set_state("CHECKING", "Checking optional local model runtimes.", "warning")
+        self.ai_card.set_state("CHECKING", "Checking required local model runtimes.", "warning")
         for key, label in (("yolo", "YOLO"), ("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL")):
             update_status_pill(self.ai_badges[key], f"{label} · CHECKING", "warning")
         self.details.setPlainText(
-            "Checking CPU, memory, graphics adapter, Tesseract and optional AI runtimes…"
+            "Checking CPU, memory, graphics adapter, Tesseract and required AI runtimes…"
         )
         worker = TaskWorker(lambda: (get_hardware_report(), run_ai_runtime_checks()), self)
         self._worker = worker
@@ -1363,7 +1363,8 @@ class HardwareDiagnosticsPage(QWidget):
                 if not check.available:
                     badge_text, badge_tone = "YOLO · RUNTIME NOT READY", status_tone(check.status)
                 elif yolo_path.is_file():
-                    badge_text, badge_tone = "YOLO · CHECKPOINT FOUND", "warning"
+                    ready_count += 1
+                    badge_text, badge_tone = "YOLO · FILES PRESENT", "warning"
                 else:
                     badge_text, badge_tone = "YOLO · WEIGHTS MISSING", "warning"
                 update_status_pill(self.ai_badges[key], badge_text, badge_tone)
@@ -1383,7 +1384,7 @@ class HardwareDiagnosticsPage(QWidget):
             )
             ai_details.append(f"{label}: {check.status}")
 
-        ai_state = f"{ready_count}/3 OPTIONAL READY"
+        ai_state = f"{ready_count}/3 SETUP READY"
         self.ai_card.set_state(ai_state, "  ·  ".join(ai_details), "ready" if ready_count == 3 else "warning")
         self.diagnostics_updated.emit(report, checks)
         self.details.setPlainText("\n".join(lines))
@@ -4930,9 +4931,9 @@ class MainWindow(QMainWindow):
         telemetry_layout = QHBoxLayout(telemetry)
         telemetry_layout.setContentsMargins(10, 3, 10, 3)
         telemetry_layout.setSpacing(18)
-        self.telemetry_engine = QLabel("ENGINE  ·  READY")
+        self.telemetry_engine = QLabel("ENGINE  ·  CHECKING")
         self.telemetry_cpu = QLabel("CPU  ·  NOT CHECKED")
-        self.telemetry_gpu = QLabel("GPU  ·  OPTIONAL")
+        self.telemetry_gpu = QLabel("GPU  ·  NOT CHECKED")
         self.telemetry_database = QLabel("LOCAL DB  ·  CONNECTED")
         for label in (
             self.telemetry_engine, self.telemetry_cpu,
@@ -4944,6 +4945,7 @@ class MainWindow(QMainWindow):
         self.statusBar().addWidget(telemetry, 1)
         self.hardware_page.diagnostics_updated.connect(self._update_telemetry)
         self.navigate_to(0, record_history=False)
+        self.hardware_page.refresh()
 
     def open_inspection(self, inspection_id: str) -> None:
         try:
@@ -5040,7 +5042,15 @@ class MainWindow(QMainWindow):
         self.topbar_title.setText("WORKSPACE  /  NEW INSPECTION  /  " + feature)
 
     def _update_telemetry(self, report, checks) -> None:
-        self.telemetry_engine.setText("ENGINE  ·  READY")
+        required = {"Tesseract OCR", "YOLO / PyTorch", "Grounding DINO", "Ollama / Qwen3-VL 2B"}
+        available = {check.name for check in checks if check.available}
+        setup_ready = required.issubset(available) and configured_model_path().is_file()
+        self.telemetry_engine.setText("ENGINE  ·  SETUP READY" if setup_ready else "ENGINE  ·  SETUP REQUIRED")
+        self.telemetry_engine.setToolTip("Setup checks do not validate model inference or electrical safety.")
+        if not setup_ready and not getattr(self, "_setup_warning_shown", False):
+            self._setup_warning_shown = True
+            self.navigate_to(3)
+            QMessageBox.warning(self, "Required AI setup incomplete", "One or more required runtimes or model files are missing. Review Settings before using AI inspection features. Existing photos and reports remain accessible.")
         self.telemetry_cpu.setText(f"CPU  ·  {report.processors} LOGICAL CORES")
         self.telemetry_gpu.setText(
             "GPU  ·  ADAPTER DETECTED" if report.graphics_adapters else "GPU  ·  CPU FALLBACK"
