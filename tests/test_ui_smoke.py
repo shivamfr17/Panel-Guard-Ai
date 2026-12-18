@@ -1136,3 +1136,17 @@ def test_task_failure_restores_controls_and_retry(monkeypatch, qapp):
     assert page.steps["upload"].isChecked() and page.add_button.isEnabled()
     assert page.phone_button.isEnabled() and page.new_button.isEnabled()
     page.close()
+
+
+def test_filter_cannot_redirect_selected_export_to_another_project(monkeypatch, qapp):
+    from desktop.app import main_window as ui
+    rows = [{"id": "inspection-123", "title": "A"}, {"id": "inspection-456", "title": "B"}]
+    monkeypatch.setattr(ui, "list_inspections", lambda limit=500: rows)
+    page = ui.InspectionHistoryPage()
+    page.records.selectRow(0)
+    assert page.export_pdf_button.isEnabled()
+    page.search.setText("456")
+    assert page.records.item(0, 0).text() == "B"
+    assert not page.export_pdf_button.isEnabled()
+    assert not page.rename_button.isEnabled()
+    page.close()
