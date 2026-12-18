@@ -33,16 +33,17 @@ main{width:min(100%,540px);background:#263541;border:1px solid #405361;border-ra
 h1{font-size:clamp(1.35rem,5vw,1.65rem);line-height:1.2;margin:0 0 10px}
 p{color:#bac8d0;line-height:1.55;margin:0 0 20px}
 .picker{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;min-height:156px;width:100%;padding:20px;border:2px dashed #6d8797;border-radius:14px;background:#1c2933;text-align:center;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.picker:active{background:#223746;border-color:#8bb7ca}
+.picker:active:not(:disabled){background:#223746;border-color:#8bb7ca}
 .picker-icon{display:grid;place-items:center;width:44px;height:44px;border-radius:12px;background:#264c62;color:#d8f0fa;font-size:1.8rem;line-height:1}
 .picker strong{color:#fff;font-size:1.05rem}
 .picker span:last-child{color:#b6c8d1;font-size:.88rem;line-height:1.4}
 #photos{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-#photos:focus-visible + .picker{outline:3px solid #8bd5e8;outline-offset:3px}
+#photos:focus-visible + #pick-photos{outline:3px solid #8bd5e8;outline-offset:3px}
 #file-list{margin:14px 0 0;padding:0;list-style:none}
 #file-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:7px;border-radius:8px;background:#1c2933;color:#e8f0f3;font-size:.88rem;overflow-wrap:anywhere}
 #file-list .size{flex:none;color:#91a8b4}
 button{width:100%;min-height:52px;margin-top:18px;border:0;border-radius:11px;background:#16839a;color:white;font-weight:750;font-size:1rem;padding:14px 18px;cursor:pointer;touch-action:manipulation}
+button.picker{margin-top:0;font:inherit;font-weight:750;color:#fff;white-space:normal}
 button:active:not(:disabled){background:#116b7e}
 button:disabled{opacity:.45;cursor:not-allowed}
 #status{margin-top:15px;padding:12px 13px;border-radius:9px;background:#1c2933;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem;line-height:1.45;color:#d6e5e9}
@@ -55,11 +56,11 @@ small{display:block;margin-top:18px;color:#91a7b2;line-height:1.5}
 <h1>Send photos to Panel Guard AI</h1>
 <p>Choose one or more panel photographs from your phone. On most phones, you can select images from your gallery or take a new photo.</p>
 <input id="photos" type="file" accept="image/*" multiple aria-describedby="picker-help">
-<label class="picker" for="photos">
+<button id="pick-photos" class="picker" type="button" aria-controls="photos">
   <span class="picker-icon" aria-hidden="true">＋</span>
   <strong>Choose photos</strong>
   <span id="picker-help">Tap here to open your photo gallery or camera.</span>
-</label>
+</button>
 <ul id="file-list" aria-live="polite"><li>No photos selected yet.</li></ul>
 <button id="send" type="button" disabled>Send photos to computer</button>
 <div id="status" role="status" aria-live="polite">Choose photos to begin.</div>
@@ -68,11 +69,16 @@ small{display:block;margin-top:18px;color:#91a7b2;line-height:1.5}
 <script>
 const token = new URLSearchParams(location.search).get("token") || "";
 const picker = document.getElementById("photos");
+const pickButton = document.getElementById("pick-photos");
 const button = document.getElementById("send");
 const statusBox = document.getElementById("status");
 const fileList = document.getElementById("file-list");
 const pickerHelp = document.getElementById("picker-help");
 const maxBytes = 40 * 1024 * 1024;
+
+pickButton.addEventListener("click", () => {
+  if (!pickButton.disabled) picker.click();
+});
 
 function formatSize(bytes) {
   if (bytes < 1024 * 1024) return Math.max(1, Math.round(bytes / 1024)) + " KB";
@@ -84,13 +90,13 @@ picker.addEventListener("change", () => {
   fileList.replaceChildren();
   if (!files.length) {
     fileList.innerHTML = "<li>No photos selected yet.</li>";
-    pickerHelp.textContent = "Tap here to open your photo gallery or camera.";
+    pickerHelp.textContent = "Choose images from your gallery or take a photo.";
     button.disabled = true;
     button.textContent = "Send photos to computer";
     statusBox.textContent = "Choose photos to begin.";
     return;
   }
-  pickerHelp.textContent = files.length + " photo(s) selected. Tap to change selection.";
+  pickerHelp.textContent = files.length + " photo(s) selected. Choose again to change selection.";
   button.disabled = false;
   button.textContent = "Send " + files.length + " photo(s) to computer";
   for (const file of files) {
@@ -115,30 +121,37 @@ button.addEventListener("click", async () => {
     return;
   }
   button.disabled = true;
+  pickButton.disabled = true;
+  picker.disabled = true;
   let sent = 0, failed = [];
-  for (const file of files) {
-    statusBox.textContent = "Sending " + (sent + failed.length + 1) + " of " + files.length + ": " + file.name;
-    try {
-      const response = await fetch("/upload", {
-        method: "POST",
-        headers: {
-          "X-Panel-Token": token,
-          "X-File-Name": encodeURIComponent(file.name),
-          "Content-Type": "application/octet-stream"
-        },
-        body: file
-      });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Upload failed");
-      sent++;
-    } catch (error) {
-      failed.push(file.name + ": " + (error && error.message ? error.message : "Network error"));
+  try {
+    for (const file of files) {
+      statusBox.textContent = "Sending " + (sent + failed.length + 1) + " of " + files.length + ": " + file.name;
+      try {
+        const response = await fetch("/upload", {
+          method: "POST",
+          headers: {
+            "X-Panel-Token": token,
+            "X-File-Name": encodeURIComponent(file.name),
+            "Content-Type": "application/octet-stream"
+          },
+          body: file
+        });
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error || "Upload failed");
+        sent++;
+      } catch (error) {
+        failed.push(file.name + ": " + (error && error.message ? error.message : "Network error"));
+      }
     }
+  } finally {
+    button.disabled = false;
+    pickButton.disabled = false;
+    picker.disabled = false;
   }
   statusBox.textContent = sent + " photo(s) sent." +
     (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
-  button.disabled = false;
-  button.textContent = "Send again";
+  button.textContent = sent ? "Send again" : "Retry sending photos";
 });
 </script></body></html>
 """
