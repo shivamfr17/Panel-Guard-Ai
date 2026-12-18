@@ -2445,29 +2445,6 @@ class NewInspectionPage(QWidget):
             page_layout.setContentsMargins(22, 16, 22, 16)
             page_layout.setSpacing(12)
 
-            header = QHBoxLayout()
-            back = QPushButton("← Home" if key == "upload" else "← Back")
-            back.setObjectName("secondary")
-            back.setMinimumHeight(34)
-            back.clicked.connect(
-                lambda _checked=False, current=key: self._navigate_blueprint_page(current, -1)
-            )
-            header.addWidget(back, 0, Qt.AlignmentFlag.AlignLeft)
-            header.addStretch(1)
-            step = QLabel(
-                f"STEP {self._blueprint_page_order.index(key) + 1:02d} OF "
-                f"{len(self._blueprint_page_order):02d}"
-            )
-            step.setStyleSheet(muted_style)
-            header.addWidget(step, 0, Qt.AlignmentFlag.AlignRight)
-            page_layout.addLayout(header)
-            progress = QProgressBar()
-            progress.setRange(0, len(self._blueprint_page_order))
-            progress.setValue(self._blueprint_page_order.index(key) + 1)
-            progress.setTextVisible(False)
-            progress.setFixedHeight(6)
-            page_layout.addWidget(progress)
-
             title = QLabel(title_text)
             title.setAlignment(Qt.AlignmentFlag.AlignLeft)
             title.setStyleSheet(page_title_style)
@@ -2491,6 +2468,8 @@ class NewInspectionPage(QWidget):
                 next_button.setEnabled(False)
             footer.addWidget(next_button)
             page_layout.addLayout(footer)
+            # Keep only genuine feature actions, not sequential navigation.
+            next_button.setVisible(key == "reference")
 
             index = self.blueprint_stack.addWidget(page)
             self._blueprint_sections[key] = page
@@ -2515,7 +2494,7 @@ class NewInspectionPage(QWidget):
         upload_row.addStretch(1)
         self.add_button.setText("Choose photos\nfrom this computer\nJPG · PNG · WEBP · BMP")
         self.add_button.setToolTip("Open the file picker and import one or more panel photographs.")
-        set_button_icon(self.add_button, "image-plus", 28)
+        set_button_icon(self.add_button, "image-plus", 28, color="#0F766E")
         self.add_button.setStyleSheet(tile_style)
         self.add_button.setMinimumSize(180, 150)
         self.add_button.setMaximumSize(430, 260)
@@ -2524,7 +2503,7 @@ class NewInspectionPage(QWidget):
         )
         self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
         self.phone_button.setToolTip("Open a temporary QR connection for transferring photos from your phone.")
-        set_button_icon(self.phone_button, "upload", 28)
+        set_button_icon(self.phone_button, "upload", 28, color="#0F766E")
         self.phone_button.setStyleSheet(tile_style)
         self.phone_button.setMinimumSize(180, 150)
         self.phone_button.setMaximumSize(430, 260)
@@ -2902,9 +2881,33 @@ class NewInspectionPage(QWidget):
         report_layout.addWidget(self.export_pdf_button, 0, Qt.AlignmentFlag.AlignHCenter)
         report_layout.addStretch(1)
 
+        feature_bar = QGridLayout()
+        feature_bar.setSpacing(6)
+        self.feature_nav_buttons = {}
+        feature_items = (("upload", "Upload photos"), ("preview", "Photo preview / OCR"),
+                         ("defects", "Wire defects"), ("defect_details", "Review findings"),
+                         ("reference", "Reference comparison"), ("results", "Results"),
+                         ("text_values", "Text values"), ("report", "PDF report"))
+        for i, (key, label) in enumerate(feature_items):
+            button = QPushButton(label)
+            button.setObjectName("secondary")
+            button.setCheckable(True)
+            button.clicked.connect(lambda _checked=False, target=key: self._focus_blueprint_section(target))
+            feature_bar.addWidget(button, i // 4, i % 4)
+            self.feature_nav_buttons[key] = button
+        root.addLayout(feature_bar)
+        root.addSpacing(12)
+        self.blueprint_stack.currentChanged.connect(self._sync_feature_navigation)
         root.addWidget(self.blueprint_stack, 1)
         self.blueprint_scroll = None
         self._focus_section(0)
+        self._sync_feature_navigation()
+
+    def _sync_feature_navigation(self, *_args) -> None:
+        current = self.blueprint_stack.currentWidget()
+        for key, button in self.feature_nav_buttons.items():
+            button.setChecked(current is self._blueprint_sections[key] or (
+                key == "reference" and current is self._blueprint_sections["processing"]))
 
     def _navigate_blueprint_page(self, key: str, direction: int) -> None:
         """Move between independent workflow screens without scrolling the whole workflow."""
