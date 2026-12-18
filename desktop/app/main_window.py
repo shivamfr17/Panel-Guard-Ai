@@ -156,7 +156,7 @@ QWidget { background-color: #F1F5F9; color: #111827; font-family: "Segoe UI", Ar
 QLabel { background: transparent; }
 QScrollArea#workspace_scroll_area { background: #F1F5F9; border: none; }
 QScrollArea#workspace_scroll_area > QWidget > QWidget { background: #F1F5F9; }
-QFrame#navigation_rail { background: #0F172A; border-right: 1px solid #1E293B; }
+QFrame#navigation_rail { background: #102A35; border-right: 1px solid #1E293B; }
 QFrame#topbar { background: #FFFFFF; border-bottom: 1px solid #CBD5E1; }
 QFrame#brand_mark { background: #0F172A; border: none; border-radius: 5px; }
 QLabel#brand_initials { color: #FFFFFF; font-size: 13pt; font-weight: 800; }
@@ -170,14 +170,14 @@ QLineEdit#global_search { background: #F8FAFC; color: #0F172A; border: 1px solid
 QLineEdit#global_search:focus { border: 1px solid #64748B; background: #FFFFFF; }
 QPushButton#nav_icon_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 7px 9px; min-width: 38px; max-width: 196px; min-height: 38px; max-height: 42px; font-size: 9.5pt; }
 QPushButton#nav_icon_button:hover { background: #1E293B; color: #FFFFFF; }
-QPushButton#nav_icon_button:checked { background: #1E293B; color: #FFFFFF; border-left: 3px solid #64748B; }
+QPushButton#nav_icon_button:checked { background: #134E4A; color: #FFFFFF; border-left: 3px solid #2DD4BF; }
 QPushButton#nav_text_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 9pt; }
 QPushButton#nav_text_button:hover { background: #1E293B; color: #FFFFFF; }
-QPushButton#nav_text_button:checked { background: #1E293B; color: #FFFFFF; border-left: 3px solid #64748B; }
+QPushButton#nav_text_button:checked { background: #134E4A; color: #FFFFFF; border-left: 3px solid #2DD4BF; }
 QLabel#nav_section { color: #94A3B8; font-size: 8pt; font-weight: 700; padding: 12px 5px 5px; }
 QFrame#rail_separator { background: #334155; border: none; max-height: 1px; }
 QLabel#side_note { color: #CBD5E1; background: #1E293B; border: 1px solid #334155; border-radius: 5px; padding: 8px; font-size: 8pt; }
-QLabel#page_title { color: #0F172A; font-size: 19pt; font-weight: 700; }
+QLabel#page_title { color: #0F172A; font-size: 23pt; font-weight: 700; }
 QLabel#page_subtitle { color: #64748B; font-size: 9.5pt; }
 QLabel#muted { color: #64748B; }
 QLabel#section_title { color: #1E293B; font-size: 11.5pt; font-weight: 700; }
@@ -484,9 +484,10 @@ class DashboardPage(QWidget):
 
         heading = QHBoxLayout()
         titles = QVBoxLayout()
-        page_title = QLabel("Inspection overview")
+        page_title = QLabel("Inspection command center")
         page_title.setObjectName("page_title")
-        subtitle = QLabel("Local inspection activity and outstanding review work.")
+        subtitle = QLabel("Start a photo inspection, resume saved work, or review your local results.")
+        subtitle.setWordWrap(True)
         subtitle.setObjectName("page_subtitle")
         titles.addWidget(page_title)
         titles.addWidget(subtitle)
@@ -522,8 +523,8 @@ class DashboardPage(QWidget):
             metrics.addWidget(metric)
         layout.addLayout(metrics)
 
-        content = QHBoxLayout()
-        content.setSpacing(12)
+        content = QVBoxLayout()
+        content.setSpacing(16)
         recent_panel, recent_layout = make_panel(
             "Recent inspections", "Open a workspace to continue inspection."
         )
@@ -585,11 +586,12 @@ class DashboardPage(QWidget):
         note.setWordWrap(True)
         status_layout.addWidget(note)
         status_layout.addStretch(1)
-        content.addWidget(status_panel, 1)
+        content.insertWidget(0, status_panel, 0)
         layout.addLayout(content, 1)
 
         self.refresh()
-        self._build_pdf_blueprint_home(layout)
+        # Keep the live metrics and recent-inspection table visible on Home.
+        self.workflow_toggle.setChecked(True)
 
     def _build_pdf_blueprint_home(self, layout) -> None:
         """Use the supplied PDF's home-screen styling for real Panel Guard actions."""
@@ -2390,11 +2392,11 @@ class NewInspectionPage(QWidget):
         muted_style = "background: transparent; color: #4B5563; font-size: 12px;"
         tile_style = """
             QPushButton {
-                color: #111827; background: #CBD3DC; border: none;
-                border-radius: 24px; padding: 22px;
+                color: #0F172A; background: #F0FDFA; border: 2px solid #99F6E4;
+                border-radius: 12px; padding: 16px;
                 font-size: 17px; font-weight: 550;
             }
-            QPushButton:hover { background: #BAC5D1; }
+            QPushButton:hover { background: #CCFBF1; border-color: #0D9488; }
             QPushButton:disabled { color: #77808B; background: #D8DDE3; }
         """
         action_style = """
@@ -2440,8 +2442,8 @@ class NewInspectionPage(QWidget):
                 "QWidget#blueprint_page { background: #FFFFFF; color: #111111; }"
             )
             page_layout = QVBoxLayout(page)
-            page_layout.setContentsMargins(16, 8, 16, 8)
-            page_layout.setSpacing(8)
+            page_layout.setContentsMargins(22, 16, 22, 16)
+            page_layout.setSpacing(12)
 
             header = QHBoxLayout()
             back = QPushButton("← Home" if key == "upload" else "← Back")
@@ -2453,15 +2455,21 @@ class NewInspectionPage(QWidget):
             header.addWidget(back, 0, Qt.AlignmentFlag.AlignLeft)
             header.addStretch(1)
             step = QLabel(
-                f"{self._blueprint_page_order.index(key) + 1:02d} / "
+                f"STEP {self._blueprint_page_order.index(key) + 1:02d} OF "
                 f"{len(self._blueprint_page_order):02d}"
             )
             step.setStyleSheet(muted_style)
             header.addWidget(step, 0, Qt.AlignmentFlag.AlignRight)
             page_layout.addLayout(header)
+            progress = QProgressBar()
+            progress.setRange(0, len(self._blueprint_page_order))
+            progress.setValue(self._blueprint_page_order.index(key) + 1)
+            progress.setTextVisible(False)
+            progress.setFixedHeight(6)
+            page_layout.addWidget(progress)
 
             title = QLabel(title_text)
-            title.setAlignment(Qt.AlignmentFlag.AlignHCenter)
+            title.setAlignment(Qt.AlignmentFlag.AlignLeft)
             title.setStyleSheet(page_title_style)
             page_layout.addWidget(title)
 
@@ -2507,18 +2515,18 @@ class NewInspectionPage(QWidget):
         upload_row.addStretch(1)
         self.add_button.setText("Choose photos\nfrom this computer\nJPG · PNG · WEBP · BMP")
         self.add_button.setToolTip("Open the file picker and import one or more panel photographs.")
-        self.add_button.setIcon(QIcon())
+        set_button_icon(self.add_button, "image-plus", 28)
         self.add_button.setStyleSheet(tile_style)
-        self.add_button.setMinimumSize(300, 205)
+        self.add_button.setMinimumSize(180, 150)
         self.add_button.setMaximumSize(430, 260)
         self.add_button.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
         self.phone_button.setToolTip("Open a temporary QR connection for transferring photos from your phone.")
-        self.phone_button.setIcon(QIcon())
+        set_button_icon(self.phone_button, "upload", 28)
         self.phone_button.setStyleSheet(tile_style)
-        self.phone_button.setMinimumSize(300, 205)
+        self.phone_button.setMinimumSize(180, 150)
         self.phone_button.setMaximumSize(430, 260)
         self.phone_button.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
@@ -4727,16 +4735,16 @@ class NewInspectionPage(QWidget):
 
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
-        (0, "house", "Dashboard"),
+        (0, "house", "Home"),
         (1, "scan-line", "New inspection"),
-        (2, "clock-arrow-up", "History"),
+        (2, "clock-arrow-up", "Saved inspections"),
         (3, "settings", "Settings"),
     ]
 
     def __init__(self) -> None:
         super().__init__()
         initialize_database()
-        self.setWindowTitle("Panel Guard AI")
+        self.setWindowTitle("Panel Guard AI | Showcase workspace")
         self.resize(1440, 920)
         self.setMinimumSize(980, 640)
         self.setStyleSheet(APP_STYLE)
@@ -4760,6 +4768,9 @@ class MainWindow(QMainWindow):
         side_layout.setContentsMargins(8, 12, 8, 12)
         side_layout.setSpacing(9)
         side_layout.addSpacing(8)
+        navigation_heading = QLabel("WORKSPACE")
+        navigation_heading.setObjectName("nav_section")
+        side_layout.addWidget(navigation_heading)
 
         self.nav_buttons = {}
         for index, icon, label in self.NAV_ITEMS:
@@ -4773,7 +4784,7 @@ class MainWindow(QMainWindow):
             self._add_nav_button(side_layout, index, icon, label)
 
         side_layout.addStretch(1)
-        rail_note = QLabel("PG")
+        rail_note = QLabel("LOCAL")
         rail_note.setAlignment(Qt.AlignmentFlag.AlignCenter)
         rail_note.setToolTip("Panel Guard AI · Local workspace")
         rail_note.setStyleSheet(
