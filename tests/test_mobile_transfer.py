@@ -52,13 +52,21 @@ def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch)
             page = response.read()
             assert b"Send photos to Panel Guard AI" in page
             assert b'id="photos" type="file"' in page
-            assert b'id="choose" class="picker" type="button"' in page
-            assert b'chooseButton.addEventListener("click", () => picker.click())' in page
+            assert b'id="pick-photos" class="picker" type="button" aria-controls="photos"' in page
+            assert b'pickButton.addEventListener("click"' in page
+            assert b'if (!pickButton.disabled) picker.click();' in page
             assert b"Choose photos" in page
-            assert b'statusBox.textContent = "These files are larger than 40 MB:\n"' in page
             assert b'id="send" type="button" disabled' in page
             assert b'accept="image/*" multiple' in page
             assert b"picker.addEventListener(\"change\"" in page
+            assert b"pickButton.disabled = true;" in page
+            assert b"picker.disabled = true;" in page
+            assert b"pickButton.disabled = false;" in page
+            assert b"picker.disabled = false;" in page
+            assert b"} finally {" in page
+            assert b'"These files are larger than 40 MB:\\n"' in page
+            assert b'"\\nNot sent:\\n"' in page
+            assert b'sent ? "Send again" : "Retry sending photos"' in page
 
         request = urllib.request.Request(
             base + "/upload",
