@@ -898,35 +898,37 @@ class InspectionHistoryPage(QWidget):
             app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
         )
         self.search.textChanged.connect(self._apply_filter)
-        top.addWidget(self.search, 1)
-        self.open_button = QPushButton("Open inspection")
-        set_button_icon(self.open_button, "folder-open")
+        self.search.setClearButtonEnabled(True)
+        self.search.setPlaceholderText("Search by ID, name, status or date…")
+        layout.addWidget(self.search)
+        self.open_button = QPushButton("Open")
+        set_button_icon(self.open_button, "folder-open", 16, color="#334155")
         self.open_button.setEnabled(False)
         self.open_button.clicked.connect(self.open_selected)
         top.addWidget(self.open_button)
-        self.rename_button = QPushButton("Rename selected")
-        set_button_icon(self.rename_button, "pencil")
+        self.rename_button = QPushButton("Rename")
+        set_button_icon(self.rename_button, "pencil", 16, color="#334155")
         self.rename_button.setObjectName("secondary")
         self.rename_button.setEnabled(False)
         self.rename_button.setToolTip("Change the name of the selected inspection workspace.")
         self.rename_button.clicked.connect(self.rename_selected)
         top.addWidget(self.rename_button)
         self.export_pdf_button = QPushButton("Export PDF")
-        set_button_icon(self.export_pdf_button, "file-text")
+        set_button_icon(self.export_pdf_button, "file-text", 16, color="#334155")
         self.export_pdf_button.setObjectName("secondary")
         self.export_pdf_button.setEnabled(False)
         self.export_pdf_button.setToolTip("Export the selected workspace with photographs and saved findings.")
         self.export_pdf_button.clicked.connect(lambda: self.export_selected("pdf"))
         top.addWidget(self.export_pdf_button)
         self.export_json_button = QPushButton("Export JSON")
-        set_button_icon(self.export_json_button, "braces")
+        set_button_icon(self.export_json_button, "braces", 16, color="#334155")
         self.export_json_button.setObjectName("secondary")
         self.export_json_button.setEnabled(False)
         self.export_json_button.setToolTip("Export machine-readable inspection data.")
         self.export_json_button.clicked.connect(lambda: self.export_selected("json"))
         top.addWidget(self.export_json_button)
         self.refresh_button = QPushButton("Refresh")
-        set_button_icon(self.refresh_button, "refresh-cw")
+        set_button_icon(self.refresh_button, "refresh-cw", 16, color="#334155")
         self.refresh_button.setObjectName("secondary")
         self.refresh_button.clicked.connect(self.refresh)
         top.addWidget(self.refresh_button)
@@ -945,6 +947,7 @@ class InspectionHistoryPage(QWidget):
         self.records.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.records.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.records.itemSelectionChanged.connect(self._update_rename_button)
+        self.records.cellDoubleClicked.connect(lambda *_: self.open_selected())
         self.records.setAlternatingRowColors(True)
         self.records.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         for column in (1, 2, 3):
@@ -978,6 +981,9 @@ class InspectionHistoryPage(QWidget):
                 ("id", "title", "status", "created_at", "photo_count")
             ).casefold()
         ]
+        # Never carry a row number across filters and act on another project.
+        self.records.setCurrentCell(-1, -1)
+        self.records.clearSelection()
         self.records.setRowCount(len(rows))
         for row_index, row in enumerate(rows):
             created = str(row.get("created_at", "")).replace("T", " ")[:16]
@@ -991,6 +997,7 @@ class InspectionHistoryPage(QWidget):
                 item = QTableWidgetItem(value)
                 if column == 0:
                     item.setData(Qt.ItemDataRole.UserRole, str(row.get("id", "")))
+                    item.setToolTip(str(row.get("id", "")))
                 if column == 1:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 self.records.setItem(row_index, column, item)
@@ -2313,6 +2320,7 @@ class NewInspectionPage(QWidget):
 
         self.preview_photo_selector = QComboBox()
         self.preview_photo_selector.setObjectName("preview_photo_selector")
+        self.preview_photo_selector.setPlaceholderText("No photo selected")
         self.preview_photo_selector.setMinimumContentsLength(14)
         self.preview_photo_selector.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon)
         self.preview_photo_selector.currentIndexChanged.connect(self._select_preview_photo)
@@ -2373,7 +2381,7 @@ class NewInspectionPage(QWidget):
         self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
         for button in (self.add_button, self.phone_button):
             button.setIcon(QIcon())
-            button.setMinimumHeight(116)
+            button.setStyleSheet("min-height: 94px;")
             button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         row(upload, self.add_button, self.phone_button)
         self.upload_status_label = note(upload, "No photographs added yet.")
@@ -2989,6 +2997,7 @@ class NewInspectionPage(QWidget):
         self.current_inspection_title = title
         self.active_inspection_id = new_folder.name
         self.title_input.setText(title)
+        self.demo_button.hide()
         if self._pending_reference_source is not None:
             try:
                 self._attach_reference_to_workspace()
@@ -3097,7 +3106,7 @@ class NewInspectionPage(QWidget):
             "Use only a trusted private Wi-Fi network. The temporary link gives access to this inspection while this window is open."
         )
         warning.setWordWrap(True)
-        warning.setStyleSheet("color: #E5B76C;")
+        warning.setStyleSheet("color: #92400E;")
         dialog_layout.addWidget(warning)
         close_button = QPushButton("Stop connection")
         close_button.clicked.connect(dialog.accept)
@@ -3297,6 +3306,7 @@ class NewInspectionPage(QWidget):
 
     @Slot(str)
     def _handle_task_failure(self, message: str) -> None:
+        self.info_label.setText("Task failed. Check the message and try again.")
         self.processing_status_label.setText("FAILED · REVIEW THE ERROR MESSAGE")
         self.processing_progress.setRange(0, 100)
         self.processing_progress.setValue(0)
@@ -3729,7 +3739,10 @@ class NewInspectionPage(QWidget):
                 current_item = self.file_list.currentItem()
                 if current_item is not None:
                     self.show_preview(current_item)
-                self._focus_section(7)
+                if self.ocr_results_by_image:
+                    self._focus_section(7)
+                else:
+                    self._focus_section(2)
 
             self._update_photo_state()
             summary = batch.get("summary") or {}
@@ -3758,7 +3771,7 @@ class NewInspectionPage(QWidget):
         def on_failure(message):
             QMessageBox.warning(self, "Full inspection could not run", message)
             self.info_label.setText(
-                "Full inspection did not complete. Previously saved results were kept."
+                "Inspection interrupted. Check the input files and run the inspection again."
             )
 
         self._start_background_task(
@@ -4543,7 +4556,7 @@ class MainWindow(QMainWindow):
         self.topbar_title.setMinimumWidth(120)
         self.topbar_title.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
         topbar_layout.addWidget(self.topbar_title)
-        topbar_layout.addStretch(1)
+        topbar_layout.addStretch(0)
 
         self.global_search = QLineEdit()
         self.global_search.setObjectName("global_search")
