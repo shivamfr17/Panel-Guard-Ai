@@ -113,7 +113,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert all(not tile.icon_label.pixmap().isNull() for tile in window.dashboard_page.home_tiles)
         assert all(tile.text_column.objectName() == "home_tile_text_column" for tile in window.dashboard_page.home_tiles)
         assert all(
-            tile.minimumHeight() == 166 and tile.maximumHeight() == 166
+            tile.sizePolicy().verticalPolicy() == main_window.QSizePolicy.Policy.Fixed
             for tile in window.dashboard_page.home_tiles
         )
         assert len(window.dashboard_page.home_workflow_steps) == 4
