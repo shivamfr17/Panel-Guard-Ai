@@ -4844,6 +4844,8 @@ class MainWindow(QMainWindow):
         set_button_icon(self.back_button, "arrow-left", color="#334155")
         self.back_button.setObjectName("topbar_icon")
         self.back_button.setToolTip("Back to the previous workspace")
+        self.back_button.setAccessibleName("Back")
+        self.back_button.setEnabled(False)
         self.back_button.clicked.connect(self.go_back)
         topbar_layout.addWidget(self.back_button)
 
@@ -4851,6 +4853,7 @@ class MainWindow(QMainWindow):
         set_button_icon(self.menu_button, "menu", color="#334155")
         self.menu_button.setObjectName("topbar_icon")
         self.menu_button.setToolTip("Expand or collapse navigation")
+        self.menu_button.setAccessibleName("Toggle navigation")
         self.menu_button.clicked.connect(self.toggle_sidebar)
         topbar_layout.addWidget(self.menu_button)
 
@@ -4877,9 +4880,10 @@ class MainWindow(QMainWindow):
 
         self.topbar_title = QLabel("WORKSPACE  /  DASHBOARD")
         self.topbar_title.setObjectName("topbar_title")
-        self.topbar_title.setMinimumWidth(180)
-        topbar_layout.addWidget(self.topbar_title)
-        topbar_layout.addStretch(1)
+        self.topbar_title.setMinimumWidth(0)
+        self.topbar_title.setWordWrap(True)
+        self.topbar_title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        topbar_layout.addWidget(self.topbar_title, 2)
 
         self.global_search = QLineEdit()
         self.global_search.setObjectName("global_search")
@@ -4888,7 +4892,9 @@ class MainWindow(QMainWindow):
             app_icon("search", 16), QLineEdit.ActionPosition.LeadingPosition
         )
         self.global_search.setClearButtonEnabled(True)
+        self.global_search.setMinimumWidth(120)
         self.global_search.setMaximumWidth(360)
+        self.global_search.setAccessibleName("Search saved inspections")
         self.global_search.returnPressed.connect(self.search_saved_inspections)
         topbar_layout.addWidget(self.global_search, 1)
 
@@ -4957,7 +4963,7 @@ class MainWindow(QMainWindow):
             if self.sidebar_expanded:
                 button.setObjectName("nav_text_button")
                 button.setText(label)
-                button.setToolTip("")
+                button.setToolTip(label)
                 button.setFixedSize(182, 42)
                 button.setStyleSheet(
                     "text-align: left; padding: 8px 12px; font-size: 10pt;"
@@ -4980,10 +4986,6 @@ class MainWindow(QMainWindow):
 
     def search_saved_inspections(self) -> None:
         query = self.global_search.text().strip()
-        if not query:
-            self.navigate_to(2)
-            self.history_page.search.setFocus()
-            return
         self.history_page.search.setText(query)
         self.navigate_to(2)
         self.history_page.search.setFocus()
@@ -4996,6 +4998,7 @@ class MainWindow(QMainWindow):
             self._navigation_history.append(current)
             self._navigation_history = self._navigation_history[-20:]
         self.pages.setCurrentIndex(index)
+        self.back_button.setEnabled(bool(self._navigation_history))
         titles = ["DASHBOARD", "NEW INSPECTION", "INSPECTION HISTORY", "GENERAL CONFIGURATION"]
         if index == 1:
             self._update_topbar_breadcrumb()
