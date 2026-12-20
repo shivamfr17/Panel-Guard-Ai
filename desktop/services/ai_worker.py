@@ -24,7 +24,11 @@ def infer(name, request):
         else:
             with Image.open(request["path"]) as source:
                 image = ImageOps.exif_transpose(source).convert("RGB")
-        inputs = processor(images=image, text=request.get("prompt", "wire ."), return_tensors="pt")
+        # Keep enough feature locations for the detector's 900 object queries.
+        # Inspection photos always use the model's original resize settings.
+        options = {"size": {"shortest_edge": 256, "longest_edge": 256}} if probe else {}
+        inputs = processor(images=image, text=request.get("prompt", "wire ."),
+                           return_tensors="pt", **options)
         outputs = model(**inputs)
         rows = processor.post_process_grounded_object_detection(
             outputs, inputs.input_ids, threshold=0.30, text_threshold=0.25,
@@ -37,7 +41,7 @@ def infer(name, request):
         )]
 
     model = Qwen3VLForConditionalGeneration.from_pretrained(
-        folder, local_files_only=True, use_safetensors=True, dtype=torch.float32
+        folder, local_files_only=True, use_safetensors=True, dtype="auto"
     ).eval()
     image = Image.new("RGB", (96, 96)) if probe else Image.open(
         io.BytesIO(base64.b64decode(request["image"]))

@@ -796,6 +796,7 @@ class InspectionHistoryPage(QWidget):
 
 
 class HardwareDiagnosticsPage(QWidget):
+    engine_checked = Signal(object)
     diagnostics_failed = Signal(str)
     diagnostics_updated = Signal(object, object)
 
@@ -927,7 +928,9 @@ class HardwareDiagnosticsPage(QWidget):
         self.details.setPlainText(
             "Checking CPU, memory, graphics adapter, Tesseract and required AI runtimes…"
         )
-        worker = TaskWorker(lambda: (get_hardware_report(), run_ai_runtime_checks()), self)
+        worker = TaskWorker(
+            lambda: (get_hardware_report(), run_ai_runtime_checks(self.engine_checked.emit)), self
+        )
         self._worker = worker
         worker.succeeded.connect(self._show_report)
         worker.failed.connect(self._show_failure)
@@ -2091,6 +2094,15 @@ class NewInspectionPage(QWidget):
             "background: transparent; color: #475569; font-size: 14px; padding: 8px 18px;"
         )
         upload.addWidget(upload_intro)
+        name_row = QHBoxLayout()
+        name_row.addWidget(QLabel("Inspection name"))
+        name_row.addWidget(self.title_input, 1)
+        self.title_input.show()
+        self.fresh_button = QPushButton("Start new inspection")
+        self.fresh_button.setObjectName("secondary")
+        self.fresh_button.clicked.connect(self.start_fresh)
+        name_row.addWidget(self.fresh_button)
+        upload.addLayout(name_row)
 
         upload_row = QHBoxLayout()
         upload_row.setSpacing(22)
@@ -2401,6 +2413,7 @@ class NewInspectionPage(QWidget):
         self.reference_label.setStyleSheet(muted_style)
         reference_layout.addWidget(self.reference_photo_label)
         reference_layout.addWidget(self.reference_label)
+        self.reference_label.show()
         reference_layout.addStretch(1)
 
         # 6. Processing.
@@ -2744,6 +2757,43 @@ class NewInspectionPage(QWidget):
             return None
         return payload if isinstance(payload, dict) else None
 
+    def _clear_photo_data(self):
+        self.file_list.clear()
+        self.ocr_results_by_image.clear()
+        self.ocr_text_by_image.clear()
+        self.ocr_html_by_image.clear()
+        self.comparison_output_by_image.clear()
+        self.comparison_payload_by_image.clear()
+        self.component_output_by_image.clear()
+        self.component_overlay_by_image.clear()
+        self.component_count_by_image.clear()
+        self.proposals_by_image.clear()
+        self.result_overlay_mode_by_image.clear()
+        self.vision_review_html_by_image.clear()
+        self.vision_review_payload_by_image.clear()
+        self.qc_review_payload_by_image.clear()
+        self.preview_mode = "marked"
+        self.preview_zoom = self.result_zoom = self.wire_preview_zoom = 1.0
+        self.preview_rotation = self.result_rotation = self.wire_preview_rotation = 0
+
+    def start_fresh(self):
+        """Detach the saved inspection without deleting its files or records."""
+        if self._worker is not None or self._mobile_receiver is not None:
+            QMessageBox.information(self, "Inspection busy", "Finish the current task or phone transfer first.")
+            return False
+        self._clear_photo_data()
+        self.active_inspection_id = self.inspection_folder = None
+        self.current_inspection_title = ""
+        self.title_input.clear()
+        self._pending_reference_source = self.reference_path = None
+        self._show_reference_photo(None)
+        self.reference_label.setText("No reference selected")
+        self.upload_status_label.setText("No photographs added yet.")
+        self.show_preview(None)
+        self._focus_blueprint_section("upload")
+        self.info_label.setText("Previous inspections remain available in Saved inspections.")
+        return True
+
     def load_inspection(self, inspection_id: str) -> int:
         """Restore a saved workspace and its locally persisted results into this page."""
         if self._worker is not None and self._worker.isRunning():
@@ -2760,20 +2810,7 @@ class NewInspectionPage(QWidget):
         originals_root = (folder / "originals").resolve()
         photo_rows = list_inspection_photos(inspection_id)
 
-        self.file_list.clear()
-        self.ocr_results_by_image.clear()
-        self.ocr_text_by_image.clear()
-        self.ocr_html_by_image.clear()
-        self.comparison_output_by_image.clear()
-        self.comparison_payload_by_image.clear()
-        self.component_output_by_image.clear()
-        self.component_overlay_by_image.clear()
-        self.component_count_by_image.clear()
-        self.proposals_by_image.clear()
-        self.result_overlay_mode_by_image.clear()
-        self.vision_review_html_by_image.clear()
-        self.vision_review_payload_by_image.clear()
-        self.qc_review_payload_by_image.clear()
+        self._clear_photo_data()
         self.inspection_folder = folder
         self.active_inspection_id = str(inspection_id)
         self.current_inspection_title = str(row.get("title") or "Untitled inspection")
@@ -2893,8 +2930,10 @@ class NewInspectionPage(QWidget):
         self.component_results.clear()
         self.vision_results.clear()
         self._display_qc_review(None, None)
+        self.upload_status_label.setText(f"{loaded} photograph(s) in this inspection.")
         if loaded:
             self.file_list.setCurrentRow(0)
+        self._focus_blueprint_section("preview" if loaded else "upload")
         self._update_photo_state()
         self.info_label.setText(
             f"Resumed inspection: {self.current_inspection_title} · "
@@ -4340,7 +4379,7 @@ class NewInspectionPage(QWidget):
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
         (0, "house", "Home"),
-        (1, "scan-line", "New inspection"),
+        (1, "scan-line", "Inspection tools"),
         (2, "clock-arrow-up", "Saved inspections"),
         (3, "settings", "Settings"),
     ]
@@ -4399,7 +4438,7 @@ class MainWindow(QMainWindow):
 
         self.pages = QStackedWidget()
         self.dashboard_page = DashboardPage(
-            lambda: self.navigate_to(1),
+            self.start_new_inspection,
             lambda: self.navigate_to(2),
             self.open_inspection,
             lambda: self.navigate_to(3),
@@ -4544,10 +4583,15 @@ class MainWindow(QMainWindow):
         telemetry_layout.addStretch(1)
         self.statusBar().addWidget(telemetry, 1)
         self.new_inspection_page.runtime_available = set()
+        self.hardware_page.engine_checked.connect(self._engine_checked)
         self.hardware_page.diagnostics_updated.connect(self._update_telemetry)
         self.hardware_page.diagnostics_failed.connect(self._diagnostics_failed)
         self.navigate_to(0, record_history=False)
         self.hardware_page.refresh()
+
+    def start_new_inspection(self):
+        if self.new_inspection_page.start_fresh():
+            self.navigate_to(1)
 
     def open_inspection(self, inspection_id: str) -> None:
         try:
@@ -4637,7 +4681,18 @@ class MainWindow(QMainWindow):
         page = workspace.blueprint_stack.currentWidget()
         feature = next((button.text().upper() for key, button in workspace.feature_nav_buttons.items()
                         if workspace._blueprint_sections[key] is page), "PROCESSING")
-        self.topbar_title.setText("WORKSPACE  /  NEW INSPECTION  /  " + feature)
+        self.topbar_title.setText("WORKSPACE  /  INSPECTION  /  " + feature)
+
+    @Slot(object)
+    def _engine_checked(self, check):
+        page = self.new_inspection_page
+        if check.available:
+            page.runtime_available.add(check.name)
+        else:
+            page.runtime_available.discard(check.name)
+        if page._worker is None:
+            page._update_photo_state()
+        self.telemetry_engine.setText(f"ENGINE  ·  {len(page.runtime_available)}/3 READY · CHECKING")
 
     def _diagnostics_failed(self, message):
         self.telemetry_engine.setText("ENGINE  ·  CHECK FAILED")

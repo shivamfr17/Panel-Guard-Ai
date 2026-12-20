@@ -408,7 +408,7 @@ def test_main_window_opens_saved_inspection_and_navigates_to_workspace(monkeypat
         window.open_inspection("inspection-42")
         assert opened == ["inspection-42"]
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text().startswith("WORKSPACE  /  NEW INSPECTION")
+        assert window.topbar_title.text().startswith("WORKSPACE  /  INSPECTION")
     finally:
         window.close()
         qapp.processEvents()
@@ -422,7 +422,7 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
     try:
         window.navigate_to(1)
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text().startswith("WORKSPACE  /  NEW INSPECTION")
+        assert window.topbar_title.text().startswith("WORKSPACE  /  INSPECTION")
         assert window.nav_buttons[1].isChecked()
         assert sum(button.isChecked() for button in window.nav_buttons.values()) == 1
 
@@ -1057,3 +1057,30 @@ def test_switching_photos_restores_only_matching_findings(tmp_path, qapp):
         assert "Cut wire" in page.wire_findings_text.toPlainText()
     finally:
         page.close()
+
+
+def test_new_workspace_detaches_saved_inspection_and_keeps_files(monkeypatch, qapp, tmp_path):
+    from desktop.app import main_window as ui
+
+    window = _build_window(monkeypatch, ui)
+    try:
+        page = window.new_inspection_page
+        saved = tmp_path / "old.csv"
+        saved.write_text("label\nW101\n")
+        page.active_inspection_id = "old"
+        page.inspection_folder = tmp_path
+        page.reference_path = saved
+        page.proposals_by_image["old"] = [{"class_name": "wire"}]
+        page.title_input.setText("Old panel")
+        page._focus_blueprint_section("results")
+        window.dashboard_page.on_new_inspection()
+        assert page.inspection_folder is None
+        assert page.active_inspection_id is None
+        assert page.reference_path is None
+        assert page.proposals_by_image == {}
+        assert not page.title_input.text()
+        assert not page.title_input.isHidden()
+        assert page.feature_nav_buttons["upload"].isChecked()
+        assert saved.read_text() == "label\nW101\n"
+    finally:
+        window.close()
