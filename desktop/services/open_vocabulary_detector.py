@@ -204,30 +204,20 @@ def save_proposal_overlay(
     filename_suffix: str = "groundingdino_review",
 ) -> Path:
     """Save a review overlay separately; never modify the original photograph."""
-    try:
-        import cv2
-    except ImportError as exc:
-        raise RuntimeError("OpenCV is required to save the component proposal overlay.") from exc
+    from PIL import Image, ImageDraw, ImageOps
 
-    source = cv2.imread(str(image_path))
-    if source is None:
-        raise ValueError(f"Could not decode image: {image_path}")
+    with Image.open(image_path) as original:
+        source = ImageOps.exif_transpose(original).convert("RGB")
+    draw = ImageDraw.Draw(source)
     for item in proposals:
-        start = (int(item.x1), int(item.y1))
-        end = (int(item.x2), int(item.y2))
-        cv2.rectangle(source, start, end, (35, 110, 210), 2)
-        label = f"{item.display_name} {item.confidence:.2f}"
-        y = max(20, start[1] - 8)
-        cv2.putText(
-            source, label, (start[0], y),
-            cv2.FONT_HERSHEY_SIMPLEX, 0.48, (35, 110, 210), 1, cv2.LINE_AA,
-        )
+        draw.rectangle((item.x1, item.y1, item.x2, item.y2), outline="#dc2626", width=3)
+        draw.text((item.x1, max(0, item.y1 - 15)), f"{item.display_name} {item.confidence:.2f}",
+                  fill="white", stroke_width=2, stroke_fill="#991b1b")
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     safe_suffix = re.sub(r"[^a-z0-9_]+", "_", str(filename_suffix).lower()).strip("_")
     if not safe_suffix:
         raise ValueError("Overlay filename suffix must contain letters, numbers or underscores.")
     output_path = destination / f"{Path(image_path).stem}_{safe_suffix}.png"
-    if not cv2.imwrite(str(output_path), source):
-        raise OSError(f"Could not save annotated image: {output_path}")
+    source.save(output_path, format="PNG")
     return output_path

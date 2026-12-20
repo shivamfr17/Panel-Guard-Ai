@@ -1,0 +1,61 @@
+"""Standalone worker copied into the embedded Windows Python distribution."""
+import base64
+import io
+import json
+from pathlib import Path
+import sys
+
+import torch
+from PIL import Image, ImageOps
+from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor, Qwen3VLForConditionalGeneration
+
+
+@torch.inference_mode()
+def infer(name, request):
+    folder = Path(__file__).parent / name
+    processor = AutoProcessor.from_pretrained(folder, local_files_only=True)
+    probe = request.get("probe", False)
+    if name == "grounding":
+        model = AutoModelForZeroShotObjectDetection.from_pretrained(
+            folder, local_files_only=True, use_safetensors=True
+        ).eval()
+        if probe:
+            image = Image.new("RGB", (96, 96))
+        else:
+            with Image.open(request["path"]) as source:
+                image = ImageOps.exif_transpose(source).convert("RGB")
+        inputs = processor(images=image, text=request.get("prompt", "wire ."), return_tensors="pt")
+        outputs = model(**inputs)
+        rows = processor.post_process_grounded_object_detection(
+            outputs, inputs.input_ids, threshold=0.30, text_threshold=0.25,
+            target_sizes=[(image.height, image.width)]
+        )[0]
+        if probe:
+            return True
+        return [[phrase, score, box] for phrase, score, box in zip(
+            rows["text_labels"], rows["scores"].tolist(), rows["boxes"].tolist()
+        )]
+
+    model = Qwen3VLForConditionalGeneration.from_pretrained(
+        folder, local_files_only=True, use_safetensors=True, dtype=torch.float32
+    ).eval()
+    image = Image.new("RGB", (96, 96)) if probe else Image.open(
+        io.BytesIO(base64.b64decode(request["image"]))
+    ).convert("RGB")
+    image.thumbnail((768, 768))
+    messages = [
+        {"role": "system", "content": [{"type": "text", "text": request.get("system", "Describe the photo.")}]},
+        {"role": "user", "content": [{"type": "image"}, {"type": "text", "text": request.get("prompt", "Describe.")}]},
+    ]
+    prompt = processor.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    inputs = processor(text=[prompt], images=[image], return_tensors="pt")
+    output = model.generate(**inputs, max_new_tokens=1 if probe else 1200, do_sample=False)
+    if probe:
+        return True
+    text = processor.decode(output[0, inputs.input_ids.shape[1]:], skip_special_tokens=True)
+    return text.strip().removeprefix("```json").removesuffix("```").strip()
+
+
+if __name__ == "__main__":
+    result = infer(sys.argv[1], json.load(sys.stdin.buffer))
+    print(json.dumps(result, allow_nan=False))

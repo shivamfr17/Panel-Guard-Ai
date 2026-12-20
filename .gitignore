@@ -25,3 +25,4 @@ models/weights/
 *.safetensors
 .DS_Store
 Thumbs.db
+ai-runtime/

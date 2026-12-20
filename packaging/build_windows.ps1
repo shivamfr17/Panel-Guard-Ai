@@ -10,13 +10,14 @@ function Write-Step([string]$Message) {
 function Invoke-StartupSelfCheck([string]$ExecutablePath, [string]$Label) {
     $token = [guid]::NewGuid().ToString("N")
     $stdoutPath = Join-Path $env:TEMP "PanelGuardAI-$token.stdout.log"
+    $reportPath = Join-Path $env:TEMP "PanelGuardAI-$token.json"
     $stderrPath = Join-Path $env:TEMP "PanelGuardAI-$token.stderr.log"
     $workingDirectory = Split-Path -Parent $ExecutablePath
 
     # A PyInstaller --windowed executable is a GUI-subsystem process. Use
     # Start-Process -Wait -PassThru so this script cannot uninstall/copy files
     # while the application is still loading, and inspect its actual output.
-    $process = Start-Process -FilePath $ExecutablePath -ArgumentList @("--self-check") -WorkingDirectory $workingDirectory -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
+    $process = Start-Process -FilePath $ExecutablePath -ArgumentList @("--self-check", "--json-output", ('"' + $reportPath + '"')) -WorkingDirectory $workingDirectory -Wait -PassThru -RedirectStandardOutput $stdoutPath -RedirectStandardError $stderrPath
 
     $stdout = if (Test-Path -LiteralPath $stdoutPath) {
         Get-Content -LiteralPath $stdoutPath -Raw
@@ -37,7 +38,7 @@ function Invoke-StartupSelfCheck([string]$ExecutablePath, [string]$Label) {
         throw ($Label + " startup self-check wrote an error to stderr:" + [Environment]::NewLine + $stderr)
     }
     try {
-        $report = $stdout | ConvertFrom-Json -ErrorAction Stop
+        $report = Get-Content -LiteralPath $reportPath -Raw -Encoding UTF8 | ConvertFrom-Json -ErrorAction Stop
     } catch {
         $details = $Label + " startup self-check did not return valid diagnostic JSON. Exit code: " + $process.ExitCode + [Environment]::NewLine + "STDOUT:" + [Environment]::NewLine + $stdout + [Environment]::NewLine + "STDERR:" + [Environment]::NewLine + $stderr
         throw $details
@@ -46,7 +47,7 @@ function Invoke-StartupSelfCheck([string]$ExecutablePath, [string]$Label) {
         throw ($Label + " startup self-check reported failure:" + [Environment]::NewLine + $stdout + [Environment]::NewLine + $stderr)
     }
 
-    Remove-Item -LiteralPath $stdoutPath, $stderrPath -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $stdoutPath, $stderrPath, $reportPath -Force -ErrorAction SilentlyContinue
     Write-Host ($Label + " startup self-check passed.") -ForegroundColor Green
     return $report
 }
@@ -112,11 +113,7 @@ if (-not (Test-Path "dist\PanelGuardAI\PanelGuardAI.exe")) {
     throw "Expected application executable was not produced."
 }
 
-Write-Step "Running packaged application startup self-check"
-$packagedExe = (Resolve-Path "dist\PanelGuardAI\PanelGuardAI.exe").Path
-$null = Invoke-StartupSelfCheck -ExecutablePath $packagedExe -Label "Packaged application"
-
-Write-Step "Staging optional Tesseract OCR runtime"
+Write-Step "Staging required Tesseract OCR runtime"
 $tesseractSource = $env:PANEL_GUARD_TESSERACT_DIR
 if ($tesseractSource) {
     $tesseractExe = Join-Path $tesseractSource "tesseract.exe"
@@ -129,10 +126,16 @@ if ($tesseractSource) {
     Copy-Item -Path (Join-Path $tesseractSource "*") -Destination $target -Recurse -Force
     Write-Host "Bundled Tesseract from: $tesseractSource" -ForegroundColor Green
 } else {
-    Write-Warning "Tesseract was not bundled. The desktop app will launch, but OCR requires a separately available Tesseract installation. Set PANEL_GUARD_TESSERACT_DIR to bundle a licensed distribution."
+    throw "Set PANEL_GUARD_TESSERACT_DIR to bundle Tesseract and English data."
 }
 
-Write-Step "Creating the single-file Windows installer"
+Write-Step "Staging private AI runtime and model weights"
+& python scripts/stage_ai.py dist/PanelGuardAI/ai-runtime
+if ($LASTEXITCODE -ne 0) { throw "Private AI staging failed." }
+$packagedExe = (Resolve-Path "dist\PanelGuardAI\PanelGuardAI.exe").Path
+$null = Invoke-StartupSelfCheck -ExecutablePath $packagedExe -Label "Packaged application"
+
+Write-Step "Creating the offline Windows installer"
 New-Item -ItemType Directory -Force -Path "release" | Out-Null
 & $iscc "/DAppVersion=0.1.1" "packaging\PanelGuardAI.iss"
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup compilation failed." }

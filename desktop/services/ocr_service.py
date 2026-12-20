@@ -14,6 +14,8 @@ from pytesseract import Output
 
 def _candidate_tesseract_paths() -> list[str]:
     """Find Tesseract from an explicit setting, PATH, or common install locations."""
+    if getattr(sys, "frozen", False):
+        return [str(Path(sys.executable).resolve().parent / "tesseract" / "tesseract.exe")]
     candidates: list[str] = []
     configured = os.environ.get("TESSERACT_CMD", "").strip().strip('"')
     if configured:
@@ -25,16 +27,6 @@ def _candidate_tesseract_paths() -> list[str]:
         candidates.append(path_candidate)
 
     if os.name == "nt":
-        # When packaged with PyInstaller, optional OCR binaries can live beside
-        # the frozen application inside the bundle's private runtime directory.
-        # PyInstaller onedir places the executable beside its bundle folder;
-        # _MEIPASS may point to an internal subdirectory depending on PyInstaller version.
-        executable_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else None
-        bundle_root = Path(getattr(sys, "_MEIPASS")) if getattr(sys, "_MEIPASS", None) else None
-        for root in (executable_root, bundle_root):
-            if root:
-                candidates.append(str(root / "tesseract" / "tesseract.exe"))
-
         program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
         program_files_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
         local_app_data = os.environ.get("LOCALAPPDATA", "")

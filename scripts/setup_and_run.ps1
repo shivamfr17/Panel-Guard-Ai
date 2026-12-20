@@ -3,36 +3,6 @@ $ErrorActionPreference = "Stop"
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $ProjectRoot
 
-function Update-SourceIfGitCheckout {
-    $gitDirectory = Join-Path $ProjectRoot ".git"
-    if (-not (Test-Path -LiteralPath $gitDirectory)) {
-        Write-Host "Git checkout not detected. Source auto-update skipped; use the latest Windows installer for installed-app updates." -ForegroundColor Yellow
-        return
-    }
-    $git = Get-Command git -ErrorAction SilentlyContinue
-    if (-not $git) {
-        throw "This folder is a Git checkout, but Git is not available in PATH. Install Git for Windows or use the latest Windows installer."
-    }
-
-    $branch = (& $git.Source -C $ProjectRoot branch --show-current 2>$null) -join ""
-    if ($LASTEXITCODE -ne 0 -or $branch -ne "main") {
-        throw "This folder is not on the main branch. Switch to main before updating; no files were changed."
-    }
-    $changes = (& $git.Source -C $ProjectRoot status --porcelain 2>$null) -join "`n"
-    if ($LASTEXITCODE -ne 0) { throw "Could not check local Git changes." }
-    if ($changes.Trim()) {
-        throw "Local files have uncommitted changes. Update stopped safely so your work is not overwritten. Commit or back up your changes, then run the launcher again."
-    }
-
-    Write-Step "Updating Panel Guard AI from GitHub"
-    & $git.Source -C $ProjectRoot fetch origin main
-    if ($LASTEXITCODE -ne 0) { throw "Could not reach GitHub to check for updates. Check your internet connection and retry." }
-    & $git.Source -C $ProjectRoot pull --ff-only origin main
-    if ($LASTEXITCODE -ne 0) { throw "Could not fast-forward to the latest main branch. No local changes were discarded." }
-    $latestCommit = (& $git.Source -C $ProjectRoot log -1 --format=%h 2>$null) -join ""
-    Write-Host "Source is up to date (commit $latestCommit)." -ForegroundColor Green
-}
-
 function Write-Step([string]$Message) {
     Write-Host ""
     Write-Host "== $Message ==" -ForegroundColor Cyan
@@ -84,10 +54,10 @@ function Get-CompatiblePython {
 
 try {
     Write-Host "PANEL GUARD AI - SETUP + LAUNCH" -ForegroundColor Green
-    Write-Host "Core desktop mode works without Tesseract or optional AI model weights."
+    Write-Host "First setup downloads the private AI runtime and models. Allow several GB."
     Write-Host "Project folder: $ProjectRoot"
 
-    Update-SourceIfGitCheckout
+
     $wingetAvailable = [bool](Get-Command winget -ErrorAction SilentlyContinue)
 
     Write-Step "Checking Python 3.11 or newer"
@@ -111,7 +81,7 @@ try {
     Write-Step "Checking Tesseract OCR"
     $tesseractPath = Find-Tesseract
     if (-not $tesseractPath -and $wingetAvailable) {
-        Write-Host "Tesseract is missing. Attempting optional installation..." -ForegroundColor Yellow
+        Write-Host "Tesseract is missing. Attempting automatic installation..." -ForegroundColor Yellow
         winget install --id UB-Mannheim.TesseractOCR -e --accept-package-agreements --accept-source-agreements
         if ($LASTEXITCODE -eq 0) { $tesseractPath = Find-Tesseract }
         else { Write-Host "Tesseract installation did not complete. The desktop app will still launch; OCR can be fixed later." -ForegroundColor Yellow }
@@ -142,11 +112,16 @@ try {
 
     $venvPython = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
 
-    Write-Step "Installing/updating project dependencies"
-    & $venvPython -m pip install --upgrade pip
-    if ($LASTEXITCODE -ne 0) { throw "pip upgrade failed." }
-    & $venvPython -m pip install --upgrade -r (Join-Path $ProjectRoot "requirements.txt")
-    if ($LASTEXITCODE -ne 0) { throw "Project dependency installation failed." }
+    $stamp = Join-Path $ProjectRoot ".venv\panelguard-requirements.txt"
+    $requirements = (Get-FileHash "requirements.txt").Hash
+    if (!(Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -ne $requirements) {
+        & $venvPython -m pip install -r requirements.txt
+        if ($LASTEXITCODE -ne 0) { throw "Project dependency installation failed." }
+        Set-Content $stamp $requirements
+    }
+    Write-Step "Preparing private AI libraries and models"
+    & $venvPython scripts/stage_ai.py ai-runtime
+    if ($LASTEXITCODE -ne 0) { throw "AI setup incomplete. Reconnect and rerun the launcher to resume." }
 
     Write-Step "Launching Panel Guard AI"
     & $venvPython -m desktop.app

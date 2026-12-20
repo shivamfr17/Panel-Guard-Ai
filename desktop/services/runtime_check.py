@@ -237,9 +237,14 @@ def check_ollama_runtime(timeout_seconds: float = 2.0) -> RuntimeCheck:
 
 
 def run_ai_runtime_checks() -> list[RuntimeCheck]:
-    return [
-        check_tesseract_runtime(),
-        check_yolo_runtime(),
-        check_groundingdino_runtime(),
-        check_ollama_runtime(),
-    ]
+    from desktop.services.local_ai import run_model
+
+    checks = [check_tesseract_runtime()]
+    for key, name in (("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL 2B")):
+        try:
+            if run_model(key, {"probe": True}, timeout=240) is not True:
+                raise RuntimeError("Model did not complete its startup test.")
+            checks.append(RuntimeCheck(name, True, True, "READY", ["Local image inference passed."]))
+        except RuntimeError as exc:
+            checks.append(RuntimeCheck(name, False, False, "CHECK FAILED", [str(exc)]))
+    return checks

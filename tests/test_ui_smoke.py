@@ -14,6 +14,7 @@ def qapp():
 def _build_window(monkeypatch, main_window):
     monkeypatch.setattr(main_window, "initialize_database", lambda: None)
     monkeypatch.setattr(main_window, "list_inspections", lambda limit=100: [])
+    monkeypatch.setattr(main_window.HardwareDiagnosticsPage, "refresh", lambda self: None)
     return main_window.MainWindow()
 
 
@@ -33,7 +34,7 @@ def test_workspace_pages_fit_viewport_without_horizontal_scrolling(monkeypatch, 
         inspection_page = window.pages.widget(1)
         assert isinstance(inspection_page, main_window.NewInspectionPage)
         assert isinstance(inspection_page.blueprint_stack, main_window.QStackedWidget)
-        assert inspection_page.blueprint_stack.count() == 9
+        assert inspection_page.blueprint_stack.count() == 11
         assert inspection_page.width() <= window.pages.width() + 1
 
         for index in (0, 2, 3):
@@ -104,34 +105,29 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
             not page.feature_tabs.tabIcon(index).isNull()
             for index in range(page.feature_tabs.count())
         )
-        assert len(window.dashboard_page.home_tiles) == 3
-        assert "New inspection" in window.dashboard_page.home_tiles[0].text()
-        assert "Inspection history" in window.dashboard_page.home_tiles[1].text()
-        assert "Settings" in window.dashboard_page.home_tiles[2].text()
-        assert all(tile.title_label.text() == tile.text() for tile in window.dashboard_page.home_tiles)
-        assert all(tile.description_label.wordWrap() for tile in window.dashboard_page.home_tiles)
-        assert all(not tile.icon_label.pixmap().isNull() for tile in window.dashboard_page.home_tiles)
-        assert all(tile.text_column.objectName() == "home_tile_text_column" for tile in window.dashboard_page.home_tiles)
-        assert all(
-            tile.sizePolicy().verticalPolicy() == main_window.QSizePolicy.Policy.Fixed
-            for tile in window.dashboard_page.home_tiles
-        )
-        assert len(window.dashboard_page.home_workflow_steps) == 4
-        assert [step.text() for step in window.dashboard_page.home_workflow_steps] == [
-            "Upload photograph", "Read visible labels",
-            "Compare CSV reference", "Review and export",
-        ]
-        assert window.dashboard_page.home_workflow_panel.height() == 154
-        assert page.add_button.icon().isNull()
-        assert page.phone_button.icon().isNull()
-        assert page.component_button.text() == "Detect components (YOLO first)"
+        home = window.dashboard_page
+        assert home.recent_table.columnCount() == 6
+        assert home.recent_table.item(0, 0).text() == "No inspections saved yet"
+        assert home.workflow_toggle.isChecked()
+        home.workflow_toggle.click()
+        assert home.workflow_guide.isHidden()
+        for key, button in page.feature_nav_buttons.items():
+            button.click()
+            assert page.blueprint_stack.currentWidget() is page._blueprint_sections[key]
+            assert button.isChecked()
+        page.feature_nav_buttons["vision"].click()
+        assert page._blueprint_sections["vision"].isAncestorOf(page.vision_button)
+        assert page._blueprint_sections["vision"].isAncestorOf(page.vision_results)
+        assert not page.add_button.icon().isNull()
+        assert not page.phone_button.icon().isNull()
+        assert page.component_button.text() == "Detect components"
         assert page.component_button.parentWidget() is page._blueprint_sections["defects"]
         assert page.ocr_button.text() == "Read text (OCR)"
         assert page.ocr_button.parentWidget().objectName() == "preview_ocr_card"
         assert page.blueprint_compare_button.parentWidget().objectName() == "preview_ocr_card"
         assert page.preview_photo_selector.objectName() == "preview_photo_selector"
-        assert page.reference_photo_button.text() == "Upload photo"
-        assert page.reference_button.text() == "Upload CSV file"
+        assert page.reference_photo_button.text() == "Reference photo (optional)"
+        assert page.reference_button.text() == "Upload CSV or Excel"
         assert page.export_pdf_button.text() == "Make a PDF report"
 
         window.toggle_sidebar()
@@ -230,21 +226,21 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert "0F172A" in window.styleSheet()
         assert "0D9488" in window.styleSheet()
         assert "font-size: 10pt" in window.styleSheet()
-        assert "font-size: 19pt" in window.styleSheet()
+        assert "font-size: 23pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
 
         page = window.new_inspection_page
         assert page.phone_button.text().splitlines() == ["Send from phone", "Scan a QR code", "Same Wi-Fi network"]
-        assert page.reference_photo_button.text() == "Upload photo"
+        assert page.reference_photo_button.text() == "Reference photo (optional)"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
         assert isinstance(page.blueprint_stack, main_window.QStackedWidget)
-        assert page.blueprint_stack.count() == 9
+        assert page.blueprint_stack.count() == 11
         assert page.blueprint_scroll is None
         assert page.workflow_scroll.isHidden()
         assert set(page._blueprint_sections) == {
             "upload", "preview", "defects", "defect_details", "reference",
-            "processing", "results", "text_values", "report",
+            "processing", "results", "text_values", "report", "vision", "quality",
         }
         assert set(page._section_widgets) == set(range(9))
         assert set(page.workflow_buttons) == {
@@ -276,7 +272,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert page.advanced_tools.currentIndex() == 0
         page.advanced_tools.setCurrentIndex(2)
         assert page.feature_tabs.currentIndex() == 5
-        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["text_values"]
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["vision"]
         assert page.advanced_tools.currentIndex() == 0
 
         assert [page.feature_tabs.tabText(i) for i in range(9)] == [
@@ -294,7 +290,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert not page.qc_mark_reviewed_button.isEnabled()
         assert not page.qc_reopen_button.isEnabled()
         assert page.qc_review_table.columnCount() == 4
-        assert page.component_button.text() == "Detect components (YOLO first)"
+        assert page.component_button.text() == "Detect components"
         assert "Qwen3-VL" in page.vision_button.text()
         assert not page.vision_observation_selector.isEnabled()
         assert not page.vision_confirm_button.isEnabled()
@@ -306,7 +302,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert page.marked_preview_button.isCheckable()
 
         page._focus_blueprint_section("defects")
-        page._navigate_blueprint_page("defects", -1)
+        page.feature_nav_buttons["preview"].click()
         assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
     finally:
         window.close()
@@ -1033,5 +1029,31 @@ def test_new_inspection_removes_only_empty_folder_when_database_creation_fails(
         assert page.inspection_folder is None
         assert not folder.exists()
         assert messages and "database is locked" in messages[0]
+    finally:
+        page.close()
+
+
+def test_switching_photos_restores_only_matching_findings(tmp_path, qapp):
+    from PIL import Image
+    from desktop.app import main_window as ui
+
+    page = ui.NewInspectionPage()
+    try:
+        for name in ("one.png", "two.png"):
+            path = tmp_path / name
+            Image.new("RGB", (200, 200)).save(path)
+            item = ui.QListWidgetItem(name)
+            item.setData(ui.Qt.ItemDataRole.UserRole, str(path))
+            page.file_list.addItem(item)
+        page.proposals_by_image[str(tmp_path / "one.png")] = [
+            {"display_name": "Cut wire", "class_name": "cut_wire", "confidence": 0.9}
+        ]
+        page.file_list.setCurrentRow(0)
+        assert "Cut wire" in page.wire_findings_text.toPlainText()
+        page.file_list.setCurrentRow(1)
+        assert "No component scan" in page.wire_findings_text.toPlainText()
+        assert page.wire_findings_table.rowCount() == 0
+        page.file_list.setCurrentRow(0)
+        assert "Cut wire" in page.wire_findings_text.toPlainText()
     finally:
         page.close()
