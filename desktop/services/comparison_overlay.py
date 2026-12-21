@@ -37,11 +37,10 @@ def create_comparison_overlay(
     if not isinstance(words, list):
         raise ValueError("Saved OCR data does not contain word boxes.")
 
-    matched_lines = {
-        normalize_label(line)
+    matched_labels = {
+        normalize_label(row.get("expected_label", ""))
         for row in comparison_report.get("results", [])
         if isinstance(row, dict) and row.get("status") == "MATCHED"
-        for line in (row.get("ocr_lines") or [])
     }
     grouped: dict[tuple, list[dict]] = {}
     for word in words:
@@ -61,7 +60,15 @@ def create_comparison_overlay(
         font = ImageFont.load_default()
 
     counts = {"matched": 0, "unmatched": 0, "uncertain": 0}
-    for line_words in grouped.values():
+    # A matching label must not turn unrelated neighbouring words green.
+    regions = []
+    for group in grouped.values():
+        whole = normalize_label(" ".join(str(w["text"]) for w in group))
+        if whole in matched_labels:
+            regions.append(group)
+        else:
+            regions.extend([word] for word in group)
+    for line_words in regions:
         line_text = "".join(str(word.get("text", "")).strip() for word in line_words)
         confidence_values = []
         for word in line_words:
@@ -73,7 +80,7 @@ def create_comparison_overlay(
         key = normalize_label(line_text)
         if average is None or average < uncertain_below:
             color, label, counter = ORANGE, "REVIEW", "uncertain"
-        elif key in matched_lines:
+        elif key in matched_labels:
             color, label, counter = GREEN, "MATCHED", "matched"
         else:
             color, label, counter = RED, "NOT IN LIST", "unmatched"

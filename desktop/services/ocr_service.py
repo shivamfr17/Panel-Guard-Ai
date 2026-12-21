@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -203,7 +204,6 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     output_stem = source.stem
     annotated_path = output / f"{output_stem}_ocr_annotated.png"
     json_path = output / f"{output_stem}_ocr.json"
-    annotated.save(annotated_path, format="PNG")
 
     lines = []
     previous_key = None
@@ -232,7 +232,26 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
             "Text extraction does not verify wire connectivity, continuity or electrical safety.",
         ],
     }
-    json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    # Generate both files before replacing a successful scan. Keep the old
+    # annotation recoverable until the JSON (the source of truth) is committed.
+    with tempfile.TemporaryDirectory(dir=output) as temp:
+        staging = Path(temp)
+        preview = staging / "preview.png"
+        result = staging / "scan.json"
+        backup = staging / "previous.png"
+        annotated.save(preview, format="PNG")
+        result.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        if annotated_path.exists():
+            shutil.copyfile(annotated_path, backup)
+        preview.replace(annotated_path)
+        try:
+            result.replace(json_path)
+        except OSError:
+            if backup.exists():
+                backup.replace(annotated_path)
+            else:
+                annotated_path.unlink(missing_ok=True)
+            raise
     return {
         "text": extracted_text,
         "word_count": len(words),

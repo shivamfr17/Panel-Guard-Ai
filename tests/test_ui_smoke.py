@@ -1124,11 +1124,19 @@ def test_tool_navigation_and_label_evidence(monkeypatch, qapp, tmp_path):
         assert page.label_table.isVisible()
         assert page.label_table.item(0, 1).text() == "K1"
         assert not page.label_table.cellWidget(0, 0).pixmap().isNull()
+        page.label_search.setText("k1")
+        assert page.label_count.text() == "1 of 1"
+        page.label_confidence.setCurrentIndex(1)
+        assert page.label_table.isRowHidden(0)
+        page.label_confidence.setCurrentIndex(0)
+        page.label_search.setText("k2")
+        assert page.label_count.text() == "No matches"
         window.back_button.click()
         assert page.preview_scroll.isVisible()
         scan.write_text('{"scan_mode":"panel-labels-v1","words":[]}')
         page.tool_actions["labels"].trigger()
         assert page.label_table.isHidden()
+        assert page.label_filters.isHidden()
         assert "No clear labels" in page.preview_ocr_text.text()
         window.go_back()
         assert page._current_tool == "preview"
@@ -1139,3 +1147,44 @@ def test_tool_navigation_and_label_evidence(monkeypatch, qapp, tmp_path):
     finally:
         window.close()
         qapp.processEvents()
+
+
+def test_saved_comparison_preserves_unchanged_review(monkeypatch, qapp, tmp_path):
+    import json
+    from PIL import Image
+    from desktop.app import main_window as ui
+
+    monkeypatch.setattr(ui, "list_qc_finding_reviews", lambda *_: [])
+    page = ui.NewInspectionPage()
+    try:
+        page.inspection_folder = tmp_path
+        results = tmp_path / "results"
+        results.mkdir()
+        photo = tmp_path / "Panel 1.png"
+        Image.new("RGB", (300, 150), "white").save(photo)
+        scan = results / "Panel 1_ocr.json"
+        scan.write_text(json.dumps({"words": [
+            {"text": "K1", "confidence": 97, "box": {"x": 40, "y": 30, "width": 32, "height": 20}}
+        ]}))
+        reference = tmp_path / "approved.csv"
+        reference.write_text("expected_label\nK1\n")
+        page.reference_path, _ = ui.import_reference_document(reference, tmp_path)
+        page.ocr_results_by_image[str(photo)] = scan
+        item = ui.QListWidgetItem(photo.name)
+        item.setData(ui.Qt.ItemDataRole.UserRole, str(photo))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentItem(item)
+        monkeypatch.setattr(page, "_start_background_task",
+                            lambda task, button, busy, normal, success, failure: success(task()))
+        page.compare_reference()
+        assert page._current_tool == "results"
+        review = results / "Panel 1_qc_review.json"
+        review.write_text("{}")
+        page.compare_reference()
+        assert review.is_file()
+        page.reference_path.write_text("expected_label\nK2\n")
+        with pytest.raises(ValueError, match="changed"):
+            page.compare_reference()
+        assert review.is_file()
+    finally:
+        page.close()

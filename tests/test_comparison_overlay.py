@@ -43,3 +43,27 @@ def test_comparison_overlay_rejects_missing_source_or_ocr(tmp_path):
         assert "missing" in str(exc).lower()
     else:
         raise AssertionError("Expected missing inputs to be rejected")
+
+
+def test_mixed_line_keeps_distinct_labels_and_boxes(tmp_path):
+    from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
+
+    photo = tmp_path / "Panel É 1.png"
+    Image.new("RGB", (320, 180), "white").save(photo)
+    scan = tmp_path / "Panel É 1_ocr.json"
+    scan.write_text(json.dumps({"words": [
+        {"text": label, "line": line, "confidence": 96,
+         "box": {"x": x, "y": 50 * line, "width": 45, "height": 16}}
+        for label, line, x in [("TB-1", 1, 10), ("TB+1", 1, 155), ("TB-1", 2, 10)]
+    ]}))
+    ref = tmp_path / "reference.csv"
+    ref.write_text("expected_label\nTB-1\nTB\n1\nTB-10\n")
+    report = compare_ocr_to_reference(scan, ref)
+    assert report["summary"]["matched_count"] == 1
+    assert report["extra_readings"] == ["TB+1"]
+    assert [d["box"]["width"] for d in report["results"][0]["ocr_line_details"]] == [45, 45]
+    assert save_comparison_report(report, tmp_path).name == "Panel É 1_ocr_reference_comparison.json"
+    path = create_comparison_overlay(photo, scan, report, tmp_path / "overlay.png")
+    with Image.open(path) as image:
+        assert image.getpixel((10, 50)) == GREEN
+        assert image.getpixel((155, 50)) == RED

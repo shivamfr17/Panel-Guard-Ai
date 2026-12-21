@@ -2078,11 +2078,17 @@ class NewInspectionPage(QWidget):
             page_layout.addLayout(content, 1)
 
             if key == "reference":
-                self.reference_run_button = QPushButton("Compare with reference")
+                self.reference_run_button = QPushButton("Scan and compare all")
                 self.reference_run_button.setObjectName("primary")
                 self.reference_run_button.setEnabled(False)
                 self.reference_run_button.clicked.connect(self._start_blueprint_reference_check)
-                page_layout.addWidget(self.reference_run_button, 0, Qt.AlignmentFlag.AlignRight)
+                actions = QHBoxLayout()
+                actions.addStretch()
+                self.compare_button.setText("Compare saved scan")
+                self.compare_button.setToolTip("Use the selected photo’s saved labels without scanning again.")
+                actions.addWidget(self.compare_button)
+                actions.addWidget(self.reference_run_button)
+                page_layout.addLayout(actions)
             self.blueprint_stack.addWidget(page)
             self._blueprint_sections[key] = page
             return content
@@ -2260,6 +2266,23 @@ class NewInspectionPage(QWidget):
         self.preview_ocr_text.setObjectName("muted")
         labels.addWidget(self.preview_ocr_text)
         labels.setAlignment(Qt.AlignmentFlag.AlignTop)
+        self.label_filters = QWidget()
+        filters = QHBoxLayout(self.label_filters)
+        filters.setContentsMargins(0, 0, 0, 0)
+        self.label_search = QLineEdit()
+        self.label_search.setPlaceholderText("Find a label, e.g. W101")
+        self.label_search.setClearButtonEnabled(True)
+        self.label_search.setAccessibleName("Search scanned labels")
+        self.label_confidence = QComboBox()
+        self.label_confidence.addItems(["All readings", "Below 90% confidence"])
+        self.label_count = QLabel()
+        filters.addWidget(self.label_search, 1)
+        filters.addWidget(self.label_confidence)
+        filters.addWidget(self.label_count)
+        labels.addWidget(self.label_filters)
+        self.label_filters.hide()
+        self.label_search.textChanged.connect(self._filter_scanned_labels)
+        self.label_confidence.currentIndexChanged.connect(self._filter_scanned_labels)
         self.label_table = QTableWidget(0, 3)
         self.label_table.setHorizontalHeaderLabels(["Photo detail", "Reading", "OCR confidence"])
         self.label_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -2341,39 +2364,39 @@ class NewInspectionPage(QWidget):
         detail_layout.addWidget(self.wire_findings_text, 1)
 
         # 5. Reference inspection.
-        reference_layout = add_section("reference", "Reference inspection")
-        reference_row = QHBoxLayout()
-        reference_row.setSpacing(36)
-        reference_row.addStretch(1)
-        self.reference_photo_button.setText("Reference photo (optional)")
-        self.reference_photo_button.setIcon(QIcon())
-        self.reference_photo_button.setStyleSheet(tile_style)
-        self.reference_photo_button.setMinimumSize(240, 185)
-        self.reference_photo_button.setMaximumSize(360, 235)
-        self.reference_photo_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
+        reference_layout = add_section("reference", "Reference comparison")
         self.reference_button.setText("Upload CSV or Excel")
-        self.reference_button.setIcon(QIcon())
-        self.reference_button.setStyleSheet(tile_style)
-        self.reference_button.setMinimumSize(240, 185)
-        self.reference_button.setMaximumSize(360, 235)
-        self.reference_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        reference_row.addWidget(self.reference_photo_button, 1)
-        reference_row.addWidget(self.reference_button, 1)
-        reference_row.addStretch(1)
-        reference_layout.addStretch(1)
-        reference_layout.addLayout(reference_row)
-        self.reference_photo_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.reference_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        self.reference_photo_label.setStyleSheet(muted_style)
-        self.reference_label.setStyleSheet(muted_style)
-        reference_layout.addWidget(self.reference_photo_label)
-        reference_layout.addWidget(self.reference_label)
+        self.reference_photo_button.setText("Reference photo (optional)")
+        set_button_icon(self.compare_button, "file-search", 16, "#334155")
+        for button, icon, status, hint in (
+            (self.reference_button, "file-spreadsheet", self.reference_label,
+             "Use a file with an expected_label column to check scanned labels."),
+            (self.reference_photo_button, "image-plus", self.reference_photo_label,
+             "Use a reference photo for manual review only."),
+        ):
+            row = QHBoxLayout()
+            row.setSpacing(16)
+            set_button_icon(button, icon, 18, "#334155")
+            button.setMinimumWidth(245)
+            status.setWordWrap(True)
+            status.setTextFormat(Qt.TextFormat.PlainText)
+            status.setStyleSheet(muted_style)
+            row.addWidget(button)
+            row.addWidget(status, 1)
+            reference_layout.addLayout(row)
+            description = QLabel(hint)
+            description.setWordWrap(True)
+            description.setStyleSheet(muted_style)
+            reference_layout.addWidget(description)
         self.reference_label.show()
+        self.reference_photo_preview.setMinimumHeight(90)
+        self.reference_photo_preview.hide()
+        reference_layout.addWidget(self.reference_photo_preview)
         reference_layout.addStretch(1)
+        guide = QLabel("Compare the selected photo’s saved labels, or scan every photo again and replace its readings.")
+        guide.setWordWrap(True)
+        guide.setStyleSheet(muted_style)
+        reference_layout.addWidget(guide)
 
         # 6. Processing.
         processing_layout = add_section("processing", "Processing")
@@ -2595,6 +2618,7 @@ class NewInspectionPage(QWidget):
     def _show_reference_photo(self, path: Path | None) -> None:
         self.reference_photo_path = Path(path) if path is not None else None
         if self.reference_photo_path is None or not self.reference_photo_path.is_file():
+            self.reference_photo_preview.hide()
             self.reference_photo_label.setText("No reference photograph uploaded.")
             self.reference_photo_preview.setPixmap(QPixmap())
             self.reference_photo_preview.setText("Reference photograph preview")
@@ -2602,7 +2626,10 @@ class NewInspectionPage(QWidget):
         self.reference_photo_label.setText(
             f"Saved reference photograph: {self.reference_photo_path.name}"
         )
-        pixmap = QPixmap(str(self.reference_photo_path))
+        self.reference_photo_preview.show()
+        reader = QImageReader(str(self.reference_photo_path))
+        reader.setAutoTransform(True)
+        pixmap = QPixmap.fromImage(reader.read())
         if pixmap.isNull():
             self.reference_photo_preview.setPixmap(QPixmap())
             self.reference_photo_preview.setText("Reference preview unavailable")
@@ -2610,7 +2637,7 @@ class NewInspectionPage(QWidget):
         self.reference_photo_preview.setText("")
         self.reference_photo_preview.setPixmap(
             pixmap.scaled(
-                560, 180, Qt.AspectRatioMode.KeepAspectRatio,
+                420, 128, Qt.AspectRatioMode.KeepAspectRatio,
                 Qt.TransformationMode.SmoothTransformation,
             )
         )
@@ -3678,6 +3705,9 @@ class NewInspectionPage(QWidget):
                 image_key = str(item["image_path"])
                 ocr_result = item.get("ocr")
                 if ocr_result is None:
+                    if item.get("previous_scan_kept"):
+                        continue
+                    self.result_overlay_mode_by_image.pop(image_key, None)
                     self._invalidate_vision_review(image_key)
                     self.ocr_results_by_image.pop(image_key, None)
                     self.ocr_text_by_image.pop(image_key, None)
@@ -3761,12 +3791,15 @@ class NewInspectionPage(QWidget):
                 "Full inspection did not complete. Previously saved results were kept."
             )
 
-        self._start_background_task(
-            lambda progress: run_batch_inspection(
+        def run(progress):
+            self._verify_reference(reference_path, output_dir.parent)
+            return run_batch_inspection(
                 image_paths, output_dir, reference_path=reference_path,
                 progress_callback=progress,
-            ),
-            self.full_batch_button, "Processing inspection…",
+            )
+
+        self._start_background_task(
+            run, self.full_batch_button, "Processing inspection…",
             "Process entire inspection", on_success, on_failure,
             pass_progress=True,
         )
@@ -3951,13 +3984,19 @@ class NewInspectionPage(QWidget):
         if not path:
             return
         try:
-            labels = load_reference_labels(path)
             if self.inspection_folder is not None:
                 saved_path, metadata = import_reference_document(path, self.inspection_folder)
+                if self.reference_path == saved_path and all(
+                    report.get("reference_sha256") == metadata["sha256"]
+                    for report in self.comparison_payload_by_image.values()
+                ):
+                    self.info_label.setText("This reference is already selected. Existing results were kept.")
+                    return
                 self.reference_path = saved_path
                 self._pending_reference_source = None
                 label_count = metadata["label_count"]
             else:
+                labels = load_reference_labels(path)
                 self.reference_path = path
                 self._pending_reference_source = path
                 label_count = len(labels)
@@ -3982,7 +4021,7 @@ class NewInspectionPage(QWidget):
             "A verified copy is kept with this inspection."
         )
         self.comparison_results.setPlainText(
-            "Reference saved. Read text from a photo, then choose Compare labels."
+            "Choose Compare saved scan for this photo or Scan and compare all."
         )
         current_item = self.file_list.currentItem()
         if current_item is not None:
@@ -4003,13 +4042,21 @@ class NewInspectionPage(QWidget):
                 self, "Read text first", "Choose Scan labels on the selected photo before comparing."
             )
             return
-        try:
-            report = compare_ocr_to_reference(ocr_json, self.reference_path)
-            report_path = save_comparison_report(report, self.inspection_folder / "results")
-            overlay_path = self.inspection_folder / "results" / f"{Path(image_key).stem}_comparison_overlay.png"
+        reference = self.reference_path
+        results = self.inspection_folder / "results"
+
+        def compare():
+            self._verify_reference(reference, results.parent)
+            report = compare_ocr_to_reference(ocr_json, reference)
+            overlay_path = results / f"{Path(image_key).stem}_comparison_overlay.png"
             create_comparison_overlay(image_key, ocr_json, report, overlay_path)
-            self._invalidate_saved_review(image_key)
-            self._invalidate_vision_review(image_key)
+            return report, save_comparison_report(report, results)
+
+        def on_success(result):
+            report, report_path = result
+            if report != self.comparison_payload_by_image.get(image_key):
+                self._invalidate_saved_review(image_key)
+                self._invalidate_vision_review(image_key)
             html = render_comparison_result_html(report, report_path, ocr_json)
             self.comparison_output_by_image[image_key] = html
             self.comparison_payload_by_image[image_key] = report
@@ -4019,11 +4066,20 @@ class NewInspectionPage(QWidget):
             if self._current_image_key() == image_key:
                 self.preview_mode = "marked"
                 self.show_preview(item)
-                self._display_qc_review(image_key, None)
             self._focus_section(7)
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
-        except (RuntimeError, OSError, ValueError) as exc:
-            QMessageBox.warning(self, "Comparison could not run", str(exc))
+
+        self._start_background_task(
+            compare, self.compare_button, "Comparing…", "Compare saved scan", on_success,
+            lambda message: QMessageBox.warning(self, "Comparison could not run", message),
+        )
+
+    @staticmethod
+    def _verify_reference(reference, folder):
+        if reference is not None and Path(reference).parent == folder / "references":
+            verified = load_reference_document(folder)
+            if not verified or verified[0] != Path(reference):
+                raise ValueError("Reference verification failed. Choose the approved file again.")
 
     @staticmethod
     def _html_body_fragment(document: str) -> str:
@@ -4059,6 +4115,9 @@ class NewInspectionPage(QWidget):
                 + "<br>Labels needing review: " + str(review)
                 + "<br>OCR lines not in the reference: " + str(unmatched) + "</p>"
             )
+            if comparison.get("extra_readings"):
+                extras = ", ".join(str(value) for value in comparison["extra_readings"])
+                parts.append("<p>Readings outside the reference list: " + escape(extras) + "</p>")
             for finding in comparison.get("results", []):
                 label = escape(str(finding.get("expected_label", "—")))
                 status = escape(str(finding.get("status", "—")))
@@ -4186,10 +4245,10 @@ class NewInspectionPage(QWidget):
         if comparison:
             matched = int(summary.get("matched_count", 0) or 0)
             expected = int(summary.get("expected_count", 0) or 0)
-            extra = int(summary.get("unmatched_ocr_line_count", 0) or 0)
+            extra = int(summary.get("extra_reading_count", summary.get("unmatched_ocr_line_count", 0)) or 0)
             review = int(summary.get("review_count", 0) or 0)
             self.result_match_metric.update_value(f"{matched}/{expected}", "Reference labels matched")
-            self.result_mismatch_metric.update_value(str(extra), "Extra OCR lines to check")
+            self.result_mismatch_metric.update_value(str(extra), "Extra readings to check")
             self.result_review_metric.update_value(str(review), "Expected labels needing review")
         else:
             self.result_match_metric.update_value("—", "Run a reference comparison")
@@ -4264,7 +4323,21 @@ class NewInspectionPage(QWidget):
         if current is not None:
             self.show_preview(current)
 
+    def _filter_scanned_labels(self):
+        query = self.label_search.text().strip().casefold()
+        low_only = self.label_confidence.currentIndex() == 1
+        count = self.label_table.rowCount()
+        visible = 0
+        for row in range(count):
+            text = self.label_table.item(row, 1).text()
+            confidence = self.label_table.item(row, 2).data(Qt.ItemDataRole.UserRole)
+            show = query in text.casefold() and (not low_only or confidence < 90)
+            self.label_table.setRowHidden(row, not show)
+            visible += int(show)
+        self.label_count.setText(f"{visible} of {count}" if visible else "No matches")
+
     def _display_scanned_labels(self, image_key):
+        self.label_filters.hide()
         self.label_table.setRowCount(0)
         self.label_table.hide()
         self.preview_ocr_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -4317,10 +4390,16 @@ class NewInspectionPage(QWidget):
             for column, value in ((1, text), (2, f"{confidence:.0f}%")):
                 cell = QTableWidgetItem(value)
                 cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if column == 2:
+                    cell.setData(Qt.ItemDataRole.UserRole, confidence)
                 self.label_table.setItem(row, column, cell)
 
         if self.label_table.rowCount():
             self.preview_ocr_text.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            self.label_search.clear()
+            self.label_confidence.setCurrentIndex(0)
+            self._filter_scanned_labels()
+            self.label_filters.show()
             self.label_table.show()
         else:
             self.preview_ocr_text.setText("No readings could be verified against this image. Scan again.")
@@ -4364,6 +4443,7 @@ class NewInspectionPage(QWidget):
             self.original_preview_button.hide()
             self.label_table.setRowCount(0)
             self.label_table.hide()
+            self.label_filters.hide()
             self.preview.setPixmap(QPixmap())
             self.preview.setText("Choose photos from the upload screen to begin.")
             self.preview.setMinimumSize(0, 220)

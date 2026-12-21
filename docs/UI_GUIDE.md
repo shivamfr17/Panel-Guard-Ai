@@ -10,13 +10,13 @@ Use **Choose tool** to open any inspection page. The top-left back arrow returns
 
 ## Read labels
 
-Select **Scan labels** in Photo preview. **Scanned labels** opens after processing. It pairs each reading with a crop of its source and an OCR confidence score. Verify readings against the original. Scores are estimates, and the filter can omit real markings. If no clear labels are found, import a sharper close-up with even lighting. Older saved scans need a fresh scan to use the new filter. Rescanning replaces that photo’s OCR and clears dependent comparisons and reviews.
+Select **Scan labels** in Photo preview. **Scanned labels** opens after processing. It pairs each reading with a crop of its source and an OCR confidence score. Search for a label or select **Below 90% confidence** to prioritize readings for review. Switching photos clears both filters. Verify readings against the original. Scores are estimates, and the filter can omit real markings. If no clear labels are found, import a sharper close-up with even lighting. Older saved scans need a fresh scan to use the new filter. Rescanning replaces that photo’s OCR and clears dependent comparisons and reviews.
 
 ## Review and export
 
 - **Components** draws candidate boxes. **Wire findings** lists wire-related candidates for human review.
 - **Visual AI** provides local observations. **Quality review** lets you review OCR and comparison findings.
-- **Reference comparison** checks labels against CSV or Excel data. A reference photo is for manual review.
+- **Reference comparison** checks labels against CSV or Excel data. **Compare saved scan** uses only the selected photo without rerunning OCR. **Scan and compare all** refreshes the entire inspection. If a scan fails, check the warning before using retained results. A reference photo is for manual review.
 - **Results** displays the annotated image. **Text values** shows the readings and comparison details.
 - **Export report** saves a PDF or JSON report.
 

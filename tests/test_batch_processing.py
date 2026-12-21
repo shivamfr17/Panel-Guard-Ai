@@ -262,3 +262,20 @@ def test_full_batch_removes_stale_overlay_even_when_ocr_fails(tmp_path):
     assert batch["summary"]["ocr_failure_count"] == 1
     assert not stale.exists()
     assert not stale_vision.exists()
+
+
+def test_batch_preserves_previous_scan_after_failure(tmp_path):
+    from desktop.services.batch_processing import run_batch_inspection
+
+    for name in ("panel_ocr.json", "panel_comparison_overlay.png", "panel_qc_review.json"):
+        (tmp_path / name).write_bytes(b"{}")
+
+    def fail(*_):
+        raise RuntimeError("engine unavailable")
+
+    batch = run_batch_inspection([tmp_path / "panel.jpg"], tmp_path, ocr_runner=fail)
+    assert batch["summary"]["ocr_success_count"] == 0
+    assert batch["results"][0]["previous_scan_kept"]
+    assert batch["results"][0]["ocr"] is None
+    for name in ("panel_ocr.json", "panel_comparison_overlay.png", "panel_qc_review.json"):
+        assert (tmp_path / name).read_bytes() == b"{}"

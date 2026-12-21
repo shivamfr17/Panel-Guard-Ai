@@ -104,17 +104,17 @@ def _ocr_lines(payload: dict) -> list[str]:
     return [line.strip() for line in str(text).splitlines() if line.strip()]
 
 
-def _ocr_line_details(payload: dict) -> list[dict]:
+def _ocr_line_details(payload: dict, *, individual=False) -> list[dict]:
     """Group OCR words into display lines with image pixel bounds."""
     words = payload.get("words")
     if not isinstance(words, list):
         return []
     grouped: dict[tuple, list[dict]] = {}
     order: list[tuple] = []
-    for word in words:
+    for index, word in enumerate(words):
         if not isinstance(word, dict) or not str(word.get("text", "")).strip():
             continue
-        key = (word.get("block", 0), word.get("paragraph", 0), word.get("line", 0))
+        key = (index,) if individual else (word.get("block", 0), word.get("paragraph", 0), word.get("line", 0))
         if key not in grouped:
             grouped[key] = []
             order.append(key)
@@ -169,23 +169,27 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
     reference_digest = hashlib.sha256(reference_file.read_bytes()).hexdigest()
     lines = _ocr_lines(payload)
     line_details = _ocr_line_details(payload)
-    details_by_label: dict[str, list[dict]] = {}
-    for detail in line_details:
-        details_by_label.setdefault(normalize_label(detail["text"]), []).append(detail)
     observed = [line for line in lines if normalize_label(line)]
+    # Index each line once. Punctuation is part of an electrical identifier:
+    # e.g. TB-1, TB+1 and TB-10 are distinct, even when printed together.
+    by_label: dict[str, list[str]] = {}
+    for line in observed:
+        keys = {normalize_label(line), *(normalize_label(token) for token in line.split())}
+        for key in keys:
+            by_label.setdefault(key, []).append(line)
+
+    details_by_label: dict[str, list[dict]] = {}
+    for detail in _ocr_line_details(payload, individual=True):
+        details_by_label.setdefault(normalize_label(detail["text"]), []).append(detail)
+    for detail in line_details:
+        if len(detail["text"].split()) > 1:
+            details_by_label.setdefault(normalize_label(detail["text"]), []).append(detail)
 
     results = []
     matched_lines: set[str] = set()
     for item in expected:
         label_key = item["normalized"]
-        matches = []
-        for line in observed:
-            line_key = normalize_label(line)
-            # Allow nearby text on the same line, but require the full label token.
-            padded_line = " " + re.sub(r"[^A-Z0-9]+", " ", line.upper()).strip() + " "
-            padded_label = " " + re.sub(r"[^A-Z0-9]+", " ", item["label"].upper()).strip() + " "
-            if line_key == label_key or padded_label in padded_line:
-                matches.append(line)
+        matches = by_label.get(label_key, [])
         if matches:
             matched_lines.update(matches)
             status = "MATCHED"
@@ -200,19 +204,17 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             "expected_label": item["label"],
             "status": status,
             "ocr_lines": matches,
-            "ocr_line_details": [
-                detail
-                for line in matches
-                for detail in details_by_label.get(normalize_label(line), [])
-            ],
+            "ocr_line_details": details_by_label.get(label_key, []),
             "note": note,
         })
 
-    unmatched = [line for line in observed if line not in matched_lines]
-    unmatched_details = [
-        detail for line in unmatched
-        for detail in details_by_label.get(normalize_label(line), [])
+    matched_keys = {item["normalized"] for item in expected if item["normalized"] in by_label}
+    extra_readings = [
+        token for line in observed if normalize_label(line) not in matched_keys
+        for token in line.split() if normalize_label(token) not in matched_keys
     ]
+    unmatched = [line for line in observed if line not in matched_lines]
+    unmatched_details = [detail for detail in line_details if detail["text"] not in matched_lines]
     return {
         "schema_version": 1,
         "comparison_method": "complete normalized label token match within OCR lines (case and whitespace ignored)",
@@ -224,8 +226,10 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             "matched_count": sum(row["status"] == "MATCHED" for row in results),
             "review_count": sum(row["status"] != "MATCHED" for row in results),
             "unmatched_ocr_line_count": len(unmatched),
+            "extra_reading_count": len(extra_readings),
         },
         "results": results,
+        "extra_readings": extra_readings,
         "unmatched_ocr_lines": unmatched,
         "unmatched_ocr_line_details": unmatched_details,
         "limitations": [
@@ -241,7 +245,13 @@ def save_comparison_report(report: dict, output_dir: str | Path) -> Path:
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     source_name = Path(str(report.get("ocr_source", "inspection"))).stem
-    safe_stem = re.sub(r"[^A-Za-z0-9._-]+", "_", source_name).strip("._") or "inspection"
+    # Preserve the original stem so history and exports locate the same file.
+    safe_stem = re.sub(r'[\\/:*?"<>|\x00-\x1f]', "_", source_name) or "inspection"
     output = destination / f"{safe_stem}_reference_comparison.json"
-    output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    temporary = output.with_suffix(".json.tmp")
+    try:
+        temporary.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+        temporary.replace(output)
+    finally:
+        temporary.unlink(missing_ok=True)
     return output

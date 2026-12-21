@@ -113,3 +113,29 @@ def test_panel_scan_filters_noise_and_restores_original_coordinates(tmp_path, mo
 @pytest.mark.parametrize("text", ["—", "®", "ee", "aa", "3=", "l|", "x", "eee", "!", "."])
 def test_symbol_noise_is_rejected_even_with_high_confidence(text):
     assert not ocr_service.plausible_label(text, 98)
+
+
+def test_locked_json_restores_previous_annotation(tmp_path, monkeypatch):
+    from pathlib import Path
+
+    source = tmp_path / "panel.png"
+    Image.new("RGB", (320, 150), "white").save(source)
+    monkeypatch.setattr(ocr_service, "configure_tesseract",
+                        lambda: {"path": "test", "version": "5", "language": "eng"})
+    monkeypatch.setattr(pytesseract, "image_to_data", lambda *_args, **_kwargs: {"text": []})
+    result = tmp_path / "panel_ocr.json"
+    preview = tmp_path / "panel_ocr_annotated.png"
+    result.write_bytes(b"{}")
+    preview.write_bytes(b"previous annotation")
+    replace = Path.replace
+
+    def locked(path, destination):
+        if destination == result:
+            raise PermissionError("locked")
+        return replace(path, destination)
+
+    monkeypatch.setattr(Path, "replace", locked)
+    with pytest.raises(PermissionError):
+        ocr_service.run_tesseract_ocr(source, tmp_path)
+    assert result.read_bytes() == b"{}"
+    assert preview.read_bytes() == b"previous annotation"
