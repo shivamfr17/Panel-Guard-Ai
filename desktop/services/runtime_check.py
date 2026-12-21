@@ -236,12 +236,27 @@ def check_ollama_runtime(timeout_seconds: float = 2.0) -> RuntimeCheck:
     )
 
 
+def check_opencv_runtime() -> RuntimeCheck:
+    try:
+        import cv2
+        import numpy as np
+
+        pixel = np.full((1, 1, 3), 127, dtype=np.uint8)
+        if cv2.cvtColor(pixel, cv2.COLOR_BGR2GRAY).item() != 127:
+            raise RuntimeError("Grayscale conversion failed.")
+        return RuntimeCheck("OpenCV", True, True, "READY", [f"Version: {cv2.__version__}"])
+    except Exception as exc:
+        return RuntimeCheck("OpenCV", False, False, "NOT READY", [str(exc)])
+
+
 def run_ai_runtime_checks(on_check=None) -> list[RuntimeCheck]:
     from desktop.services.local_ai import run_model
 
-    checks = [check_tesseract_runtime()]
-    if on_check:
-        on_check(checks[0])
+    checks = []
+    for probe in (check_opencv_runtime, check_tesseract_runtime):
+        checks.append(probe())
+        if on_check:
+            on_check(checks[-1])
     for key, name in (("grounding", "Grounding DINO"), ("qwen", "Qwen3-VL 2B")):
         try:
             if run_model(key, {"probe": True}, timeout=240) is not True:

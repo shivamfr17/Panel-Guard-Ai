@@ -9,13 +9,19 @@ def main() -> int:
         return diagnostics_main()
 
     from PySide6.QtWidgets import QApplication
-    from desktop.app.main_window import MainWindow
+    from desktop.app.main_window import MainWindow, app_icon
+    from desktop.app.startup import StartupDialog
 
     app = QApplication(sys.argv)
     app.setApplicationName("Panel Guard AI")
     app.setOrganizationName("Panel Guard AI")
     app.setStyle("Fusion")
-    window = MainWindow()
+    app.setWindowIcon(app_icon("panel-guard", 96))
+    welcome = StartupDialog()
+    if not welcome.exec():
+        return 0
+    window = MainWindow(startup_report=welcome.report)
+    welcome.deleteLater()
     window.show()
     return app.exec()
 

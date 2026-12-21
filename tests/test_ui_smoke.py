@@ -1188,3 +1188,114 @@ def test_saved_comparison_preserves_unchanged_review(monkeypatch, qapp, tmp_path
         assert review.is_file()
     finally:
         page.close()
+
+
+def test_startup_checks_before_home_and_reuses_results(monkeypatch, qapp):
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui, startup
+    from desktop.services import hardware_info
+    from desktop.services.runtime_check import RuntimeCheck
+
+    hardware = hardware_info.HardwareReport(
+        "Windows", "AMD64", 16, 8, ["Example GPU"], "Dedicated", True, True, "CPU", []
+    )
+    calls = []
+
+    def check(callback):
+        calls.append(1)
+        results = []
+        for name in startup.StartupDialog.names[1:]:
+            ready = name != "Grounding DINO"
+            result = RuntimeCheck(name, ready, ready, "READY" if ready else "NOT READY", [])
+            callback(result)
+            results.append(result)
+        return results
+
+    monkeypatch.setattr(startup, "get_hardware_report", lambda: hardware)
+    monkeypatch.setattr(startup, "run_ai_runtime_checks", check)
+    monkeypatch.setattr(ui, "initialize_database", lambda: None)
+    monkeypatch.setattr(ui, "list_inspections", lambda limit=100: [])
+    monkeypatch.setattr(ui.HardwareDiagnosticsPage, "refresh", lambda self: pytest.fail("Repeated checks"))
+    dialog = startup.StartupDialog()
+    dialog.show()
+    for attempt in range(2):
+        if attempt:
+            dialog.retry.click()
+        assert not dialog.start.isEnabled()
+        for _ in range(200):
+            if dialog.worker is None:
+                break
+            QTest.qWait(10)
+        assert dialog.start.isEnabled()
+        assert dialog.pages.currentIndex() == 1
+        dialog.details.click()
+        assert dialog.pages.currentIndex() == 0
+        assert dialog.states["Graphics"].text() == "Example GPU"
+        assert dialog.states["Grounding DINO"].text() == "Needs setup"
+        assert dialog.progress.value() == dialog.progress.maximum()
+    dialog.start.click()
+    assert dialog.result() == dialog.DialogCode.Accepted
+    window = ui.MainWindow(startup_report=dialog.report)
+    try:
+        assert window.pages.currentIndex() == 0
+        assert len(calls) == 2
+        page = window.new_inspection_page
+        assert page.runtime_available == {"Tesseract OCR", "OpenCV", "Qwen3-VL 2B"}
+        assert all(not action.icon().isNull() for action in page.tool_actions.values())
+        for key, button in window.dashboard_page.shortcuts_by_tool.items():
+            window.navigate_to(0)
+            button.click()
+            assert page._current_tool == key
+            assert window.pages.currentIndex() == 1
+    finally:
+        window.close()
+
+
+def test_drag_import_zoom_pan_and_sidebar(monkeypatch, qapp, tmp_path):
+    from PIL import Image
+    from PySide6.QtCore import QMimeData, QPoint, QPointF, QUrl, Qt
+    from PySide6.QtGui import QDropEvent, QWheelEvent
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui
+
+    window = _build_window(monkeypatch, ui)
+    try:
+        window.resize(1000, 660)
+        window.show()
+        window.start_new_inspection()
+        page = window.new_inspection_page
+        page.inspection_folder = tmp_path
+        (tmp_path / "originals").mkdir()
+        monkeypatch.setattr(ui, "add_inspection_photo", lambda *_: None)
+        photo = tmp_path / "panel.png"
+        Image.new("RGB", (1200, 800), "white").save(photo)
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(photo)), QUrl("https://example.org/photo.jpg")])
+        event = QDropEvent(QPointF(30, 30), Qt.DropAction.CopyAction, mime,
+                           Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        page.dropEvent(event)
+        QTest.qWait(100)
+        assert event.isAccepted()
+        assert page.file_list.count() == 1
+        assert page._current_tool == "preview"
+        assert page._drop_paths(event) == []
+        wheel = QWheelEvent(QPointF(10, 10), QPointF(10, 10), QPoint(), QPoint(0, 120),
+                            Qt.MouseButton.NoButton, Qt.KeyboardModifier.ControlModifier,
+                            Qt.ScrollPhase.ScrollUpdate, False)
+        qapp.sendEvent(page.preview_scroll.viewport(), wheel)
+        assert page.preview_zoom == 1.2
+        page._change_preview_zoom(1.0)
+        QTest.qWait(100)
+        bar = page.preview_scroll.verticalScrollBar()
+        bar.setValue(0)
+        QTest.mousePress(page.preview, Qt.MouseButton.LeftButton, pos=QPoint(60, 90))
+        QTest.mouseMove(page.preview, QPoint(60, 30))
+        QTest.mouseRelease(page.preview, Qt.MouseButton.LeftButton, pos=QPoint(60, 30))
+        assert bar.value() > 0
+        QTest.mouseDClick(page.preview, Qt.MouseButton.LeftButton)
+        assert page.preview_zoom == 1.0
+        window.menu_button.click()
+        assert all(label.isHidden() for label in window.rail_labels)
+    finally:
+        window.close()
+        qapp.processEvents()

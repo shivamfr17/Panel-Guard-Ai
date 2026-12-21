@@ -1,10 +1,16 @@
 # Panel Guard AI desktop guide
 
+Each launch checks your graphics adapters, OpenCV, Tesseract and the two local AI models. The welcome screen lists unavailable tools. Choose **System results** to see each check or **Check again** to retry. **Start** opens Home. The bundled AI models use the CPU even when a graphics adapter is detected.
+
+Use **Ctrl+B** to collapse or expand the sidebar. Home shortcuts open tools in the current inspection without resetting it.
+
 **New inspection** on Home starts a fresh workspace. **Inspection tools** in the sidebar returns to your current workspace. **Saved inspections** reopens earlier work. **Settings** shows local engine checks, backup and restore.
 
 ## Work with photos
 
-Select a photo from the computer or use **Send from phone** on the upload page. The phone and computer need to share a trusted local Wi-Fi network. The imported photo opens in **Photo preview**. Use the photo selector to switch photos and **Add photos** to import more. Long filenames appear as short photo numbers. Hover over the selector entries for the stored names.
+Drop photos onto the upload page, select them from the computer or use **Send from phone** on the upload page. The phone and computer need to share a trusted local Wi-Fi network. The imported photo opens in **Photo preview**. Use the photo selector to switch photos and **Add photos** to import more. Long filenames appear as short photo numbers. Hover over the selector entries for the stored names.
+
+In Photo preview, use **Ctrl + mouse wheel** to zoom, drag to pan and double-click to fit. **Ctrl+0** also resets rotation. These controls only change the view.
 
 Use **Choose tool** to open any inspection page. The top-left back arrow returns to your previous page. You can move between tools without completing a sequence.
 

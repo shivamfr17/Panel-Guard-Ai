@@ -14,6 +14,7 @@ from PySide6.QtGui import QImageReader, QColor, QDesktopServices, QFont, QIcon, 
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QMenu,
+    QToolButton,
     QListView,
     QGridLayout,
     QAbstractItemView,
@@ -135,9 +136,7 @@ def app_icon(name: str, size: int = 20) -> QIcon:
     return QIcon(icon_pixmap(name, size))
 
 
-def set_button_icon(
-    button: QPushButton, name: str, size: int = 18, color: str | None = None
-) -> None:
+def tinted_icon(name: str, size: int, color: str | None = None) -> QIcon:
     pixmap = icon_pixmap(name, size)
     if color:
         # Never recolour the shared cached SVG pixmap used by other controls.
@@ -146,7 +145,13 @@ def set_button_icon(
         painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceIn)
         painter.fillRect(pixmap.rect(), QColor(color))
         painter.end()
-    button.setIcon(QIcon(pixmap))
+    return QIcon(pixmap)
+
+
+def set_button_icon(
+    button: QPushButton, name: str, size: int = 18, color: str | None = None
+) -> None:
+    button.setIcon(tinted_icon(name, size, color))
     button.setIconSize(QSize(size, size))
 
 
@@ -168,7 +173,7 @@ QPushButton#topbar_icon { background: transparent; color: #334155; border: none;
 QPushButton#topbar_icon:hover { background: #F1F5F9; }
 QLineEdit#global_search { background: #F8FAFC; color: #0F172A; border: 1px solid #CBD5E1; border-radius: 5px; padding: 7px 10px; min-height: 26px; font-size: 9.5pt; }
 QLineEdit#global_search:focus { border: 1px solid #64748B; background: #FFFFFF; }
-QPushButton#nav_icon_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 7px 9px; min-width: 38px; max-width: 196px; min-height: 38px; max-height: 42px; font-size: 9.5pt; }
+QPushButton#nav_icon_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: center; padding: 0; min-width: 0; min-height: 0; font-size: 9.5pt; }
 QPushButton#nav_icon_button:hover { background: #1E293B; color: #FFFFFF; }
 QPushButton#nav_icon_button:checked { background: #134E4A; color: #FFFFFF; border-left: 3px solid #2DD4BF; }
 QPushButton#nav_text_button { background: transparent; color: #CBD5E1; border: 1px solid transparent; border-radius: 5px; text-align: left; padding: 8px 12px; min-height: 34px; font-size: 9pt; }
@@ -309,6 +314,7 @@ class PreventControlWheelZoom(QObject):
         if (
             event.type() == QEvent.Type.Wheel
             and event.modifiers() & Qt.KeyboardModifier.ControlModifier
+            and not watched.property("photoZoom")
         ):
             event.accept()
             return True
@@ -400,6 +406,8 @@ class MetricCard(QFrame):
 class DashboardPage(QWidget):
     """Operations dashboard with actionable metrics and a compact work queue."""
 
+    tool_requested = Signal(str)
+
     def __init__(
         self, on_new_inspection, on_history, on_open_inspection=None, on_settings=None,
     ) -> None:
@@ -415,7 +423,7 @@ class DashboardPage(QWidget):
 
         heading = QHBoxLayout()
         titles = QVBoxLayout()
-        page_title = QLabel("Inspection command center")
+        page_title = QLabel("Home")
         page_title.setObjectName("page_title")
         subtitle = QLabel("Start a photo inspection, resume saved work, or review your local results.")
         subtitle.setWordWrap(True)
@@ -428,6 +436,7 @@ class DashboardPage(QWidget):
         self.last_refresh_label.setObjectName("mono")
         heading.addWidget(self.last_refresh_label, 0, Qt.AlignmentFlag.AlignVCenter)
         history_button = QPushButton("Inspection history")
+        set_button_icon(history_button, "clock-arrow-up", 17, "#334155")
         history_button.setObjectName("secondary")
         history_button.clicked.connect(on_history)
         new_button = QPushButton("New inspection")
@@ -481,12 +490,11 @@ class DashboardPage(QWidget):
         recent_layout.addWidget(self.recent_table, 1)
         content.addWidget(recent_panel, 3)
 
-        status_panel, status_layout = make_panel("Inspection workflow")
+        status_panel, status_layout = make_panel("Quick access")
         status_top = QHBoxLayout()
-        local_ready = status_pill("Local engine", "ready")
-        status_top.addWidget(local_ready)
+        status_top.addWidget(QLabel("Open a tool in the current workspace."))
         status_top.addStretch(1)
-        self.workflow_toggle = QPushButton("Workflow guide  ▾")
+        self.workflow_toggle = QPushButton("Show shortcuts")
         self.workflow_toggle.setObjectName("secondary")
         self.workflow_toggle.setCheckable(True)
         self.workflow_toggle.setChecked(False)
@@ -494,20 +502,36 @@ class DashboardPage(QWidget):
         status_layout.addLayout(status_top)
 
         self.workflow_guide = QFrame()
-        guide_layout = QVBoxLayout(self.workflow_guide)
-        guide_layout.setContentsMargins(0, 4, 0, 0)
-        guide_layout.setSpacing(7)
-        for index, text in enumerate((
-            "01  Import panel photographs",
-            "02  Read visible labels with OCR",
-            "03  Compare with an approved reference",
-            "04  Review findings and export",
-        ), start=1):
-            item = QLabel(text)
-            item.setObjectName("mono")
+        guide_layout = QHBoxLayout(self.workflow_guide)
+        guide_layout.setContentsMargins(0, 0, 0, 0)
+        guide_layout.setSpacing(10)
+        self.shortcuts_by_tool = {}
+        for key, text, icon in (
+            ("upload", "Add photos", "image-plus"),
+            ("preview", "Photo preview", "scan-text"),
+            ("reference", "Compare", "file-spreadsheet"),
+            ("report", "Export", "download"),
+        ):
+            item = QToolButton()
+            item.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            item.setText(text)
+            item.setIcon(tinted_icon(icon, 29, "#0f766e"))
+            item.setIconSize(QSize(29, 29))
+            item.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
+            item.setCursor(Qt.CursorShape.PointingHandCursor)
+            item.setStyleSheet(
+                "QToolButton{background:#f0fdfa;color:#134e4a;border:1px solid #99e3d8;"
+                "border-radius:9px;padding:9px;font-weight:600}"
+                "QToolButton:hover,QToolButton:focus{background:#ccfbf1;border-color:#0f766e}"
+            )
+            item.clicked.connect(lambda checked=False, target=key: self.tool_requested.emit(target))
+            self.shortcuts_by_tool[key] = item
             guide_layout.addWidget(item)
         self.workflow_guide.setVisible(False)
         self.workflow_toggle.toggled.connect(self.workflow_guide.setVisible)
+        self.workflow_toggle.toggled.connect(
+            lambda shown: self.workflow_toggle.setText("Hide shortcuts" if shown else "Show shortcuts")
+        )
         status_layout.addWidget(self.workflow_guide)
         note = QLabel(
             "Photographs and reports remain on this computer. "
@@ -1365,7 +1389,10 @@ class NewInspectionPage(QWidget):
         self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
         preview_modes.addWidget(self.original_preview_button)
         preview_modes.addWidget(self.marked_preview_button)
-        preview_modes.addStretch(1)
+        self.preview_hint = QLabel("Ctrl + scroll to zoom  ·  Drag to pan")
+        self.preview_hint.setObjectName("muted")
+        self.preview_hint.setWordWrap(True)
+        preview_modes.addWidget(self.preview_hint, 1)
         preview_layout.addLayout(preview_modes)
         preview_tools = QHBoxLayout()
         self.preview_zoom_out_button = QPushButton("−")
@@ -1384,6 +1411,7 @@ class NewInspectionPage(QWidget):
         self.preview_zoom_in_button.clicked.connect(lambda: self._change_preview_zoom(0.2))
         self.preview_rotate_button = QPushButton("Rotate")
         self.preview_rotate_button.setObjectName("secondary")
+        set_button_icon(self.preview_rotate_button, "rotate-ccw", 16, "#334155")
         self.preview_rotate_button.clicked.connect(self._rotate_preview)
         self.preview_fit_button = QPushButton("Fit")
         self.preview_fit_button.setObjectName("secondary")
@@ -2096,8 +2124,7 @@ class NewInspectionPage(QWidget):
         # 1. Upload image.
         upload = add_section("upload", "Upload panel photographs")
         upload_intro = QLabel(
-            "Start by choosing panel photographs from this computer or transfer them from your phone. "
-            "After a successful upload, Panel Guard AI opens the preview automatically."
+            "Choose photos or drag them onto this page. The newest photo opens in preview."
         )
         upload_intro.setWordWrap(True)
         upload_intro.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -2117,10 +2144,10 @@ class NewInspectionPage(QWidget):
 
         upload_row = QHBoxLayout()
         upload_row.setSpacing(22)
-        upload_row.addStretch(1)
+        upload_row.addSpacing(2)
         self.add_button.setText("Choose photos\nfrom this computer\nJPG · PNG · WEBP · BMP")
         self.add_button.setToolTip("Open the file picker and import one or more panel photographs.")
-        set_button_icon(self.add_button, "image-plus", 28, color="#0F766E")
+        set_button_icon(self.add_button, "image-plus", 42, color="#0F766E")
         self.add_button.setStyleSheet(tile_style)
         self.add_button.setMinimumSize(180, 150)
         self.add_button.setMaximumSize(430, 260)
@@ -2129,7 +2156,7 @@ class NewInspectionPage(QWidget):
         )
         self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
         self.phone_button.setToolTip("Open a temporary QR connection for transferring photos from your phone.")
-        set_button_icon(self.phone_button, "upload", 28, color="#0F766E")
+        set_button_icon(self.phone_button, "phone-qr", 42, color="#0F766E")
         self.phone_button.setStyleSheet(tile_style)
         self.phone_button.setMinimumSize(180, 150)
         self.phone_button.setMaximumSize(430, 260)
@@ -2138,10 +2165,11 @@ class NewInspectionPage(QWidget):
         )
         upload_row.addWidget(self.add_button, 1)
         upload_row.addWidget(self.phone_button, 1)
-        upload_row.addStretch(1)
+        upload_row.addSpacing(2)
         upload.addStretch(1)
         upload.addLayout(upload_row)
-        self.upload_status_label = QLabel("No photographs added yet.")
+        self.setAcceptDrops(True)
+        self.upload_status_label = QLabel("Or drop photos here from your computer.")
         self.upload_status_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.upload_status_label.setWordWrap(True)
         self.upload_status_label.setStyleSheet(
@@ -2156,6 +2184,7 @@ class NewInspectionPage(QWidget):
         preview_toolbar = QHBoxLayout()
         self.tool_menu_button = QPushButton("Choose tool")
         self.tool_menu_button.setObjectName("primary")
+        set_button_icon(self.tool_menu_button, "boxes", 18)
         self.tool_menu_button.setAccessibleName("Choose inspection tool")
         preview_toolbar.addWidget(self.tool_menu_button)
         preview_toolbar.addStretch(1)
@@ -2208,7 +2237,10 @@ class NewInspectionPage(QWidget):
         self.marked_preview_button.clicked.connect(lambda: self._set_preview_mode("marked"))
         preview_modes.addWidget(self.original_preview_button)
         preview_modes.addWidget(self.marked_preview_button)
-        preview_modes.addStretch(1)
+        self.preview_hint = QLabel("Ctrl + scroll to zoom  ·  Drag to pan")
+        self.preview_hint.setObjectName("muted")
+        self.preview_hint.setWordWrap(True)
+        preview_modes.addWidget(self.preview_hint, 1)
         preview_modes.addWidget(self.ocr_button)
         self.ocr_button.setObjectName("primary")
         self.ocr_button.setText("Scan labels")
@@ -2471,7 +2503,7 @@ class NewInspectionPage(QWidget):
         # 9. PDF report.
         report_layout = add_section("report", "PDF report")
         self.export_pdf_button.setText("Make a PDF report")
-        self.export_pdf_button.setIcon(QIcon())
+        set_button_icon(self.export_pdf_button, "file-text", 32, "#0f766e")
         self.export_pdf_button.setStyleSheet(tile_style)
         self.export_pdf_button.setMinimumSize(250, 180)
         self.export_pdf_button.setMaximumSize(340, 230)
@@ -2503,11 +2535,17 @@ class NewInspectionPage(QWidget):
              ("reference", "Reference comparison"), ("quality", "Quality review")),
             (("results", "Results"), ("text_values", "Text values"), ("report", "Export report")),
         )
+        icons = {
+            "upload": "image-plus", "preview": "image", "labels": "scan-text",
+            "defects": "boxes", "vision": "brain-circuit", "defect_details": "scan-line",
+            "reference": "file-spreadsheet", "quality": "clipboard-check",
+            "results": "check", "text_values": "braces", "report": "file-text",
+        }
         for group in groups:
             if self.tool_actions:
                 menu.addSeparator()
             for key, label in group:
-                action = menu.addAction(label)
+                action = menu.addAction(tinted_icon(icons[key], 18, "#0f766e"), label)
                 action.setCheckable(True)
                 action.triggered.connect(lambda _checked=False, target=key: self._focus_blueprint_section(target))
                 self.tool_actions[key] = action
@@ -2518,6 +2556,18 @@ class NewInspectionPage(QWidget):
         self._fit_timer.setSingleShot(True)
         self._fit_timer.timeout.connect(self._fit_visible_photo)
         self.preview_scroll.viewport().installEventFilter(self)
+        self.preview.installEventFilter(self)
+        self.preview.setProperty("photoZoom", True)
+        self.preview_scroll.viewport().setProperty("photoZoom", True)
+        self.preview.setToolTip("Ctrl + scroll to zoom · Drag to pan · Double-click to fit")
+        self._drag_anchor = None
+        for button, shortcut, hint in (
+            (self.preview_zoom_in_button, "Ctrl++", "Zoom in"),
+            (self.preview_zoom_out_button, "Ctrl+-", "Zoom out"),
+            (self.preview_fit_button, "Ctrl+0", "Fit photo and reset rotation"),
+        ):
+            button.setShortcut(shortcut)
+            button.setToolTip(f"{hint} ({shortcut})")
         root.addWidget(self.blueprint_stack, 1)
         self.info_label.setTextFormat(Qt.TextFormat.PlainText)
         root.addWidget(self.info_label)
@@ -2527,6 +2577,30 @@ class NewInspectionPage(QWidget):
     def eventFilter(self, watched, event):
         if event.type() == QEvent.Type.Resize and watched is self.preview_scroll.viewport():
             self._fit_timer.start(35)
+        elif event.type() == QEvent.Type.Wheel and event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+            delta = event.angleDelta().y()
+            if delta and self.file_list.currentItem():
+                self._change_preview_zoom(0.2 if delta > 0 else -0.2)
+            event.accept()
+            return True
+        elif watched is self.preview and self.file_list.currentItem():
+            if event.type() == QEvent.Type.MouseButtonDblClick and event.button() == Qt.MouseButton.LeftButton:
+                self._reset_preview_transform()
+                return True
+            if event.type() == QEvent.Type.MouseButtonPress and event.button() == Qt.MouseButton.LeftButton:
+                self._drag_anchor = event.globalPosition()
+                self.preview.setCursor(Qt.CursorShape.ClosedHandCursor)
+                return True
+            if event.type() == QEvent.Type.MouseMove and self._drag_anchor is not None:
+                shift = (self._drag_anchor - event.globalPosition()).toPoint()
+                self._drag_anchor = event.globalPosition()
+                for bar, distance in ((self.preview_scroll.horizontalScrollBar(), shift.x()),
+                                      (self.preview_scroll.verticalScrollBar(), shift.y())):
+                    bar.setValue(bar.value() + distance)
+                return True
+            if event.type() == QEvent.Type.MouseButtonRelease:
+                self._drag_anchor = None
+                self.preview.unsetCursor()
         return super().eventFilter(watched, event)
 
     def _fit_visible_photo(self):
@@ -2827,7 +2901,7 @@ class NewInspectionPage(QWidget):
         self._pending_reference_source = self.reference_path = None
         self._show_reference_photo(None)
         self.reference_label.setText("No reference selected")
-        self.upload_status_label.setText("No photographs added yet.")
+        self.upload_status_label.setText("Or drop photos here from your computer.")
         self.show_preview(None)
         self._focus_blueprint_section("upload")
         self.info_label.setText("Previous inspections remain available in Saved inspections.")
@@ -3158,6 +3232,25 @@ class NewInspectionPage(QWidget):
         self.activateWindow()
         QApplication.processEvents()
 
+    def _drop_paths(self, event):
+        if self._current_tool != "upload" or self._worker is not None or not self.add_button.isEnabled():
+            return []
+        return [url.toLocalFile() for url in event.mimeData().urls()
+                if url.isLocalFile() and Path(url.toLocalFile()).suffix.lower()
+                in {".jpg", ".jpeg", ".png", ".bmp", ".webp"}]
+
+    def dragEnterEvent(self, event):
+        if self._drop_paths(event):
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+
+    def dropEvent(self, event):
+        paths = self._drop_paths(event)
+        if paths:
+            event.setDropAction(Qt.DropAction.CopyAction)
+            event.accept()
+            self._import_photos(paths)
+
     def add_photographs(self) -> None:
         # Bring the app forward before opening the system picker. On Windows,
         # this prevents the dialog from appearing behind the main window.
@@ -3166,9 +3259,10 @@ class NewInspectionPage(QWidget):
             self, "Choose panel photographs", "",
             "Panel photographs (*.jpg *.jpeg *.png *.bmp *.webp);;All files (*.*)"
         )
-        if not paths:
-            return
+        if paths:
+            self._import_photos(paths)
 
+    def _import_photos(self, paths):
         if self.inspection_folder is None and not self._ensure_inspection_workspace():
             return
 
@@ -4262,14 +4356,19 @@ class NewInspectionPage(QWidget):
         self.result_image_label.setToolTip(source.name)
 
     def _change_preview_zoom(self, amount: float) -> None:
-        self.preview_zoom = min(3.0, max(0.4, self.preview_zoom + amount))
-        self.preview_zoom_label.setText(f"{int(self.preview_zoom * 100)}%")
+        bars = (self.preview_scroll.horizontalScrollBar(), self.preview_scroll.verticalScrollBar())
+        center = [(bar.value() + bar.pageStep() / 2) / max(1, bar.maximum() + bar.pageStep())
+                  for bar in bars]
+        self.preview_zoom = round(min(3.0, max(0.4, self.preview_zoom + amount)), 2)
+        self.preview_zoom_label.setText(f"{round(self.preview_zoom * 100)}%")
         current = self.file_list.currentItem()
         if current is not None:
             self._render_current_preview(current)
+            for bar, fraction in zip(bars, center):
+                bar.setValue(round(fraction * (bar.maximum() + bar.pageStep()) - bar.pageStep() / 2))
 
     def _rotate_preview(self) -> None:
-        self.preview_rotation = (self.preview_rotation + 90) % 360
+        self.preview_rotation = (self.preview_rotation - 90) % 360
         current = self.file_list.currentItem()
         if current is not None:
             self._render_current_preview(current)
@@ -4554,7 +4653,7 @@ class MainWindow(QMainWindow):
         (3, "settings", "Settings"),
     ]
 
-    def __init__(self) -> None:
+    def __init__(self, startup_report=None) -> None:
         super().__init__()
         initialize_database()
         self.setWindowTitle("Panel Guard AI")
@@ -4605,6 +4704,7 @@ class MainWindow(QMainWindow):
             "font-size: 9pt; font-weight: 700; padding: 8px;"
         )
         side_layout.addWidget(rail_note)
+        self.rail_labels = (navigation_heading, rail_note)
 
         self.pages = QStackedWidget()
         self.dashboard_page = DashboardPage(
@@ -4614,6 +4714,7 @@ class MainWindow(QMainWindow):
             lambda: self.navigate_to(3),
         )
         self.new_inspection_page = NewInspectionPage()
+        self.dashboard_page.tool_requested.connect(self._open_tool)
         self.new_inspection_page.homeRequested.connect(lambda: self.navigate_to(0))
         self.history_page = InspectionHistoryPage(self.open_inspection)
         self.hardware_page = HardwareDiagnosticsPage()
@@ -4676,7 +4777,8 @@ class MainWindow(QMainWindow):
         self.menu_button = QPushButton()
         set_button_icon(self.menu_button, "menu", color="#334155")
         self.menu_button.setObjectName("topbar_icon")
-        self.menu_button.setToolTip("Expand or collapse navigation")
+        self.menu_button.setShortcut("Ctrl+B")
+        self.menu_button.setToolTip("Collapse sidebar (Ctrl+B)")
         self.menu_button.setAccessibleName("Toggle navigation")
         self.menu_button.clicked.connect(self.toggle_sidebar)
         topbar_layout.addWidget(self.menu_button)
@@ -4687,6 +4789,7 @@ class MainWindow(QMainWindow):
         mark_layout = QVBoxLayout(brand_mark)
         mark_layout.setContentsMargins(0, 0, 0, 0)
         mark = QLabel("PG")
+        mark.setPixmap(icon_pixmap("panel-guard", 32))
         mark.setObjectName("brand_initials")
         mark.setAlignment(Qt.AlignmentFlag.AlignCenter)
         mark_layout.addWidget(mark)
@@ -4757,7 +4860,14 @@ class MainWindow(QMainWindow):
         self.hardware_page.diagnostics_updated.connect(self._update_telemetry)
         self.hardware_page.diagnostics_failed.connect(self._diagnostics_failed)
         self.navigate_to(0, record_history=False)
-        self.hardware_page.refresh()
+        if startup_report is None:
+            self.hardware_page.refresh()
+        else:
+            self.hardware_page._show_report(startup_report)
+
+    def _open_tool(self, key):
+        self.navigate_to(1)
+        self.new_inspection_page.tool_actions[key].trigger()
 
     def start_new_inspection(self):
         if self.new_inspection_page.start_fresh():
@@ -4808,7 +4918,11 @@ class MainWindow(QMainWindow):
                 button.setStyleSheet("")
             button.style().unpolish(button)
             button.style().polish(button)
+        for label in self.rail_labels:
+            label.setVisible(self.sidebar_expanded)
+        self.menu_button.setToolTip(("Collapse" if self.sidebar_expanded else "Expand") + " sidebar (Ctrl+B)")
         self.sidebar.updateGeometry()
+        self.new_inspection_page._fit_timer.start(60)
 
     def go_back(self) -> None:
         if self.pages.currentIndex() == 1 and self.new_inspection_page.previous_tool():
@@ -4865,7 +4979,7 @@ class MainWindow(QMainWindow):
             page.runtime_available.discard(check.name)
         if page._worker is None:
             page._update_photo_state()
-        self.telemetry_engine.setText(f"ENGINE  ·  {len(page.runtime_available)}/3 READY · CHECKING")
+        self.telemetry_engine.setText(f"ENGINE  ·  {len(page.runtime_available)}/4 READY · CHECKING")
 
     def _diagnostics_failed(self, message):
         self.telemetry_engine.setText("ENGINE  ·  CHECK FAILED")
@@ -4875,7 +4989,7 @@ class MainWindow(QMainWindow):
             self.new_inspection_page._update_photo_state()
 
     def _update_telemetry(self, report, checks) -> None:
-        required = {"Tesseract OCR", "Grounding DINO", "Qwen3-VL 2B"}
+        required = {"OpenCV", "Tesseract OCR", "Grounding DINO", "Qwen3-VL 2B"}
         available = {check.name for check in checks if check.available}
         setup_ready = required.issubset(available)
         self.telemetry_engine.setText("ENGINE  ·  SETUP READY" if setup_ready else "ENGINE  ·  SETUP REQUIRED")
