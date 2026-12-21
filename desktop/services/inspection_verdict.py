@@ -26,6 +26,8 @@ def _photo_status(item: dict) -> tuple[str, str]:
     """Return (status, short reason) for one photograph's batch result."""
     if item.get("ocr") is None:
         return INCOMPLETE, "text could not be read"
+    if item["ocr"].get("word_count") == 0:
+        return INCOMPLETE, "no clear labels found. Try a closer photo"
     comparison = item.get("comparison")
     qc = (item.get("qc") or {}).get("review") or {}
     open_findings = _count((qc.get("summary") or {}).get("open_count"))

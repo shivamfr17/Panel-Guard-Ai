@@ -34,7 +34,7 @@ def test_workspace_pages_fit_viewport_without_horizontal_scrolling(monkeypatch, 
         inspection_page = window.pages.widget(1)
         assert isinstance(inspection_page, main_window.NewInspectionPage)
         assert isinstance(inspection_page.blueprint_stack, main_window.QStackedWidget)
-        assert inspection_page.blueprint_stack.count() == 11
+        assert inspection_page.blueprint_stack.count() == 12
         assert inspection_page.width() <= window.pages.width() + 1
 
         for index in (0, 2, 3):
@@ -88,7 +88,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
     try:
         assert window.sidebar.width() == 202
         assert window.topbar_title.text() == "WORKSPACE  /  DASHBOARD"
-        assert window.global_search.placeholderText() == "Search by inspection ID, name or date…"
+        assert window.global_search.placeholderText() == "Find inspection…"
         assert all(button.toolTip() for button in window.nav_buttons.values())
         assert all(not button.icon().isNull() for button in window.nav_buttons.values())
         assert not window.back_button.icon().isNull()
@@ -111,20 +111,20 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert home.workflow_toggle.isChecked()
         home.workflow_toggle.click()
         assert home.workflow_guide.isHidden()
-        for key, button in page.feature_nav_buttons.items():
-            button.click()
+        for key, button in page.tool_actions.items():
+            button.trigger()
             assert page.blueprint_stack.currentWidget() is page._blueprint_sections[key]
             assert button.isChecked()
-        page.feature_nav_buttons["vision"].click()
+        page.tool_actions["vision"].trigger()
         assert page._blueprint_sections["vision"].isAncestorOf(page.vision_button)
         assert page._blueprint_sections["vision"].isAncestorOf(page.vision_results)
         assert not page.add_button.icon().isNull()
         assert not page.phone_button.icon().isNull()
         assert page.component_button.text() == "Detect components"
         assert page.component_button.parentWidget() is page._blueprint_sections["defects"]
-        assert page.ocr_button.text() == "Read text (OCR)"
-        assert page.ocr_button.parentWidget().objectName() == "preview_ocr_card"
-        assert page.blueprint_compare_button.parentWidget().objectName() == "preview_ocr_card"
+        assert page.ocr_button.text() == "Scan labels"
+        assert page._blueprint_sections["preview"].isAncestorOf(page.ocr_button)
+        assert page._blueprint_sections["labels"].isAncestorOf(page.blueprint_compare_button)
         assert page.preview_photo_selector.objectName() == "preview_photo_selector"
         assert page.reference_photo_button.text() == "Reference photo (optional)"
         assert page.reference_button.text() == "Upload CSV or Excel"
@@ -235,12 +235,12 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
         assert isinstance(page.blueprint_stack, main_window.QStackedWidget)
-        assert page.blueprint_stack.count() == 11
+        assert page.blueprint_stack.count() == 12
         assert page.blueprint_scroll is None
         assert page.workflow_scroll.isHidden()
         assert set(page._blueprint_sections) == {
             "upload", "preview", "defects", "defect_details", "reference",
-            "processing", "results", "text_values", "report", "vision", "quality",
+            "processing", "results", "text_values", "report", "vision", "quality", "labels",
         }
         assert set(page._section_widgets) == set(range(9))
         assert set(page.workflow_buttons) == {
@@ -302,7 +302,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert page.marked_preview_button.isCheckable()
 
         page._focus_blueprint_section("defects")
-        page.feature_nav_buttons["preview"].click()
+        page.tool_actions["preview"].trigger()
         assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
     finally:
         window.close()
@@ -705,7 +705,9 @@ def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, mo
         assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
         assert page.preview_photo_selector.count() == 1
         assert page.preview_photo_selector.currentText() == "saved-panel.jpg"
+        page.tool_actions["labels"].trigger()
         assert "No OCR result yet" in page.preview_ocr_text.text()
+        page.previous_tool()
 
         page.preview_add_button.click()
         assert page.file_list.count() == 2
@@ -1080,7 +1082,60 @@ def test_new_workspace_detaches_saved_inspection_and_keeps_files(monkeypatch, qa
         assert page.proposals_by_image == {}
         assert not page.title_input.text()
         assert not page.title_input.isHidden()
-        assert page.feature_nav_buttons["upload"].isChecked()
+        assert page.tool_actions["upload"].isChecked()
         assert saved.read_text() == "label\nW101\n"
     finally:
         window.close()
+
+
+def test_tool_navigation_and_label_evidence(monkeypatch, qapp, tmp_path):
+    import json
+    from PIL import Image
+    from desktop.app import main_window as ui
+
+    window = _build_window(monkeypatch, ui)
+    try:
+        window.resize(980, 640)
+        window.show()
+        window.start_new_inspection()
+        page = window.new_inspection_page
+        photo = tmp_path / ("ab12ab12_" + "opaque" * 12 + ".png")
+        Image.new("RGB", (320, 240), "white").save(photo)
+        item = ui.QListWidgetItem(photo.name)
+        item.setData(ui.Qt.ItemDataRole.UserRole, str(photo))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentItem(item)
+        page.tool_actions["preview"].trigger()
+        qapp.processEvents()
+        assert page.preview_photo_selector.currentText() == "Photo 1"
+        assert page.tool_menu_button.isVisible()
+        assert not page.tool_menu_button.menu().isVisible()
+        assert page.preview_scroll.isVisible()
+        assert not page.label_table.isVisible()
+        assert page.preview_legend.isHidden()
+        assert not page.marked_preview_button.isVisible()
+        scan = tmp_path / "labels.json"
+        page.ocr_results_by_image[str(photo)] = scan
+        scan.write_text(json.dumps({"scan_mode": "panel-labels-v1", "words": [
+            {"text": "K1", "confidence": 94, "box": {"x": 12, "y": 4, "width": 42, "height": 24}}
+        ]}))
+        page.tool_actions["labels"].trigger()
+        assert not page.preview_scroll.isVisible()
+        assert page.label_table.isVisible()
+        assert page.label_table.item(0, 1).text() == "K1"
+        assert not page.label_table.cellWidget(0, 0).pixmap().isNull()
+        window.back_button.click()
+        assert page.preview_scroll.isVisible()
+        scan.write_text('{"scan_mode":"panel-labels-v1","words":[]}')
+        page.tool_actions["labels"].trigger()
+        assert page.label_table.isHidden()
+        assert "No clear labels" in page.preview_ocr_text.text()
+        window.go_back()
+        assert page._current_tool == "preview"
+        window.go_back()
+        assert page._current_tool == "upload"
+        window.go_back()
+        assert window.pages.currentIndex() == 0
+    finally:
+        window.close()
+        qapp.processEvents()
