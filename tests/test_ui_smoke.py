@@ -1365,3 +1365,48 @@ def test_phone_queue_continues_after_failed_scan(monkeypatch, qapp, tmp_path):
     finally:
         page.stop_phone()
         page.close()
+
+
+def test_label_locator_filter_copy_and_cache(qapp, tmp_path):
+    import json
+    from PIL import Image
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui
+
+    page = ui.NewInspectionPage()
+    photo = tmp_path / "panel.png"
+    Image.new("RGB", (400, 200), "white").save(photo)
+    try:
+        payload = {
+            "scan_mode": "panel-labels-v1",
+            "words": [
+                {"text": "W101", "confidence": 96, "box": {"x": 40, "y": 20, "width": 80, "height": 30}},
+                {"text": "W102", "confidence": 82, "box": {"x": 240, "y": 100, "width": 80, "height": 30}},
+            ],
+        }
+        scan = tmp_path / "scan.json"
+        scan.write_text(json.dumps(payload))
+        page.ocr_results_by_image[str(photo)] = str(scan)
+        page._display_scanned_labels(str(photo))
+        locator = page.label_locator
+        assert locator.region == pytest.approx((.1, .1, .2, .15))
+        locator.resize(400, 400)
+        QTest.mouseClick(locator, Qt.MouseButton.LeftButton, pos=QPoint(280, 215))
+        assert page.label_table.currentRow() == 1
+        page.label_table.setCurrentCell(0, 1)
+        page.label_confidence.setCurrentIndex(1)
+        assert page.label_table.currentRow() == 1
+        page.copy_labels.click()
+        assert qapp.clipboard().text() == "W102"
+        page.label_search.setText("absent")
+        assert locator.region is None
+        assert not page.copy_labels.isEnabled()
+        first = page._photo_image(photo)
+        assert page._photo_image(photo) is first
+        Image.new("RGB", (320, 100), "white").save(photo)
+        assert page._photo_image(photo).width() == 320
+        photo.unlink()
+        assert page._photo_image(photo).isNull()
+    finally:
+        page.close()

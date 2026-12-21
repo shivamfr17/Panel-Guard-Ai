@@ -59,7 +59,17 @@ small{display:block;margin-top:18px;color:#91a7b2;line-height:1.5}
 .sources .picker strong{font-size:.95rem}
 .sources svg{width:52px;height:52px}
 #results article{margin-top:16px;background:#f7fbff;color:#15344a;border-radius:12px;padding:14px;overflow-wrap:anywhere}
-#results img{width:100%;border-radius:8px;margin-top:12px}
+#file-list li{align-items:center;gap:8px}
+#file-list .thumb{width:44px;height:44px;border-radius:7px;object-fit:cover}
+#file-list .name{flex:1}
+#file-list .remove{width:36px;min-height:38px;margin:0;padding:4px;background:#324758;font-size:20px}
+#results .photo{position:relative;overflow:hidden;margin-top:12px;border-radius:8px}
+#results img{width:100%;display:block}
+#results .highlight{position:absolute;outline:3px solid #ffcd48;box-shadow:0 0 0 5px #102b39,0 0 0 2000px #102b394d;pointer-events:none}
+#results button.reading{background:transparent;color:#15344a;margin:0;border-radius:6px;padding:10px 8px;align-items:center;font-weight:500}
+#results button[aria-pressed="true"]{background:#ccfbf1;color:#115e59}
+#results .score{font-size:.85rem;border-radius:15px;padding:4px 10px;background:#d3f6e8;color:#086558}
+#results .low{background:#fff0d6;color:#8a4904}
 #results h2{font-size:1rem;margin:0 0 6px}
 #results .reading{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #dae5ed}
 #results small{color:#436274;margin:10px 0}
@@ -126,6 +136,7 @@ camera.addEventListener("change", () => selectFiles(camera.files));
 const maxBytes = 40 * 1024 * 1024;
 
 pickButton.addEventListener("click", () => {
+  picker.value = "";
   if (!pickButton.disabled) picker.click();
 });
 
@@ -137,6 +148,7 @@ function formatSize(bytes) {
 picker.addEventListener("change", () => selectFiles(picker.files));
 function selectFiles(input) {
   selected = Array.from(input || []);
+  for (const image of fileList.querySelectorAll("img")) URL.revokeObjectURL(image.src);
   fileList.replaceChildren();
   statusBox.hidden = true;
   pickerHelp.textContent = "JPG, PNG, WEBP or BMP · Up to 40 MB each";
@@ -144,8 +156,17 @@ function selectFiles(input) {
   button.textContent = selected.length > 1 ? "Scan " + selected.length + " photos" : "Send and scan";
   for (const [index, file] of selected.entries()) {
     const item = element(fileList, "li", "");
-    element(item, "span", file.name.length > 32 ? "Photo " + (index + 1) : file.name);
+    const thumb = element(item, "img", "");
+    thumb.className = "thumb";
+    thumb.alt = "";
+    thumb.loading = "lazy";
+    thumb.src = URL.createObjectURL(file);
+    element(item, "span", file.name.length > 24 ? "Photo " + (index + 1) : file.name).className = "name";
     element(item, "span", formatSize(file.size)).className = "size";
+    const remove = element(item, "button", "×");
+    remove.className = "remove";
+    remove.setAttribute("aria-label", "Remove photo " + (index + 1));
+    remove.onclick = () => selectFiles(selected.filter((_, i) => i !== index));
   }
 }
 
@@ -174,17 +195,43 @@ async function watchScan(id, number = ++photoNumber) {
       if (data.state === "failed") { state.textContent = data.message; return; }
       if (data.state === "ready") {
         state.textContent = data.readings.length ? "Scan complete" : "No clear labels. Try a closer photo.";
+        let marker;
         if (data.preview) {
-          const image = element(card, "img", "");
+          const frame = element(card, "div", "");
+          frame.className = "photo";
+          const image = element(frame, "img", "");
           image.alt = "Marked photograph";
           image.src = "data:image/jpeg;base64," + data.preview;
+          marker = element(frame, "span", "");
+          marker.className = "highlight";
+          marker.hidden = true;
         }
-        if (data.readings.length) element(card, "small", "Reading · OCR confidence. Verify against the photo.");
+        const interactive = marker && data.readings.some(word => word.region);
+        if (data.readings.length) {
+          element(card, "small", interactive ? "Tap a reading to locate it in the photo · OCR confidence"
+                                              : "Verify the readings and confidence scores against the photo.");
+        }
         for (const word of data.readings) {
-          const row = element(card, "div", "");
+          const locate = marker && word.region;
+          const row = element(card, locate ? "button" : "div", "");
           row.className = "reading";
           element(row, "strong", word.text);
-          element(row, "span", Math.round(word.confidence) + "%");
+          element(row, "span", Math.round(word.confidence) + "%").className =
+            word.confidence < 90 ? "score low" : "score";
+          if (locate) {
+            row.setAttribute("aria-pressed", "false");
+            row.onclick = () => {
+              const wasActive = row.getAttribute("aria-pressed") === "true";
+              const previous = card.querySelector('[aria-pressed="true"]');
+              if (previous) previous.setAttribute("aria-pressed", "false");
+              marker.hidden = wasActive;
+              if (wasActive) return;
+              row.setAttribute("aria-pressed", "true");
+              const [x, y, w, h] = word.region;
+              Object.assign(marker.style, {left:x+"%", top:y+"%", width:w+"%", height:h+"%"});
+              if (marker.getBoundingClientRect().top < 0) marker.scrollIntoView({block:"center"});
+            };
+          }
         }
         return;
       }
@@ -215,7 +262,10 @@ button.addEventListener("click", async () => {
   pickButton.disabled = true;
   picker.disabled = true;
   take.disabled = true;
-  let sent = 0, failed = [];
+  recent.disabled = true;
+  for (const remove of fileList.querySelectorAll("button")) remove.disabled = true;
+  let sent = 0;
+  const failed = [], retryFiles = [];
   try {
     for (const file of files) {
       statusBox.textContent = "Sending " + (sent + failed.length + 1) + " of " + files.length + ": " + file.name;
@@ -234,6 +284,7 @@ button.addEventListener("click", async () => {
         sent++;
         if (result.job) watchScan(result.job);
       } catch (error) {
+        retryFiles.push(file);
         failed.push(file.name + ": " + (error && error.message ? error.message : "Network error"));
       }
     }
@@ -242,10 +293,16 @@ button.addEventListener("click", async () => {
     pickButton.disabled = false;
     picker.disabled = false;
     take.disabled = false;
+    recent.disabled = false;
+    for (const remove of fileList.querySelectorAll("button")) remove.disabled = false;
+  }
+  if (failed.length) {
+    selectFiles(retryFiles);
+    statusBox.hidden = false;
   }
   statusBox.textContent = sent + (sent === 1 ? " photo sent." : " photos sent.") +
     (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
-  button.textContent = sent ? "Send again" : "Retry sending photos";
+  button.textContent = failed.length ? "Retry unsent photos" : "Send again";
   if (sent) {
     recent.hidden = false;
     if (!failed.length && results.childElementCount) showResults(true);
@@ -340,6 +397,13 @@ class MobileTransferServer:
         preview = ""
         try:
             with Image.open(result["annotated_path"]) as image:
+                for reading, word in zip(readings, result["words"]):
+                    box = word.get("box") or {}
+                    if all(isinstance(box.get(k), int) for k in ("x", "y", "width", "height")):
+                        reading["region"] = [
+                            100 * box["x"] / image.width, 100 * box["y"] / image.height,
+                            100 * box["width"] / image.width, 100 * box["height"] / image.height,
+                        ]
                 image.thumbnail((1024, 1024))
                 buffer = io.BytesIO()
                 image.convert("RGB").save(buffer, "JPEG", quality=80)

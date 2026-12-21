@@ -35,3 +35,9 @@ Select **Scan labels** in Photo preview. **Scanned labels** opens after processi
 - **Export report** saves a PDF or JSON report.
 
 Model suggestions and label matches cannot establish electrical safety.
+
+### Find a scanned label
+
+Select a reading to highlight its location, or click a recognized label in the desktop photo to select its row. Drag the divider to resize the photo. Search and confidence filters also control which readings **Copy list** copies.
+
+On the phone, remove unwanted thumbnails before sending. If some uploads fail, **Retry unsent photos** only resends the failed files. Tap a reading with location data to highlight it on the returned photo. Tap again to clear the highlight.

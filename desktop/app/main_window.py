@@ -10,7 +10,7 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import QByteArray, QEvent, QObject, QRectF, QSize, QUrl, Qt, QThread, QTimer, Signal, Slot
-from PySide6.QtGui import QImageReader, QColor, QDesktopServices, QFont, QIcon, QPainter, QPixmap, QTransform
+from PySide6.QtGui import QImageReader, QColor, QDesktopServices, QFont, QIcon, QPainter, QPen, QPixmap, QTransform
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QMenu,
@@ -1199,6 +1199,62 @@ class AboutPage(QWidget):
         layout.addStretch(1)
 
 
+class LabelLocator(QWidget):
+    """Show a selected OCR box at its actual position in the source photo."""
+
+    def __init__(self):
+        super().__init__()
+        self.photo = QPixmap()
+        self.region = None
+        self.setMinimumSize(150, 90)
+        self.setAccessibleName("Location of the selected label")
+
+    def set_photo(self, image=None):
+        self.region = None
+        self.photo = QPixmap() if image is None else QPixmap.fromImage(image.scaled(
+            1440, 1080, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
+        ))
+        self.update()
+
+    regionClicked = Signal(float, float)
+
+    def _photo_frame(self):
+        size = self.photo.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+        return QRectF((self.width() - size.width()) / 2, (self.height() - size.height()) / 2,
+                       size.width(), size.height())
+
+    def mousePressEvent(self, event):
+        if not self.photo.isNull() and event.button() == Qt.MouseButton.LeftButton:
+            frame = self._photo_frame()
+            point = event.position()
+            if not frame.isEmpty() and frame.contains(point):
+                self.regionClicked.emit((point.x() - frame.x()) / frame.width(),
+                                        (point.y() - frame.y()) / frame.height())
+                return
+        super().mousePressEvent(event)
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.fillRect(self.rect(), QColor("#102b39"))
+        if self.photo.isNull():
+            return
+        frame = self._photo_frame()
+        painter.drawPixmap(frame, self.photo, QRectF(self.photo.rect()))
+        if self.region:
+            x, y, w, h = self.region
+            box = QRectF(frame.x() + x * frame.width(), frame.y() + y * frame.height(),
+                         w * frame.width(), h * frame.height()).adjusted(-3, -3, 3, 3)
+            painter.fillRect(frame, QColor(7, 27, 44, 86))
+            painter.save()
+            painter.setClipRect(box)
+            painter.drawPixmap(frame, self.photo, QRectF(self.photo.rect()))
+            painter.restore()
+            for color, width in (("#102b39", 5), ("#ffcd48", 3)):
+                painter.setPen(QPen(QColor(color), width))
+                painter.drawRect(box)
+
+
 class NewInspectionPage(QWidget):
     mobile_photo_received = Signal(str, str)
     homeRequested = Signal()
@@ -1245,6 +1301,7 @@ class NewInspectionPage(QWidget):
         self._mobile_receiver = None
         self._phone_dialog = None
         self._mobile_queue = []
+        self._photo_cache = None
         self.mobile_photo_received.connect(self._register_mobile_photo)
 
         root = QVBoxLayout(self)
@@ -2338,15 +2395,23 @@ class NewInspectionPage(QWidget):
         self.label_confidence = QComboBox()
         self.label_confidence.addItems(["All readings", "Below 90% confidence"])
         self.label_count = QLabel()
+        self.copy_labels = QPushButton("Copy list")
+        self.copy_labels.setObjectName("secondary")
+        self.copy_labels.setToolTip("Copy the visible readings, one per line")
+        self.copy_labels.clicked.connect(self._copy_readings)
+        self.copy_reset = QTimer(self)
+        self.copy_reset.setSingleShot(True)
+        self.copy_reset.timeout.connect(lambda: self.copy_labels.setText("Copy list"))
         filters.addWidget(self.label_search, 1)
         filters.addWidget(self.label_confidence)
         filters.addWidget(self.label_count)
+        filters.addWidget(self.copy_labels)
         labels.addWidget(self.label_filters)
         self.label_filters.hide()
         self.label_search.textChanged.connect(self._filter_scanned_labels)
         self.label_confidence.currentIndexChanged.connect(self._filter_scanned_labels)
         self.label_table = QTableWidget(0, 3)
-        self.label_table.setHorizontalHeaderLabels(["Photo detail", "Reading", "OCR confidence"])
+        self.label_table.setHorizontalHeaderLabels(["Detail", "Reading", "Confidence"])
         self.label_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.label_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.label_table.verticalHeader().hide()
@@ -2354,7 +2419,26 @@ class NewInspectionPage(QWidget):
         self.label_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.label_table.setAlternatingRowColors(True)
         self.label_table.setShowGrid(False)
-        labels.addWidget(self.label_table, 1)
+        self.label_table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.label_table.setStyleSheet(
+            "QTableWidget {border:1px solid #d4e0eb; padding:0; selection-background-color:#ccfbf1;"
+            "selection-color:#134e4a; alternate-background-color:#f6f9fc;}"
+            "QTableWidget::item {padding:2px; font-weight:600;}"
+        )
+        self.label_table.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.label_locator = LabelLocator()
+        self.label_locator.setCursor(Qt.CursorShape.CrossCursor)
+        self.label_locator.regionClicked.connect(self._pick_label_at)
+        self.label_split = QSplitter(Qt.Orientation.Horizontal)
+        self.label_split.setChildrenCollapsible(False)
+        self.label_split.setHandleWidth(8)
+        self.label_split.addWidget(self.label_locator)
+        self.label_split.addWidget(self.label_table)
+        self.label_table.setMinimumWidth(300)
+        self.label_split.setSizes([440, 380])
+        self.label_split.hide()
+        self.label_table.currentCellChanged.connect(self._locate_reading)
+        labels.addWidget(self.label_split, 1)
         label_actions = QHBoxLayout()
         self.return_photo_button = QPushButton("View photo")
         self.return_photo_button.clicked.connect(lambda: self._focus_blueprint_section("preview"))
@@ -2914,6 +2998,7 @@ class NewInspectionPage(QWidget):
         self.vision_review_html_by_image.clear()
         self.vision_review_payload_by_image.clear()
         self.qc_review_payload_by_image.clear()
+        self._photo_cache = None
         self.preview_mode = "marked"
         self.preview_zoom = self.result_zoom = self.wire_preview_zoom = 1.0
         self.preview_rotation = self.result_rotation = self.wire_preview_rotation = 0
@@ -4327,12 +4412,27 @@ class NewInspectionPage(QWidget):
         candidates.append(source)
         return next((path for path in candidates if path.is_file()), source)
 
-    @staticmethod
-    def _draw_image_in_scroll(label: QLabel, scroll: QScrollArea, image_path: Path,
-                              zoom: float, rotation: int) -> None:
-        reader = QImageReader(str(image_path))
+    def _photo_image(self, image_path):
+        # Cache one decoded photo. Rescans replace overlays at the same path.
+        path = Path(image_path)
+        try:
+            stat = path.stat()
+            key = (path, stat.st_mtime_ns, stat.st_size, stat.st_ino)
+        except OSError:
+            key = None
+        if key and self._photo_cache and self._photo_cache[0] == key:
+            return self._photo_cache[1]
+        reader = QImageReader(str(path))
         reader.setAutoTransform(True)
-        pixmap = QPixmap.fromImage(reader.read())
+        image = reader.read()
+        self._photo_cache = None
+        if key and not image.isNull() and image.sizeInBytes() <= 64 * 1024 * 1024:
+            self._photo_cache = (key, image)
+        return image
+
+    def _draw_image_in_scroll(self, label: QLabel, scroll: QScrollArea, image_path: Path,
+                              zoom: float, rotation: int) -> None:
+        pixmap = QPixmap.fromImage(self._photo_image(image_path))
         if pixmap.isNull():
             label.setPixmap(QPixmap())
             label.setText("Image preview unavailable")
@@ -4477,21 +4577,59 @@ class NewInspectionPage(QWidget):
         if current is not None:
             self.show_preview(current)
 
+    def _copy_readings(self):
+        values = [self.label_table.item(row, 1).text()
+                  for row in range(self.label_table.rowCount()) if not self.label_table.isRowHidden(row)]
+        if values:
+            QApplication.clipboard().setText("\n".join(values))
+            self.copy_labels.setText("Copied")
+            self.copy_reset.start(1400)
+
+    def _pick_label_at(self, px, py):
+        table = self.label_table
+        hits = []
+        for row in range(table.rowCount()):
+            if table.isRowHidden(row):
+                continue
+            x, y, width, height = table.item(row, 1).data(Qt.ItemDataRole.UserRole)
+            if x <= px <= x + width and y <= py <= y + height:
+                hits.append((width * height, row))
+        if hits:
+            _, row = min(hits)
+            table.setCurrentCell(row, 1)
+            table.scrollToItem(table.item(row, 1))
+
+    def _locate_reading(self, row, *_):
+        cell = self.label_table.item(row, 1) if row >= 0 else None
+        self.label_locator.region = cell.data(Qt.ItemDataRole.UserRole) if cell else None
+        self.label_locator.update()
+
     def _filter_scanned_labels(self):
         query = self.label_search.text().strip().casefold()
         low_only = self.label_confidence.currentIndex() == 1
         count = self.label_table.rowCount()
         visible = 0
+        first = -1
         for row in range(count):
             text = self.label_table.item(row, 1).text()
             confidence = self.label_table.item(row, 2).data(Qt.ItemDataRole.UserRole)
             show = query in text.casefold() and (not low_only or confidence < 90)
             self.label_table.setRowHidden(row, not show)
+            if show and first < 0:
+                first = row
             visible += int(show)
+        self.copy_labels.setText("Copy list")
+        self.copy_labels.setEnabled(bool(visible))
+        current = self.label_table.currentRow()
+        if current < 0 or self.label_table.isRowHidden(current):
+            self.label_table.setCurrentCell(first, 1 if first >= 0 else -1)
+        self._locate_reading(self.label_table.currentRow() if visible else -1)
         self.label_count.setText(f"{visible} of {count}" if visible else "No matches")
 
     def _display_scanned_labels(self, image_key):
         self.label_filters.hide()
+        self.label_split.hide()
+        self.label_locator.set_photo()
         self.label_table.setRowCount(0)
         self.label_table.hide()
         self.preview_ocr_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -4514,10 +4652,8 @@ class NewInspectionPage(QWidget):
         if not words:
             self.preview_ocr_text.setText("No clear labels found. Take a closer photo with even lighting and try again.")
             return
-        self.preview_ocr_text.setText("Check each reading against its photo detail.")
-        reader = QImageReader(image_key)
-        reader.setAutoTransform(True)
-        image = reader.read()
+        self.preview_ocr_text.setText("Click a label in the photo or select a reading. Use ↑ and ↓ to browse.")
+        image = self._photo_image(image_key)
         if image.isNull():
             self.preview_ocr_text.setText("Photo unavailable. Reopen the original to verify its labels.")
             return
@@ -4536,20 +4672,29 @@ class NewInspectionPage(QWidget):
             row = self.label_table.rowCount()
             self.label_table.insertRow(row)
             detail = QLabel()
+            detail.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
             detail.setAlignment(Qt.AlignmentFlag.AlignCenter)
             crop = image.copy(x, y, width, height)
             detail.setPixmap(QPixmap.fromImage(crop).scaled(
-                160, 50, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                88, 42, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
             self.label_table.setCellWidget(row, 0, detail)
             for column, value in ((1, text), (2, f"{confidence:.0f}%")):
                 cell = QTableWidgetItem(value)
                 cell.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
+                if column == 1:
+                    cell.setData(Qt.ItemDataRole.UserRole, (
+                        x / image.width(), y / image.height(), width / image.width(), height / image.height()
+                    ))
+                    cell.setToolTip(text)
                 if column == 2:
                     cell.setData(Qt.ItemDataRole.UserRole, confidence)
+                    cell.setForeground(QColor("#086558" if confidence >= 90 else "#965210"))
                 self.label_table.setItem(row, column, cell)
 
         if self.label_table.rowCount():
             self.preview_ocr_text.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+            self.label_locator.set_photo(image)
+            self.label_split.show()
             self.label_search.clear()
             self.label_confidence.setCurrentIndex(0)
             self._filter_scanned_labels()
@@ -4597,6 +4742,8 @@ class NewInspectionPage(QWidget):
             self.original_preview_button.hide()
             self.label_table.setRowCount(0)
             self.label_table.hide()
+            self.label_split.hide()
+            self.label_locator.set_photo()
             self.label_filters.hide()
             self.preview.setPixmap(QPixmap())
             self.preview.setText("Choose photos from the upload screen to begin.")

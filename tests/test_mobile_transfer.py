@@ -66,7 +66,7 @@ def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch)
             assert b"} finally {" in page
             assert b'"These files are larger than 40 MB:\\n"' in page
             assert b'"\\nNot sent:\\n"' in page
-            assert b'sent ? "Send again" : "Retry sending photos"' in page
+            assert b'failed.length ? "Retry unsent photos" : "Send again"' in page
 
         request = urllib.request.Request(
             base + "/upload",
@@ -181,12 +181,16 @@ def test_mobile_scan_requires_session_and_matching_job(tmp_path, monkeypatch):
         server.update_scan(photos[0], "scanning", photo=3)
         assert poll(first)["state"] == "scanning"
         server.publish_scan(photos[0], {
-            "words": [{"text": "K1", "confidence": 95, "box": {}}],
+            "words": [{"text": "K1", "confidence": 95, "box": {}},
+                      {"text": "W101", "confidence": 92, "box": {"x": 8, "y": 6, "width": 16, "height": 12}}],
             "annotated_path": photos[0], "engine_path": "private",
         })
         result = poll(first)
         assert result["photo"] == 3
-        assert result["readings"] == [{"text": "K1", "confidence": 95}]
+        assert result["readings"] == [
+            {"text": "K1", "confidence": 95},
+            {"text": "W101", "confidence": 92, "region": [25, 25, 50, 50]},
+        ]
         assert "private" not in str(result)
         with Image.open(io.BytesIO(base64.b64decode(result["preview"]))) as image:
             assert image.size == (32, 24)
