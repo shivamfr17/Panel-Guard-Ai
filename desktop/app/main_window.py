@@ -102,7 +102,7 @@ from desktop.services.mobile_transfer import MobileTransferServer
 
 
 @lru_cache(maxsize=96)
-def icon_pixmap(name: str, size: int = 20) -> QPixmap:
+def icon_pixmap(name: str, size: int = 20, *, artwork: bool = False) -> QPixmap:
     """Render a bundled SVG icon once and reuse its crisp transparent pixmap."""
     if not name or "/" in name or "\\" in name:
         raise ValueError(f"Invalid icon name: {name!r}")
@@ -110,7 +110,10 @@ def icon_pixmap(name: str, size: int = 20) -> QPixmap:
         resource_root = Path(sys._MEIPASS)
     else:
         resource_root = Path(__file__).resolve().parents[2]
-    icon_path = resource_root / "desktop" / "resources" / "icons" / f"{name}.svg"
+    directory = resource_root / "desktop" / "resources" / "icons"
+    if artwork:
+        directory = directory / "art"
+    icon_path = directory / f"{name}.svg"
     if not icon_path.is_file():
         raise FileNotFoundError(f"Bundled interface icon is missing: {icon_path}")
 
@@ -130,6 +133,13 @@ def icon_pixmap(name: str, size: int = 20) -> QPixmap:
     renderer.render(painter, QRectF(0, 0, size, size))
     painter.end()
     return pixmap
+
+
+def illustration(name: str, size: int) -> QIcon:
+    """Supply native and high-DPI images without applying a monochrome tint."""
+    image = QIcon(icon_pixmap(name, size, artwork=True))
+    image.addPixmap(icon_pixmap(name, size * 2, artwork=True))
+    return image
 
 
 def app_icon(name: str, size: int = 20) -> QIcon:
@@ -436,12 +446,14 @@ class DashboardPage(QWidget):
         self.last_refresh_label.setObjectName("mono")
         heading.addWidget(self.last_refresh_label, 0, Qt.AlignmentFlag.AlignVCenter)
         history_button = QPushButton("Inspection history")
-        set_button_icon(history_button, "clock-arrow-up", 17, "#334155")
+        history_button.setIcon(illustration("archive", 22))
+        history_button.setIconSize(QSize(22, 22))
         history_button.setObjectName("secondary")
         history_button.clicked.connect(on_history)
         new_button = QPushButton("New inspection")
         new_button.setObjectName("primary")
-        set_button_icon(new_button, "image-plus")
+        new_button.setIcon(illustration("photos", 22))
+        new_button.setIconSize(QSize(22, 22))
         new_button.clicked.connect(on_new_inspection)
         heading.addWidget(history_button)
         heading.addWidget(new_button)
@@ -507,20 +519,20 @@ class DashboardPage(QWidget):
         guide_layout.setSpacing(10)
         self.shortcuts_by_tool = {}
         for key, text, icon in (
-            ("upload", "Add photos", "image-plus"),
-            ("preview", "Photo preview", "scan-text"),
-            ("reference", "Compare", "file-spreadsheet"),
-            ("report", "Export", "download"),
+            ("upload", "Add photos", "photos"),
+            ("preview", "Photo preview", "inspect"),
+            ("reference", "Compare", "compare"),
+            ("report", "Export", "report"),
         ):
             item = QToolButton()
             item.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
             item.setText(text)
-            item.setIcon(tinted_icon(icon, 29, "#0f766e"))
-            item.setIconSize(QSize(29, 29))
+            item.setIcon(illustration(icon, 56))
+            item.setIconSize(QSize(56, 56))
             item.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Preferred)
             item.setCursor(Qt.CursorShape.PointingHandCursor)
             item.setStyleSheet(
-                "QToolButton{background:#f0fdfa;color:#134e4a;border:1px solid #99e3d8;"
+                "QToolButton{background:#f8fafc;color:#193354;border:1px solid #dae4ed;"
                 "border-radius:9px;padding:9px;font-weight:600}"
                 "QToolButton:hover,QToolButton:focus{background:#ccfbf1;border-color:#0f766e}"
             )
@@ -1354,11 +1366,9 @@ class NewInspectionPage(QWidget):
         self.file_list = QListWidget()
         self.file_list.setMinimumWidth(0)
         self.file_list.currentItemChanged.connect(self.show_preview)
-        self.add_button = QPushButton("Add photographs")
-        set_button_icon(self.add_button, "image-plus")
+        self.add_button = QToolButton()
         self.add_button.clicked.connect(self.add_photographs)
-        self.phone_button = QPushButton("Send from phone")
-        set_button_icon(self.phone_button, "upload")
+        self.phone_button = QToolButton()
         self.phone_button.setObjectName("secondary")
         self.phone_button.setToolTip("Scan a QR code on your phone and transfer photos over the same Wi-Fi network.")
         self.phone_button.clicked.connect(self.connect_phone)
@@ -1466,7 +1476,8 @@ class NewInspectionPage(QWidget):
             "Read text (OCR)", "Extract visible text from the selected photograph, or process every photograph."
         )
         self.ocr_button = QPushButton("Read selected photo")
-        set_button_icon(self.ocr_button, "scan-text")
+        self.ocr_button.setIcon(illustration("inspect", 22))
+        self.ocr_button.setIconSize(QSize(22, 22))
         self.ocr_button.clicked.connect(self.run_ocr)
         self.ocr_button.setEnabled(False)
         self.batch_ocr_button = QPushButton("Read all photos")
@@ -1545,7 +1556,8 @@ class NewInspectionPage(QWidget):
             "Quality review", "Review automated prompts. A prompt is not a confirmed defect."
         )
         self.qc_button = QPushButton("Run quality review")
-        set_button_icon(self.qc_button, "clipboard-check")
+        self.qc_button.setIcon(illustration("results", 22))
+        self.qc_button.setIconSize(QSize(22, 22))
         self.qc_button.setObjectName("secondary")
         self.qc_button.setToolTip("Apply transparent review rules to saved OCR and reference results.")
         self.qc_button.clicked.connect(self.run_qc_review)
@@ -1619,7 +1631,8 @@ class NewInspectionPage(QWidget):
             "Component detection", "Review Grounding DINO suggestions."
         )
         self.component_button = QPushButton("Detect components")
-        set_button_icon(self.component_button, "boxes")
+        self.component_button.setIcon(illustration("components", 22))
+        self.component_button.setIconSize(QSize(22, 22))
         self.component_button.setObjectName("subtle")
         self.component_button.clicked.connect(self.run_component_scan)
         self.component_button.setEnabled(False)
@@ -1640,7 +1653,8 @@ class NewInspectionPage(QWidget):
             "Visual AI review", "Use the locally installed vision model to describe visible evidence in one photograph."
         )
         self.vision_button = QPushButton("Review selected photo with Qwen3-VL")
-        set_button_icon(self.vision_button, "brain-circuit")
+        self.vision_button.setIcon(illustration("vision", 22))
+        self.vision_button.setIconSize(QSize(22, 22))
         self.vision_button.setObjectName("subtle")
         self.vision_button.setToolTip("Uses local processing only. No cloud inference or automatic model download.")
         self.vision_button.clicked.connect(self.run_vision_review)
@@ -2123,15 +2137,6 @@ class NewInspectionPage(QWidget):
 
         # 1. Upload image.
         upload = add_section("upload", "Upload panel photographs")
-        upload_intro = QLabel(
-            "Choose photos or drag them onto this page. The newest photo opens in preview."
-        )
-        upload_intro.setWordWrap(True)
-        upload_intro.setAlignment(Qt.AlignmentFlag.AlignHCenter)
-        upload_intro.setStyleSheet(
-            "background: transparent; color: #475569; font-size: 14px; padding: 8px 18px;"
-        )
-        upload.addWidget(upload_intro)
         name_row = QHBoxLayout()
         name_row.addWidget(QLabel("Inspection name"))
         name_row.addWidget(self.title_input, 1)
@@ -2144,30 +2149,27 @@ class NewInspectionPage(QWidget):
 
         upload_row = QHBoxLayout()
         upload_row.setSpacing(22)
-        upload_row.addSpacing(2)
         self.add_button.setText("Choose photos\nfrom this computer\nJPG · PNG · WEBP · BMP")
-        self.add_button.setToolTip("Open the file picker and import one or more panel photographs.")
-        set_button_icon(self.add_button, "image-plus", 42, color="#0F766E")
-        self.add_button.setStyleSheet(tile_style)
-        self.add_button.setMinimumSize(180, 150)
-        self.add_button.setMaximumSize(430, 260)
-        self.add_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
+        self.add_button.setToolTip("Choose one or more panel photos from this computer.")
         self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
-        self.phone_button.setToolTip("Open a temporary QR connection for transferring photos from your phone.")
-        set_button_icon(self.phone_button, "phone-qr", 42, color="#0F766E")
-        self.phone_button.setStyleSheet(tile_style)
-        self.phone_button.setMinimumSize(180, 150)
-        self.phone_button.setMaximumSize(430, 260)
-        self.phone_button.setSizePolicy(
-            QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
-        )
-        upload_row.addWidget(self.add_button, 1)
-        upload_row.addWidget(self.phone_button, 1)
-        upload_row.addSpacing(2)
-        upload.addStretch(1)
-        upload.addLayout(upload_row)
+        self.phone_button.setToolTip("Open a temporary QR connection for transferring photos.")
+        for button, name in ((self.add_button, "photos"), (self.phone_button, "phone")):
+            button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
+            button.setIcon(illustration(name, 104))
+            button.setIconSize(QSize(104, 104))
+            button.setAccessibleName(button.text().splitlines()[0])
+            button.setCursor(Qt.CursorShape.PointingHandCursor)
+            button.setStyleSheet(
+                "QToolButton {color:#17395a; background:#f7faff; border:1px solid #cfdef0;"
+                "border-radius:16px; padding:10px; font-size:15px; font-weight:600}"
+                "QToolButton:hover,QToolButton:focus {background:#edf6ff; border:2px solid #4183cf}"
+                "QToolButton:pressed {background:#d7ebff}"
+                "QToolButton:disabled {background:#f1f5f9; color:#64748b}"
+            )
+            button.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+            button.setMaximumSize(470, 280)
+            upload_row.addWidget(button, 1)
+        upload.addLayout(upload_row, 1)
         self.setAcceptDrops(True)
         self.upload_status_label = QLabel("Or drop photos here from your computer.")
         self.upload_status_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -2176,7 +2178,6 @@ class NewInspectionPage(QWidget):
             "background: transparent; color: #475569; font-size: 12px; padding: 8px;"
         )
         upload.addWidget(self.upload_status_label)
-        upload.addStretch(1)
 
         # 2. Image preview: photo workspace on the left, readable OCR panel on the right.
         preview_layout = add_section("preview", "Photo preview")
@@ -2184,7 +2185,8 @@ class NewInspectionPage(QWidget):
         preview_toolbar = QHBoxLayout()
         self.tool_menu_button = QPushButton("Choose tool")
         self.tool_menu_button.setObjectName("primary")
-        set_button_icon(self.tool_menu_button, "boxes", 18)
+        self.tool_menu_button.setIcon(illustration("components", 22))
+        self.tool_menu_button.setIconSize(QSize(22, 22))
         self.tool_menu_button.setAccessibleName("Choose inspection tool")
         preview_toolbar.addWidget(self.tool_menu_button)
         preview_toolbar.addStretch(1)
@@ -2200,7 +2202,8 @@ class NewInspectionPage(QWidget):
         self.preview_photo_selector.currentIndexChanged.connect(self._select_preview_photo)
 
         self.preview_add_button = QPushButton("Add photos")
-        set_button_icon(self.preview_add_button, "image-plus", 18, "#334155")
+        self.preview_add_button.setIcon(illustration("photos", 24))
+        self.preview_add_button.setIconSize(QSize(24, 24))
         self.preview_add_button.setObjectName("secondary")
         self.preview_add_button.setToolTip("Open the file picker to add more panel photographs.")
         self.preview_add_button.clicked.connect(self.add_photographs)
@@ -2401,14 +2404,15 @@ class NewInspectionPage(QWidget):
         self.reference_photo_button.setText("Reference photo (optional)")
         set_button_icon(self.compare_button, "file-search", 16, "#334155")
         for button, icon, status, hint in (
-            (self.reference_button, "file-spreadsheet", self.reference_label,
+            (self.reference_button, "compare", self.reference_label,
              "Use a file with an expected_label column to check scanned labels."),
-            (self.reference_photo_button, "image-plus", self.reference_photo_label,
+            (self.reference_photo_button, "photos", self.reference_photo_label,
              "Use a reference photo for manual review only."),
         ):
             row = QHBoxLayout()
             row.setSpacing(16)
-            set_button_icon(button, icon, 18, "#334155")
+            button.setIcon(illustration(icon, 28))
+            button.setIconSize(QSize(28, 28))
             button.setMinimumWidth(245)
             status.setWordWrap(True)
             status.setTextFormat(Qt.TextFormat.PlainText)
@@ -2503,10 +2507,11 @@ class NewInspectionPage(QWidget):
         # 9. PDF report.
         report_layout = add_section("report", "PDF report")
         self.export_pdf_button.setText("Make a PDF report")
-        set_button_icon(self.export_pdf_button, "file-text", 32, "#0f766e")
+        self.export_pdf_button.setIcon(illustration("report", 72))
+        self.export_pdf_button.setIconSize(QSize(72, 72))
         self.export_pdf_button.setStyleSheet(tile_style)
         self.export_pdf_button.setMinimumSize(250, 180)
-        self.export_pdf_button.setMaximumSize(340, 230)
+        self.export_pdf_button.setMaximumSize(420, 230)
         report_layout.addStretch(1)
         report_layout.addWidget(self.export_pdf_button, 0, Qt.AlignmentFlag.AlignHCenter)
         report_layout.addWidget(self.export_json_button, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -2530,22 +2535,19 @@ class NewInspectionPage(QWidget):
         self.tool_menu_button.setMenu(menu)
         self.tool_actions = {}
         groups = (
-            (("upload", "Upload photos"), ("preview", "Photo preview"), ("labels", "Scanned labels")),
-            (("defects", "Components"), ("vision", "Visual AI"), ("defect_details", "Wire findings"),
-             ("reference", "Reference comparison"), ("quality", "Quality review")),
-            (("results", "Results"), ("text_values", "Text values"), ("report", "Export report")),
+            (("upload", "Upload photos", "photos"), ("preview", "Photo preview", "inspect"),
+             ("labels", "Scanned labels", "values")),
+            (("defects", "Components", "components"), ("vision", "Visual AI", "vision"),
+             ("defect_details", "Wire findings", "wires"), ("reference", "Reference comparison", "compare"),
+             ("quality", "Quality review", "inspect")),
+            (("results", "Results", "results"), ("text_values", "Text values", "values"),
+             ("report", "Export report", "report")),
         )
-        icons = {
-            "upload": "image-plus", "preview": "image", "labels": "scan-text",
-            "defects": "boxes", "vision": "brain-circuit", "defect_details": "scan-line",
-            "reference": "file-spreadsheet", "quality": "clipboard-check",
-            "results": "check", "text_values": "braces", "report": "file-text",
-        }
         for group in groups:
             if self.tool_actions:
                 menu.addSeparator()
-            for key, label in group:
-                action = menu.addAction(tinted_icon(icons[key], 18, "#0f766e"), label)
+            for key, label, art in group:
+                action = menu.addAction(illustration(art, 20), label)
                 action.setCheckable(True)
                 action.triggered.connect(lambda _checked=False, target=key: self._focus_blueprint_section(target))
                 self.tool_actions[key] = action
@@ -4647,9 +4649,9 @@ class NewInspectionPage(QWidget):
 
 class MainWindow(QMainWindow):
     NAV_ITEMS = [
-        (0, "house", "Home"),
-        (1, "scan-line", "Inspection tools"),
-        (2, "clock-arrow-up", "Saved inspections"),
+        (0, "home", "Home"),
+        (1, "inspect", "Inspection tools"),
+        (2, "archive", "Saved inspections"),
         (3, "settings", "Settings"),
     ]
 
@@ -4883,7 +4885,8 @@ class MainWindow(QMainWindow):
 
     def _add_nav_button(self, layout, index: int, icon: str, label: str) -> None:
         button = QPushButton()
-        set_button_icon(button, icon, 18)
+        button.setIcon(illustration(icon, 26))
+        button.setIconSize(QSize(26, 26))
         button.setObjectName("nav_text_button")
         button.setText(label)
         button.setFixedSize(182, 42)

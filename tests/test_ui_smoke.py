@@ -1299,3 +1299,17 @@ def test_drag_import_zoom_pan_and_sidebar(monkeypatch, qapp, tmp_path):
     finally:
         window.close()
         qapp.processEvents()
+
+
+def test_feature_artwork_keeps_multiple_colours_at_both_scales(qapp):
+    from desktop.app.main_window import illustration
+
+    for name in ("photos", "phone", "inspect", "compare", "report", "archive", "home",
+                 "settings", "components", "vision", "wires", "values", "results"):
+        art = illustration(name, 40)
+        for size in (40, 80):
+            image = art.pixmap(size, size).toImage()
+            assert image.width() == size
+            colours = {image.pixel(x, y) for x in range(size) for y in range(size)
+                       if image.pixelColor(x, y).alpha() == 255}
+            assert len(colours) >= 2, name

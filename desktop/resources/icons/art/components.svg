@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <path fill="#fbb647" d="M8 32L64 5L120 32L64 65Z"/>
+  <path fill="#fb8446" d="M8 32L64 65V124L8 91Z"/>
+  <path fill="#db5544" d="M120 32L64 65V124L120 91Z"/>
+  <path fill="#ffefb8" d="M28 22L46 13L102 42V68L85 78V52Z"/>
+  <path fill="#fff" d="M20 68L48 84V99L20 83Z"/>
+</svg>

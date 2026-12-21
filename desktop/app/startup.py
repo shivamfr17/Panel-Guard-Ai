@@ -4,7 +4,7 @@ from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QStackedWidget, QVBoxLayout,
 )
 
-from desktop.app.main_window import TaskWorker, icon_pixmap, set_button_icon, tinted_icon
+from desktop.app.main_window import TaskWorker, icon_pixmap, set_button_icon, illustration
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 
@@ -82,11 +82,11 @@ class StartupDialog(QDialog):
         guide = QFrame()
         guide.setObjectName("checks")
         cards = QHBoxLayout(guide)
-        for name, caption in (("images", "Import photos"), ("scan-text", "Check labels"),
-                              ("file-text", "Export a report")):
+        for name, caption in (("photos", "Import photos"), ("inspect", "Check labels"),
+                              ("report", "Export a report")):
             column = QVBoxLayout()
             glyph = QLabel()
-            glyph.setPixmap(tinted_icon(name, 44, "#0f766e").pixmap(44, 44))
+            glyph.setPixmap(illustration(name, 72).pixmap(72, 72))
             glyph.setAlignment(Qt.AlignmentFlag.AlignCenter)
             column.addStretch()
             column.addWidget(glyph)
