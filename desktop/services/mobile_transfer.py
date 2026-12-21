@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import base64
+import io
 import hmac
 import json
 import re
@@ -10,6 +12,8 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+
+from PIL import Image
 
 from desktop.services.image_store import ALLOWED_SUFFIXES, MAX_IMAGE_BYTES, import_original_image
 from desktop.services.sqlite_store import add_inspection_photo
@@ -22,7 +26,8 @@ _UPLOAD_PAGE = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#14212b">
-<title>Panel Guard AI · Send photos</title>
+<title>Send photos to Panel Guard AI</title>
+<meta name="referrer" content="no-referrer">
 <style>
 :root{font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#edf4f7;background:#14212b}
 *{box-sizing:border-box}
@@ -49,22 +54,46 @@ button:disabled{opacity:.45;cursor:not-allowed}
 #status{margin-top:15px;padding:12px 13px;border-radius:9px;background:#1c2933;white-space:pre-wrap;overflow-wrap:anywhere;font-size:.92rem;line-height:1.45;color:#d6e5e9}
 small{display:block;margin-top:18px;color:#91a7b2;line-height:1.5}
 @media(max-width:380px){main{padding:17px}.picker{min-height:140px}}
+.sources{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sources .picker{padding:12px 6px;min-height:114px;border:1px solid #48647a}
+.sources .picker strong{font-size:.95rem}
+.sources svg{width:52px;height:52px}
+#results article{margin-top:16px;background:#f7fbff;color:#15344a;border-radius:12px;padding:14px;overflow-wrap:anywhere}
+#results img{width:100%;border-radius:8px;margin-top:12px}
+#results h2{font-size:1rem;margin:0 0 6px}
+#results .reading{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid #dae5ed}
+#results small{color:#436274;margin:10px 0}
+main{min-width:0}
+body{grid-template-columns:minmax(0,1fr)}
 </style>
 </head>
 <body><main>
-<div class="brand"><span class="brand-mark">PG</span> Panel Guard AI · Local photo transfer</div>
-<h1>Send photos to Panel Guard AI</h1>
-<p>Choose one or more panel photographs from your phone. On most phones, you can select images from your gallery or take a new photo.</p>
+<div class="brand"><span class="brand-mark">PG</span> Panel Guard AI</div>
+<section id="upload-view">
+<h1>Scan panel labels</h1>
+<p>Take a photo or choose one from your gallery. The PC scans it and sends the results here.</p>
+<div class="sources">
+<input id="camera" type="file" accept="image/*" capture="environment" hidden>
+<button id="take" class="picker" type="button">
+<svg aria-hidden="true" viewBox="0 0 64 64"><rect x="5" y="16" width="54" height="39" rx="8" fill="#39b8ed"/><path fill="#39b8ed" d="M16 18L23 9H40L48 18Z"/><circle cx="32" cy="35" r="14" fill="#173e77" stroke="#e0faff" stroke-width="4"/><circle cx="28" cy="31" r="4" fill="#87dcff"/></svg>
+<strong>Take photo</strong></button>
 <input id="photos" type="file" accept="image/*" multiple aria-describedby="picker-help">
 <button id="pick-photos" class="picker" type="button" aria-controls="photos">
-  <span class="picker-icon" aria-hidden="true">＋</span>
-  <strong>Choose photos</strong>
-  <span id="picker-help">Tap here to open your photo gallery or camera.</span>
-</button>
-<ul id="file-list" aria-live="polite"><li>No photos selected yet.</li></ul>
-<button id="send" type="button" disabled>Send photos to computer</button>
-<div id="status" role="status" aria-live="polite">Choose photos to begin.</div>
-<small>Keep this page open until the transfer finishes. Maximum 40 MB per photo. Only send images to a trusted private Wi-Fi network.</small>
+<svg aria-hidden="true" viewBox="0 0 64 64"><rect x="14" y="9" width="45" height="39" rx="6" fill="#416bd0" transform="rotate(15 36 28)"/><rect x="3" y="19" width="49" height="39" rx="6" fill="#28b0ea"/><circle cx="39" cy="30" r="4" fill="#dcfaff"/><path fill="#153f76" d="M3 50L21 33L46 58H9Q3 58 3 50"/></svg>
+<strong>Choose photos</strong></button>
+</div>
+<small id="picker-help">JPG, PNG, WEBP or BMP · Up to 40 MB each</small>
+<ul id="file-list" aria-live="polite"></ul>
+<button id="send" type="button" disabled>Send and scan</button>
+<div id="status" role="status" aria-live="polite" hidden></div>
+<button id="recent" type="button" hidden>View scans</button>
+</section>
+<section id="scan-view" hidden>
+<h1>Scan results</h1>
+<button id="more" type="button">Scan more</button>
+<div id="results" aria-live="polite"></div>
+</section>
+<small>Keep this page open on trusted private Wi-Fi. Stop the phone session on your PC when finished.</small>
 </main>
 <script>
 const token = new URLSearchParams(location.search).get("token") || "";
@@ -74,6 +103,26 @@ const button = document.getElementById("send");
 const statusBox = document.getElementById("status");
 const fileList = document.getElementById("file-list");
 const pickerHelp = document.getElementById("picker-help");
+const camera = document.getElementById("camera");
+const take = document.getElementById("take");
+const results = document.getElementById("results");
+const recent = document.getElementById("recent");
+const more = document.getElementById("more");
+function showResults(show) {
+  document.getElementById("upload-view").hidden = show;
+  document.getElementById("scan-view").hidden = !show;
+  recent.hidden = !results.childElementCount;
+  window.scrollTo(0, 0);
+}
+recent.onclick = () => showResults(true);
+more.onclick = () => {
+  picker.value = camera.value = "";
+  selectFiles([]);
+  showResults(false);
+};
+let selected = [];
+take.addEventListener("click", () => { camera.value = ""; camera.click(); });
+camera.addEventListener("change", () => selectFiles(camera.files));
 const maxBytes = 40 * 1024 * 1024;
 
 pickButton.addEventListener("click", () => {
@@ -85,36 +134,78 @@ function formatSize(bytes) {
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
 }
 
-picker.addEventListener("change", () => {
-  const files = Array.from(picker.files || []);
+picker.addEventListener("change", () => selectFiles(picker.files));
+function selectFiles(input) {
+  selected = Array.from(input || []);
   fileList.replaceChildren();
-  if (!files.length) {
-    fileList.innerHTML = "<li>No photos selected yet.</li>";
-    pickerHelp.textContent = "Choose images from your gallery or take a photo.";
-    button.disabled = true;
-    button.textContent = "Send photos to computer";
-    statusBox.textContent = "Choose photos to begin.";
-    return;
+  statusBox.hidden = true;
+  pickerHelp.textContent = "JPG, PNG, WEBP or BMP · Up to 40 MB each";
+  button.disabled = !selected.length;
+  button.textContent = selected.length > 1 ? "Scan " + selected.length + " photos" : "Send and scan";
+  for (const [index, file] of selected.entries()) {
+    const item = element(fileList, "li", "");
+    element(item, "span", file.name.length > 32 ? "Photo " + (index + 1) : file.name);
+    element(item, "span", formatSize(file.size)).className = "size";
   }
-  pickerHelp.textContent = files.length + " photo(s) selected. Choose again to change selection.";
-  button.disabled = false;
-  button.textContent = "Send " + files.length + " photo(s) to computer";
-  for (const file of files) {
-    const item = document.createElement("li");
-    const name = document.createElement("span");
-    name.textContent = file.name;
-    const size = document.createElement("span");
-    size.className = "size";
-    size.textContent = formatSize(file.size);
-    item.append(name, size);
-    fileList.append(item);
+}
+
+function element(parent, tag, text) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  parent.append(node);
+  return node;
+}
+
+let photoNumber = 0;
+async function watchScan(id, number = ++photoNumber) {
+  const card = document.createElement("article");
+  results.prepend(card);
+  const heading = element(card, "h2", "Photo " + number);
+  const state = element(card, "div", "Queued on computer…");
+  let failures = 0;
+  for (;;) {
+    try {
+      const response = await fetch("/result", {headers:{"X-Panel-Token": token, "X-Panel-Job": id},
+                                              cache:"no-store"});
+      if (!response.ok) { state.textContent = "Session expired. Check this scan on the PC."; return; }
+      const data = await response.json();
+      failures = 0;
+      if (data.photo) heading.textContent = "Photo " + data.photo;
+      if (data.state === "failed") { state.textContent = data.message; return; }
+      if (data.state === "ready") {
+        state.textContent = data.readings.length ? "Scan complete" : "No clear labels. Try a closer photo.";
+        if (data.preview) {
+          const image = element(card, "img", "");
+          image.alt = "Marked photograph";
+          image.src = "data:image/jpeg;base64," + data.preview;
+        }
+        if (data.readings.length) element(card, "small", "Reading · OCR confidence. Verify against the photo.");
+        for (const word of data.readings) {
+          const row = element(card, "div", "");
+          row.className = "reading";
+          element(row, "strong", word.text);
+          element(row, "span", Math.round(word.confidence) + "%");
+        }
+        return;
+      }
+      state.textContent = data.state === "scanning" ? "Scanning on computer…" : "Queued on computer…";
+    } catch {
+      if (++failures >= 5) {
+        state.textContent = "Disconnected. Check that the phone session is still open.";
+        const retry = element(card, "button", "Reconnect");
+        retry.onclick = () => { card.remove(); watchScan(id, number); };
+        return;
+      }
+      state.textContent = "Reconnecting…";
+    }
+    await new Promise(resolve => setTimeout(resolve, 1100));
   }
-  statusBox.textContent = "Ready to send " + files.length + " photo(s).";
-});
+}
 
 button.addEventListener("click", async () => {
-  const files = Array.from(picker.files || []);
-  if (!files.length) { statusBox.textContent = "Tap Choose photos first."; return; }
+  const files = selected;
+  statusBox.hidden = false;
+  if (!files.length) return;
   const oversized = files.filter(file => file.size > maxBytes);
   if (oversized.length) {
     statusBox.textContent = "These files are larger than 40 MB:\\n" + oversized.map(file => file.name).join("\\n");
@@ -123,6 +214,7 @@ button.addEventListener("click", async () => {
   button.disabled = true;
   pickButton.disabled = true;
   picker.disabled = true;
+  take.disabled = true;
   let sent = 0, failed = [];
   try {
     for (const file of files) {
@@ -140,6 +232,7 @@ button.addEventListener("click", async () => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error || "Upload failed");
         sent++;
+        if (result.job) watchScan(result.job);
       } catch (error) {
         failed.push(file.name + ": " + (error && error.message ? error.message : "Network error"));
       }
@@ -148,10 +241,15 @@ button.addEventListener("click", async () => {
     button.disabled = false;
     pickButton.disabled = false;
     picker.disabled = false;
+    take.disabled = false;
   }
-  statusBox.textContent = sent + " photo(s) sent." +
+  statusBox.textContent = sent + (sent === 1 ? " photo sent." : " photos sent.") +
     (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
   button.textContent = sent ? "Send again" : "Retry sending photos";
+  if (sent) {
+    recent.hidden = false;
+    if (!failed.length && results.childElementCount) showResults(true);
+  }
 });
 </script></body></html>
 """
@@ -211,6 +309,44 @@ class MobileTransferServer:
         self.httpd: ThreadingHTTPServer | None = None
         self.thread: threading.Thread | None = None
         self.url: str | None = None
+        self._lock = threading.Lock()
+        self._jobs = {}
+        self._paths = {}
+
+    def _register(self, path: Path) -> str:
+        job = secrets.token_urlsafe(20)
+        with self._lock:
+            self._paths[str(path)] = job
+            self._jobs[job] = {"state": "queued"}
+        return job
+
+    def update_scan(self, path, state: str, **data):
+        """Publish only scans registered by this specific receiver."""
+        with self._lock:
+            job = self._paths.get(str(path))
+            if job is None:
+                return
+            self._jobs[job] = {**self._jobs[job], "state": state, **data}
+            if state in ("ready", "failed"):
+                self._paths.pop(str(path))
+                finished = [key for key, result in self._jobs.items()
+                            if result["state"] in ("ready", "failed")]
+                for key in finished[:-32]:
+                    del self._jobs[key]
+
+    def publish_scan(self, path, result):
+        readings = [{"text": word["text"], "confidence": word["confidence"]}
+                    for word in result["words"]]
+        preview = ""
+        try:
+            with Image.open(result["annotated_path"]) as image:
+                image.thumbnail((1024, 1024))
+                buffer = io.BytesIO()
+                image.convert("RGB").save(buffer, "JPEG", quality=80)
+                preview = base64.b64encode(buffer.getvalue()).decode("ascii")
+        except (OSError, ValueError):
+            pass
+        self.update_scan(path, "ready", readings=readings, preview=preview)
 
     def start(self) -> str:
         if self.httpd is not None:
@@ -221,6 +357,7 @@ class MobileTransferServer:
         owner = self
 
         class UploadHandler(BaseHTTPRequestHandler):
+            timeout = 45
             server_version = "PanelGuardPhotoReceiver/1.0"
 
             def log_message(self, format, *args):
@@ -236,13 +373,25 @@ class MobileTransferServer:
                 self.wfile.write(body)
 
             def do_GET(self) -> None:
+                if urlsplit(self.path).path == "/result":
+                    supplied = self.headers.get("X-Panel-Token", "")
+                    if not supplied.isascii() or not hmac.compare_digest(supplied, owner.token):
+                        self._send_json(403, {"error": "Invalid or expired connection"})
+                        return
+                    with owner._lock:
+                        result = owner._jobs.get(self.headers.get("X-Panel-Job", ""))
+                    if result is None:
+                        self._send_json(404, {"error": "Unknown scan"})
+                    else:
+                        self._send_json(200, result)
+                    return
                 if urlsplit(self.path).path != "/":
                     self._send_json(404, {"error": "Not found"})
                     return
                 query = urlsplit(self.path).query
                 from urllib.parse import parse_qs
                 supplied = parse_qs(query).get("token", [""])[0]
-                if not hmac.compare_digest(supplied, owner.token):
+                if not supplied.isascii() or not hmac.compare_digest(supplied, owner.token):
                     self._send_json(403, {"error": "Invalid or expired connection link"})
                     return
                 body = _UPLOAD_PAGE.encode("utf-8")
@@ -259,7 +408,7 @@ class MobileTransferServer:
                     self._send_json(404, {"error": "Not found"})
                     return
                 supplied = self.headers.get("X-Panel-Token", "")
-                if not hmac.compare_digest(supplied, owner.token):
+                if not supplied.isascii() or not hmac.compare_digest(supplied, owner.token):
                     self._send_json(403, {"error": "Invalid or expired connection"})
                     return
                 try:
@@ -285,6 +434,9 @@ class MobileTransferServer:
                                     raise ValueError("The upload ended before the full image arrived.")
                                 temporary.write(chunk)
                                 remaining -= len(chunk)
+                        if not hmac.compare_digest(supplied, owner.token):
+                            self._send_json(403, {"error": "Phone session ended"})
+                            return
                         saved = import_original_image(
                             temporary_path, owner.inspection_folder / "originals"
                         )
@@ -296,11 +448,13 @@ class MobileTransferServer:
                     except Exception:
                         saved.unlink(missing_ok=True)
                         raise
-                    if callable(owner.on_photo):
+                    job = owner._register(saved) if callable(owner.on_photo) else None
+                    if job:
                         owner.on_photo(saved)
-                    self._send_json(200, {"ok": True, "filename": saved.name})
+                    self._send_json(200, {"ok": True, "job": job})
                 except (OSError, ValueError) as exc:
-                    self._send_json(400, {"error": str(exc)})
+                    self._send_json(400, {"error": str(exc) if isinstance(exc, ValueError)
+                                          else "The computer could not read this photo."})
                 except Exception:
                     self._send_json(500, {"error": "The desktop could not save this photo."})
 
@@ -317,6 +471,7 @@ class MobileTransferServer:
         self.url = f"http://{host}:{port}/?token={self.token}"
         self.thread = threading.Thread(
             target=self.httpd.serve_forever,
+            kwargs={"poll_interval": 0.1},
             name="PanelGuardMobileReceiver",
             daemon=True,
         )
@@ -326,6 +481,10 @@ class MobileTransferServer:
     def stop(self) -> None:
         server, self.httpd = self.httpd, None
         self.url = None
+        self.token = secrets.token_urlsafe(32)
+        with self._lock:
+            self._jobs.clear()
+            self._paths.clear()
         if server is not None:
             server.shutdown()
             server.server_close()

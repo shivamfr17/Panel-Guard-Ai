@@ -8,9 +8,17 @@ Use **Ctrl+B** to collapse or expand the sidebar. Home shortcuts open tools in t
 
 ## Work with photos
 
-Drop photos onto the upload page, select them from the computer or use **Send from phone** on the upload page. The phone and computer need to share a trusted local Wi-Fi network. The imported photo opens in **Photo preview**. Use the photo selector to switch photos and **Add photos** to import more. Long filenames appear as short photo numbers. Hover over the selector entries for the stored names.
+Drop photos onto the upload page, select them from the computer or use **Scan with phone** on the upload page. The phone and computer need to share a trusted local Wi-Fi network. The imported photo opens in **Photo preview**. Use the photo selector to switch photos and **Add photos** to import more. Long filenames appear as short photo numbers. Hover over the selector entries for the stored names.
 
-In Photo preview, use **Ctrl + mouse wheel** to zoom, drag to pan and double-click to fit. **Ctrl+0** also resets rotation. These controls only change the view.
+### Phone scans
+
+Choose **Scan with phone** and scan the QR code using your phone camera. This opens a mobile web app. Tap **Take photo** or **Choose photos**, then **Send and scan**. Leave the page open. The PC queues the photos and runs Tesseract locally. The phone shows marked previews, readings and confidence scores. The PC opens **Scanned labels** for the newest scan. Use the photo selector to check earlier scans. Use **Scan more** for another upload.
+
+Only use a trusted private network. The link uses HTTP. Anyone with it can submit photos until you choose **Stop phone** in Inspection tools or close the desktop app. Stop the session before switching inspections. Already received photos remain saved on the PC. The phone page shows results for its uploads, without access to saved inspections.
+
+### Photo controls
+
+In Photo preview, use the zoom slider (40–300%) or **Ctrl + mouse wheel** to zoom, drag to pan and double-click to fit. **Ctrl+0** also resets rotation. These controls only change the view.
 
 Use **Choose tool** to open any inspection page. The top-left back arrow returns to your previous page. You can move between tools without completing a sequence.
 

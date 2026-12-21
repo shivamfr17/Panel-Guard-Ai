@@ -140,3 +140,64 @@ def test_mobile_receiver_rejects_invalid_token_and_unsupported_file(tmp_path, mo
             assert exc.code == 400
     finally:
         receiver.stop()
+
+
+def test_mobile_scan_requires_session_and_matching_job(tmp_path, monkeypatch):
+    import base64
+    import pytest
+
+    monkeypatch.setattr(mobile_transfer, "add_inspection_photo", lambda *_: None)
+    photos = []
+    server = mobile_transfer.MobileTransferServer(
+        "inspection", tmp_path, photos.append, bind_host="127.0.0.1", advertise_host="127.0.0.1"
+    )
+    try:
+        base = server.start().split("/?")[0]
+        token = server.token
+
+        def upload():
+            request = urllib.request.Request(base + "/upload", data=_jpeg_bytes(),
+                                             headers={"X-Panel-Token": token})
+            with urllib.request.urlopen(request, timeout=5) as response:
+                return json.load(response)["job"]
+
+        def poll(job, key=token):
+            request = urllib.request.Request(base + "/result", headers={
+                "X-Panel-Token": key, "X-Panel-Job": job,
+            })
+            with urllib.request.urlopen(request, timeout=5) as response:
+                assert response.headers["Cache-Control"] == "no-store"
+                return json.load(response)
+
+        first, second = upload(), upload()
+        assert first != second
+        assert poll(first) == {"state": "queued"}
+        with pytest.raises(urllib.error.HTTPError) as error:
+            poll(first, "wrong")
+        assert error.value.code == 403
+        with pytest.raises(urllib.error.HTTPError) as error:
+            poll("unknown")
+        assert error.value.code == 404
+        server.update_scan(photos[0], "scanning", photo=3)
+        assert poll(first)["state"] == "scanning"
+        server.publish_scan(photos[0], {
+            "words": [{"text": "K1", "confidence": 95, "box": {}}],
+            "annotated_path": photos[0], "engine_path": "private",
+        })
+        result = poll(first)
+        assert result["photo"] == 3
+        assert result["readings"] == [{"text": "K1", "confidence": 95}]
+        assert "private" not in str(result)
+        with Image.open(io.BytesIO(base64.b64decode(result["preview"]))) as image:
+            assert image.size == (32, 24)
+        assert poll(second) == {"state": "queued"}
+        server.update_scan(photos[1], "failed", message="Scan failed")
+        assert poll(second)["state"] == "failed"
+        server.stop()
+        base = server.start().split("/?")[0]
+        assert server.token != token
+        with pytest.raises(urllib.error.HTTPError) as error:
+            poll(first, server.token)
+        assert error.value.code == 404
+    finally:
+        server.stop()

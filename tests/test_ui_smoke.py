@@ -230,7 +230,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert "Segoe UI" in window.styleSheet()
 
         page = window.new_inspection_page
-        assert page.phone_button.text().splitlines() == ["Send from phone", "Scan a QR code", "Same Wi-Fi network"]
+        assert page.phone_button.text().splitlines() == ["Scan with phone", "Connect by QR code"]
         assert page.reference_photo_button.text() == "Reference photo (optional)"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
@@ -383,11 +383,11 @@ def test_preview_can_switch_between_original_and_colour_coded_image(tmp_path, mo
         page.file_list.setCurrentItem(item)
 
         page._set_preview_mode("original")
-        assert page.selected_label.text().endswith("ORIGINAL PHOTOGRAPH")
+        assert page.selected_label.text() == "Photo 1 · Original"
         assert page.marked_preview_button.isEnabled()
 
         page._set_preview_mode("marked")
-        assert page.selected_label.text().endswith("COLOUR-CODED COMPARISON")
+        assert page.selected_label.text() == "Photo 1 · Marked"
         assert page.marked_preview_button.isEnabled()
         assert page.preview.pixmap() is not None
         assert not page.preview.pixmap().isNull()
@@ -1284,7 +1284,10 @@ def test_drag_import_zoom_pan_and_sidebar(monkeypatch, qapp, tmp_path):
                             Qt.ScrollPhase.ScrollUpdate, False)
         qapp.sendEvent(page.preview_scroll.viewport(), wheel)
         assert page.preview_zoom == 1.2
-        page._change_preview_zoom(1.0)
+        assert page.zoom_slider.value() == 120
+        page.zoom_slider.setValue(220)
+        assert page.preview_zoom == 2.2
+        assert page.preview_zoom_label.text() == "220%"
         QTest.qWait(100)
         bar = page.preview_scroll.verticalScrollBar()
         bar.setValue(0)
@@ -1294,6 +1297,7 @@ def test_drag_import_zoom_pan_and_sidebar(monkeypatch, qapp, tmp_path):
         assert bar.value() > 0
         QTest.mouseDClick(page.preview, Qt.MouseButton.LeftButton)
         assert page.preview_zoom == 1.0
+        assert page.zoom_slider.value() == 100
         window.menu_button.click()
         assert all(label.isHidden() for label in window.rail_labels)
     finally:
@@ -1313,3 +1317,51 @@ def test_feature_artwork_keeps_multiple_colours_at_both_scales(qapp):
             colours = {image.pixel(x, y) for x in range(size) for y in range(size)
                        if image.pixelColor(x, y).alpha() == 255}
             assert len(colours) >= 2, name
+
+
+def test_phone_queue_continues_after_failed_scan(monkeypatch, qapp, tmp_path):
+    import json
+    from PIL import Image
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui
+
+    page = ui.NewInspectionPage()
+    page.inspection_folder = tmp_path
+    page.active_inspection_id = "test"
+    output = tmp_path / "results"
+    output.mkdir()
+    receiver = ui.MobileTransferServer("test", tmp_path)
+    page._mobile_receiver = receiver
+    scans = []
+
+    def fake_scan(path, directory):
+        scans.append(path)
+        if len(scans) == 1:
+            raise RuntimeError("Failed OCR")
+        word = {"text": "K1", "confidence": 98, "box": {"x": 10, "y": 10, "width": 35, "height": 20}}
+        result = {"words": [word], "word_count": 1, "scan_mode": "panel-labels-v1", "text": "K1"}
+        saved = directory / "second_ocr.json"
+        saved.write_text(json.dumps(result))
+        return dict(result, json_path=saved, annotated_path=path)
+
+    monkeypatch.setattr(ui, "run_tesseract_ocr", fake_scan)
+    jobs = []
+    try:
+        for name in ("first.png", "second.png"):
+            photo = tmp_path / name
+            Image.new("RGB", (180, 90), "white").save(photo)
+            jobs.append(receiver._register(photo))
+            page._register_mobile_photo(str(photo), "test")
+        for _ in range(300):
+            if page._worker is None:
+                break
+            QTest.qWait(10)
+        assert len(scans) == 2
+        assert receiver._jobs[jobs[0]]["state"] == "failed"
+        assert receiver._jobs[jobs[1]]["state"] == "ready"
+        assert page._current_tool == "labels"
+        assert page.label_table.item(0, 1).text() == "K1"
+        assert page.file_list.currentRow() == 1
+    finally:
+        page.stop_phone()
+        page.close()

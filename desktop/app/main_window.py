@@ -37,6 +37,7 @@ from PySide6.QtWidgets import (
     QScrollArea,
     QSizePolicy,
     QSplitter,
+    QSlider,
     QStackedWidget,
     QTabWidget,
     QTableWidget,
@@ -1242,7 +1243,8 @@ class NewInspectionPage(QWidget):
         self.wire_preview_zoom = 1.0
         self.wire_preview_rotation = 0
         self._mobile_receiver = None
-        self.mobile_transfer_status = None
+        self._phone_dialog = None
+        self._mobile_queue = []
         self.mobile_photo_received.connect(self._register_mobile_photo)
 
         root = QVBoxLayout(self)
@@ -1414,6 +1416,24 @@ class NewInspectionPage(QWidget):
         self.preview_zoom_label.setObjectName("muted")
         self.preview_zoom_label.setMinimumWidth(42)
         self.preview_zoom_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.zoom_slider = QSlider(Qt.Orientation.Horizontal)
+        self.zoom_slider.setRange(40, 300)
+        self.zoom_slider.setValue(100)
+        self.zoom_slider.setSingleStep(5)
+        self.zoom_slider.setPageStep(20)
+        self.zoom_slider.setMinimumWidth(76)
+        self.zoom_slider.setMaximumWidth(180)
+        self.zoom_slider.setTracking(False)
+        self.zoom_slider.setAccessibleName("Photo zoom percentage")
+        self.zoom_slider.setToolTip("Zoom from 40% to 300%")
+        self.zoom_slider.setStyleSheet(
+            "QSlider::groove:horizontal {height:6px;border-radius:3px;background:#cad7e5}"
+            "QSlider::sub-page:horizontal {background:#0f9488;border-radius:3px}"
+            "QSlider::handle:horizontal {background:white;border:2px solid #0f766e;"
+            "width:14px;margin:-6px 0;border-radius:9px}"
+        )
+        self.zoom_slider.sliderMoved.connect(lambda value: self.preview_zoom_label.setText(f"{value}%"))
+        self.zoom_slider.valueChanged.connect(lambda value: self._change_preview_zoom(value / 100 - self.preview_zoom))
         self.preview_zoom_in_button = QPushButton("+")
         self.preview_zoom_in_button.setObjectName("secondary")
         self.preview_zoom_in_button.setFixedWidth(36)
@@ -2149,9 +2169,9 @@ class NewInspectionPage(QWidget):
 
         upload_row = QHBoxLayout()
         upload_row.setSpacing(22)
-        self.add_button.setText("Choose photos\nfrom this computer\nJPG · PNG · WEBP · BMP")
+        self.add_button.setText("Choose photos\nFrom this computer")
         self.add_button.setToolTip("Choose one or more panel photos from this computer.")
-        self.phone_button.setText("Send from phone\nScan a QR code\nSame Wi-Fi network")
+        self.phone_button.setText("Scan with phone\nConnect by QR code")
         self.phone_button.setToolTip("Open a temporary QR connection for transferring photos.")
         for button, name in ((self.add_button, "photos"), (self.phone_button, "phone")):
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
@@ -2171,7 +2191,7 @@ class NewInspectionPage(QWidget):
             upload_row.addWidget(button, 1)
         upload.addLayout(upload_row, 1)
         self.setAcceptDrops(True)
-        self.upload_status_label = QLabel("Or drop photos here from your computer.")
+        self.upload_status_label = QLabel("Drop photos here  ·  JPG, PNG, WEBP or BMP")
         self.upload_status_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.upload_status_label.setWordWrap(True)
         self.upload_status_label.setStyleSheet(
@@ -2208,6 +2228,13 @@ class NewInspectionPage(QWidget):
         self.preview_add_button.setToolTip("Open the file picker to add more panel photographs.")
         self.preview_add_button.clicked.connect(self.add_photographs)
 
+        self.stop_phone_button = QPushButton("Stop phone")
+        self.stop_phone_button.setObjectName("secondary")
+        self.stop_phone_button.setToolTip("End this phone session and disable its link")
+        self.stop_phone_button.setIcon(illustration("phone", 20))
+        self.stop_phone_button.clicked.connect(self.stop_phone)
+        self.stop_phone_button.hide()
+        preview_toolbar.addWidget(self.stop_phone_button)
         preview_toolbar.addWidget(self.preview_photo_selector)
         preview_toolbar.addWidget(self.preview_add_button)
         self.preview_photo_selector.setPlaceholderText("No photos")
@@ -2284,8 +2311,8 @@ class NewInspectionPage(QWidget):
         self.preview_zoom_out_button.setToolTip("Zoom out")
         self.preview_zoom_in_button.setToolTip("Zoom in")
         for control in (
-            self.preview_zoom_out_button, self.preview_zoom_label,
-            self.preview_zoom_in_button, self.preview_rotate_button, self.preview_fit_button,
+            self.preview_zoom_out_button, self.zoom_slider, self.preview_zoom_in_button,
+            self.preview_zoom_label, self.preview_rotate_button, self.preview_fit_button,
         ):
             control.setMinimumHeight(32)
             preview_zoom.addWidget(control)
@@ -2323,7 +2350,7 @@ class NewInspectionPage(QWidget):
         self.label_table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.label_table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.label_table.verticalHeader().hide()
-        self.label_table.verticalHeader().setDefaultSectionSize(68)
+        self.label_table.verticalHeader().setDefaultSectionSize(60)
         self.label_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         self.label_table.setAlternatingRowColors(True)
         self.label_table.setShowGrid(False)
@@ -2903,16 +2930,18 @@ class NewInspectionPage(QWidget):
         self._pending_reference_source = self.reference_path = None
         self._show_reference_photo(None)
         self.reference_label.setText("No reference selected")
-        self.upload_status_label.setText("Or drop photos here from your computer.")
+        self.upload_status_label.setText("Drop photos here  ·  JPG, PNG, WEBP or BMP")
         self.show_preview(None)
         self._focus_blueprint_section("upload")
-        self.info_label.setText("Previous inspections remain available in Saved inspections.")
+        self.info_label.clear()
         return True
 
     def load_inspection(self, inspection_id: str) -> int:
         """Restore a saved workspace and its locally persisted results into this page."""
         if self._worker is not None and self._worker.isRunning():
             raise RuntimeError("Wait for the current task to finish before opening another inspection.")
+        if self._mobile_receiver is not None:
+            raise RuntimeError("Choose Stop phone in Inspection tools before opening another inspection.")
         row = next(
             (item for item in list_inspections(limit=500) if str(item.get("id")) == str(inspection_id)),
             None,
@@ -3045,14 +3074,14 @@ class NewInspectionPage(QWidget):
         self.component_results.clear()
         self.vision_results.clear()
         self._display_qc_review(None, None)
-        self.upload_status_label.setText(f"{loaded} photograph(s) in this inspection.")
+        self.upload_status_label.setText(f"Photos in this inspection · {loaded}")
         if loaded:
             self.file_list.setCurrentRow(0)
         self._focus_blueprint_section("preview" if loaded else "upload")
         self._update_photo_state()
         self.info_label.setText(
             f"Resumed inspection: {self.current_inspection_title} · "
-            f"{loaded} photograph(s) restored · saved analysis loaded where available."
+            f"Photos restored · {loaded}"
         )
         if warnings:
             QMessageBox.warning(
@@ -3130,22 +3159,37 @@ class NewInspectionPage(QWidget):
         item = QListWidgetItem(path.name)
         item.setData(Qt.ItemDataRole.UserRole, str(path))
         self.file_list.addItem(item)
-        self._update_photo_state()
+        if self._phone_dialog is not None:
+            self._phone_dialog.hide()
+        self.upload_status_label.setText(f"Received photo {self.file_list.count()} from phone.")
+        self._mobile_queue.append((item, self._mobile_receiver))
+        self._next_mobile_scan()
+
+    def _next_mobile_scan(self):
+        if self._worker is not None or not self._mobile_queue:
+            return
+        item, receiver = self._mobile_queue.pop(0)
         self.file_list.setCurrentItem(item)
-        self._sync_preview_photo_selector()
         self._focus_blueprint_section("preview")
-        if hasattr(self, "upload_status_label"):
-            self.upload_status_label.setText(
-                f"{self.file_list.count()} photograph(s) in this inspection. "
-                f"Opened photo {self.file_list.count()}."
-            )
-        if self.mobile_transfer_status is not None:
-            self.mobile_transfer_status.setText(
-                f"Received {path.name}\nYou can send more photos or close this window."
-            )
-        self.info_label.setText("Received photo from phone.")
+        self.run_ocr(mobile=receiver)
+        self.info_label.setText(f"Scanning photo {self.file_list.currentRow() + 1} from your phone…")
+
+    def stop_phone(self):
+        receiver, self._mobile_receiver = self._mobile_receiver, None
+        dialog, self._phone_dialog = self._phone_dialog, None
+        if receiver:
+            receiver.stop()
+            self.info_label.setText("Phone disconnected. Received photos are saved on this computer.")
+        if dialog:
+            dialog.hide()
+            dialog.deleteLater()
+        self.stop_phone_button.hide()
 
     def connect_phone(self) -> None:
+        if self._phone_dialog is not None:
+            self._phone_dialog.show()
+            self._phone_dialog.raise_()
+            return
         if not self._ensure_inspection_workspace():
             return
         receiver = None
@@ -3175,24 +3219,24 @@ class NewInspectionPage(QWidget):
 
         self._mobile_receiver = receiver
         dialog = QDialog(self)
+        self._phone_dialog = dialog
         dialog.setWindowTitle("Connect your phone")
         dialog.setMinimumWidth(440)
         dialog_layout = QVBoxLayout(dialog)
-        heading = QLabel("Scan to send photos")
+        heading = QLabel("Scan with your phone")
         heading.setObjectName("section_title")
         heading.setAlignment(Qt.AlignmentFlag.AlignCenter)
         dialog_layout.addWidget(heading)
         qr_label = QLabel()
         qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         qr_label.setPixmap(qr_pixmap.scaled(
-            280, 280, Qt.AspectRatioMode.KeepAspectRatio,
+            232, 232, Qt.AspectRatioMode.KeepAspectRatio,
             Qt.TransformationMode.SmoothTransformation,
         ))
         dialog_layout.addWidget(qr_label)
         instructions = QLabel(
-            "1. Connect your phone and PC to the same Wi-Fi.\n"
-            "2. Scan this QR code with your phone camera.\n"
-            "3. Select photos in the page that opens and tap Send."
+            "Join the same private Wi-Fi as this PC. Scan the code, take a photo "
+            "and tap Send and scan. Keep the page open to see results."
         )
         instructions.setWordWrap(True)
         instructions.setObjectName("muted")
@@ -3206,27 +3250,16 @@ class NewInspectionPage(QWidget):
         copy_button.setObjectName("secondary")
         copy_button.clicked.connect(lambda: QApplication.clipboard().setText(url))
         dialog_layout.addWidget(copy_button)
-        self.mobile_transfer_status = QLabel(
-            "Waiting for your phone…\nThe receiver closes when you close this window."
-        )
-        self.mobile_transfer_status.setWordWrap(True)
-        self.mobile_transfer_status.setObjectName("muted")
-        dialog_layout.addWidget(self.mobile_transfer_status)
-        warning = QLabel(
-            "Use only a trusted private Wi-Fi network. The temporary link gives access to this inspection while this window is open."
-        )
+        warning = QLabel("Anyone with this link can send photos. Choose Stop phone when finished.")
         warning.setWordWrap(True)
-        warning.setStyleSheet("color: #E5B76C;")
+        warning.setStyleSheet("color: #92400e;")
         dialog_layout.addWidget(warning)
-        close_button = QPushButton("Stop connection")
-        close_button.clicked.connect(dialog.accept)
+        close_button = QPushButton("Stop phone")
+        close_button.clicked.connect(dialog.reject)
         dialog_layout.addWidget(close_button)
-        try:
-            dialog.exec()
-        finally:
-            receiver.stop()
-            self._mobile_receiver = None
-            self.mobile_transfer_status = None
+        dialog.finished.connect(self.stop_phone)
+        self.stop_phone_button.show()
+        dialog.show()
 
     def _activate_for_file_dialog(self) -> None:
         """Bring the desktop window forward so native Windows pickers are visible."""
@@ -3291,8 +3324,7 @@ class NewInspectionPage(QWidget):
             self._sync_preview_photo_selector()
             if hasattr(self, "upload_status_label"):
                 self.upload_status_label.setText(
-                    f"{self.file_list.count()} photograph(s) in this inspection. "
-                    f"Opened photo {last_added_row + 1}."
+                    f"Photos in this inspection · {self.file_list.count()}"
                 )
             self._focus_blueprint_section("preview")
 
@@ -3300,12 +3332,12 @@ class NewInspectionPage(QWidget):
             QMessageBox.warning(self, "Some photos were not imported", "\n".join(errors[:8]))
         elif imported:
             self.info_label.setText(
-                f"Added {imported} photo(s). The new photograph is open in Image preview."
+                f"Added {imported} {'photo' if imported == 1 else 'photos'}. Select Scan labels to read the markings."
             )
 
     def _update_photo_state(self) -> None:
         count = self.file_list.count()
-        self.count_label.setText(f"{count} photograph(s)")
+        self.count_label.setText(f"{count} {'photo' if count == 1 else 'photos'}")
         self.session_label.setText("READY FOR REVIEW" if count else "NO PHOTOS")
         ocr_ready = count > 0 and "Tesseract OCR" in getattr(self, "runtime_available", {"Tesseract OCR"})
         self.ocr_button.setEnabled(ocr_ready)
@@ -3444,6 +3476,7 @@ class NewInspectionPage(QWidget):
         self.reference_button.setEnabled(True)
         self.reference_photo_button.setEnabled(True)
         self._update_photo_state()
+        self._next_mobile_scan()
 
     def _invalidate_saved_review(self, image_key: str, *, clear_comparison: bool = False) -> None:
         """Remove derived QC output; old reviewer decisions remain fingerprinted in the audit store."""
@@ -3969,12 +4002,22 @@ class NewInspectionPage(QWidget):
             on_success, on_failure,
         )
 
-    def run_ocr(self) -> None:
+    def run_ocr(self, *, mobile=None) -> None:
         item = self.file_list.currentItem()
         if item is None or self.inspection_folder is None:
             return
         image_key = item.data(Qt.ItemDataRole.UserRole)
         output_dir = self.inspection_folder / "results"
+
+        photo_number = self.file_list.currentRow() + 1
+
+        def scan():
+            if mobile:
+                mobile.update_scan(image_key, "scanning", photo=photo_number)
+            result = run_tesseract_ocr(image_key, output_dir)
+            if mobile:
+                mobile.publish_scan(image_key, result)
+            return result
 
         def on_success(result):
             self._invalidate_saved_review(image_key, clear_comparison=True)
@@ -4004,11 +4047,14 @@ class NewInspectionPage(QWidget):
             )
 
         def on_failure(message):
-            QMessageBox.warning(self, "Could not read text", message)
+            if mobile:
+                mobile.update_scan(image_key, "failed", message="Scan failed. Check Tesseract in PC Settings.")
+            else:
+                QMessageBox.warning(self, "Could not read text", message)
             self.info_label.setText("Text reading did not complete. Check the Tesseract status in Settings.")
 
         self._start_background_task(
-            lambda: run_tesseract_ocr(image_key, output_dir),
+            scan,
             self.ocr_button, "Reading…", "Scan labels", on_success, on_failure,
         )
 
@@ -4357,12 +4403,19 @@ class NewInspectionPage(QWidget):
         )
         self.result_image_label.setToolTip(source.name)
 
+    def _sync_zoom(self):
+        value = round(self.preview_zoom * 100)
+        self.zoom_slider.blockSignals(True)
+        self.zoom_slider.setValue(value)
+        self.zoom_slider.blockSignals(False)
+        self.preview_zoom_label.setText(f"{value}%")
+
     def _change_preview_zoom(self, amount: float) -> None:
         bars = (self.preview_scroll.horizontalScrollBar(), self.preview_scroll.verticalScrollBar())
         center = [(bar.value() + bar.pageStep() / 2) / max(1, bar.maximum() + bar.pageStep())
                   for bar in bars]
         self.preview_zoom = round(min(3.0, max(0.4, self.preview_zoom + amount)), 2)
-        self.preview_zoom_label.setText(f"{round(self.preview_zoom * 100)}%")
+        self._sync_zoom()
         current = self.file_list.currentItem()
         if current is not None:
             self._render_current_preview(current)
@@ -4378,7 +4431,7 @@ class NewInspectionPage(QWidget):
     def _reset_preview_transform(self) -> None:
         self.preview_zoom = 1.0
         self.preview_rotation = 0
-        self.preview_zoom_label.setText("100%")
+        self._sync_zoom()
         current = self.file_list.currentItem()
         if current is not None:
             self._render_current_preview(current)
@@ -4461,7 +4514,7 @@ class NewInspectionPage(QWidget):
         if not words:
             self.preview_ocr_text.setText("No clear labels found. Take a closer photo with even lighting and try again.")
             return
-        self.preview_ocr_text.setText("Check each reading against the photo. Low-confidence text has been filtered out.")
+        self.preview_ocr_text.setText("Check each reading against its photo detail.")
         reader = QImageReader(image_key)
         reader.setAutoTransform(True)
         image = reader.read()
@@ -4515,7 +4568,7 @@ class NewInspectionPage(QWidget):
         for index in range(self.file_list.count()):
             item = self.file_list.item(index)
             name = re.sub(r"^[0-9a-fA-F]{8}_", "", item.text())
-            if len(name) > 28:
+            if name.startswith("incoming_") or len(name) > 28:
                 name = f"Photo {index + 1}"
             elif selector.findText(name) >= 0:
                 name = f"{name} ({index + 1})"
@@ -4569,7 +4622,7 @@ class NewInspectionPage(QWidget):
             self._preview_image_key = image_key
             self.preview_zoom = 1.0
             self.preview_rotation = 0
-            self.preview_zoom_label.setText("100%")
+            self._sync_zoom()
         source_image = Path(image_key)
         overlay_image = (
             self.inspection_folder / "results" / f"{source_image.stem}_comparison_overlay.png"
@@ -4586,10 +4639,8 @@ class NewInspectionPage(QWidget):
         self.original_preview_button.setChecked(self.preview_mode == "original")
         self.marked_preview_button.setChecked(self.preview_mode == "marked")
         self.selected_label.setText(
-            f"Photo {self.file_list.currentRow() + 1} · " + (
-                "COLOUR-CODED COMPARISON" if self.preview_mode == "marked"
-                else "ORIGINAL PHOTOGRAPH"
-            )
+            f"Photo {self.file_list.currentRow() + 1} · " +
+            ("Marked" if self.preview_mode == "marked" else "Original")
         )
         display_image = overlay_image if self.preview_mode == "marked" else source_image
         if not display_image.is_file():
@@ -5031,6 +5082,7 @@ class MainWindow(QMainWindow):
             )
             event.ignore()
             return
+        self.new_inspection_page.stop_phone()
         if self._application is not None:
             self._application.removeEventFilter(self._wheel_zoom_guard)
         super().closeEvent(event)
