@@ -100,7 +100,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert window.dashboard_page.photo_metric.value_label.text() == "0"
 
         page = window.new_inspection_page
-        assert "WIRE-DEFECT DETECTION UNAVAILABLE" in page.wire_status.text()
+        assert "Grounding DINO" in page.wire_status.text() or "Choose a photo" in page.wire_status.text()
         assert all(
             not page.feature_tabs.tabIcon(index).isNull()
             for index in range(page.feature_tabs.count())
@@ -248,7 +248,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
             "Compare with reference", "Results", "PDF report",
         }
         assert not page.wire_scan_button.isEnabled()
-        assert "WIRE-DEFECT DETECTION UNAVAILABLE" in page.wire_status.text()
+        assert "Grounding DINO" in page.wire_status.text() or "Choose a photo" in page.wire_status.text()
         assert page.wire_findings_table.columnCount() == 4
         assert page.processing_progress is not None
         assert page.advanced_tools.count() == 3
@@ -1408,5 +1408,48 @@ def test_label_locator_filter_copy_and_cache(qapp, tmp_path):
         assert page._photo_image(photo).width() == 320
         photo.unlink()
         assert page._photo_image(photo).isNull()
+    finally:
+        page.close()
+
+
+def test_detector_controls_run_and_show_wire_results(qapp, monkeypatch, tmp_path):
+    from PIL import Image
+    from desktop.app import main_window as ui
+    from desktop.services import component_pipeline
+
+    path = tmp_path / "panel.png"
+    Image.new("RGB", (240, 200)).save(path)
+    monkeypatch.setenv("PANEL_GUARD_YOLO_MODEL", str(tmp_path / "missing.pt"))
+    monkeypatch.setattr(component_pipeline, "run_model", lambda *_: [
+        ["burn mark", 0.72, [10, 10, 90, 90]],
+        ["contactor", 0.81, [110, 10, 150, 90]],
+    ])
+    page = ui.NewInspectionPage()
+    try:
+        page.inspection_folder = tmp_path
+        item = ui.QListWidgetItem(path.name)
+        item.setData(ui.Qt.ItemDataRole.UserRole, str(path))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentRow(0)
+        page.runtime_available = {"Grounding DINO"}
+        page._update_photo_state()
+        page.detector_choice.setCurrentIndex(1)
+        assert not page.wire_scan_button.isEnabled()
+        assert "missing.pt" in page.wire_status.text()
+        page.detector_choice.setCurrentIndex(0)
+        assert page.component_button.isEnabled() and page.wire_scan_button.isEnabled()
+        monkeypatch.setattr(page, "_start_background_task",
+                            lambda task, button, busy, normal, success, failure: success(task()))
+        page.component_button.click()
+        assert page._current_tool == "defects"
+        assert page.component_results.isVisibleTo(page._blueprint_sections["defects"])
+        assert "Contactor" in page.component_results.toPlainText()
+        page.wire_scan_button.click()
+        assert page._current_tool == "defect_details"
+        assert page.wire_findings_table.rowCount() == 1
+        assert "burn mark" in page.wire_findings_text.toPlainText()
+        assert (tmp_path / "results/panel_component_suggestions.json").is_file()
+        page._update_wire_findings([])
+        assert "Damage may still be present" in page.wire_findings_text.toPlainText()
     finally:
         page.close()

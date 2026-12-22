@@ -100,9 +100,13 @@ def detect_components(
     )
     model = YOLO(str(weights))
     validate_model_class_map(getattr(model, "names", None))
+    # Use the same oriented pixel coordinates as the preview and saved overlay.
+    from PIL import Image, ImageOps
+    with Image.open(image) as original:
+        source = ImageOps.exif_transpose(original).convert("RGB")
     predictions, _actual_execution = run_with_device_fallback(
         lambda device: model.predict(
-            source=str(image), conf=confidence_threshold, imgsz=image_size,
+            source=source, conf=confidence_threshold, imgsz=image_size,
             verbose=False, device=device,
         ),
         execution,

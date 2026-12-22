@@ -63,7 +63,7 @@ from desktop.services.sqlite_store import (
 )
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
-from desktop.services.component_pipeline import scan_components
+from desktop.services.component_pipeline import panel_weights, scan_components
 from desktop.services.inspection_verdict import build_verdict, verdict_text
 from desktop.services.ocr_service import plausible_label, run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
@@ -1801,18 +1801,16 @@ class NewInspectionPage(QWidget):
         tab = self.feature_tabs.addTab(vision_page, "06  Visual AI")
         self.feature_tabs.setTabIcon(tab, app_icon("brain-circuit", 18))
 
-        # 7. Wire inspection has a dedicated page; the detector remains unavailable until validated weights exist.
+        # 7. Wire inspection shares the detector and per-photo results.
         wire_page, wire_layout = feature_page(
             "Scan for defects",
-            "Review wire-condition candidates and their image coordinates. A validated wire-defect model is not yet installed in this build."
+            "Review wire-condition candidates and their image coordinates."
         )
         wire_panel, wire_panel_layout = make_panel(
             "Wire condition scan",
-            "This mode is reserved for a validated wire-defect detector."
+            "Review visible signs of damage. All findings need human confirmation."
         )
-        self.wire_status = QLabel(
-            "WIRE SCAN UNAVAILABLE · A validated, locally trained wire-defect detector and representative labelled panel images are required before the app can classify cuts, damaged insulation or exposed conductors. No defect is inferred when this model is missing."
-        )
+        self.wire_status = QLabel("Choose a photo to begin.")
         self.wire_status.setWordWrap(True)
         self.wire_status.setObjectName("muted")
         wire_panel_layout.addWidget(self.wire_status)
@@ -1863,12 +1861,10 @@ class NewInspectionPage(QWidget):
         wire_evidence_layout.addWidget(self.wire_preview_scroll, 1)
         wire_panel_layout.addWidget(wire_evidence_panel, 1)
 
-        self.wire_scan_button = QPushButton("Wire scan unavailable")
-        self.wire_scan_button.setObjectName("secondary")
+        self.wire_scan_button = QPushButton("Scan for visible damage")
+        self.wire_scan_button.setObjectName("primary")
         self.wire_scan_button.setEnabled(False)
-        self.wire_scan_button.setToolTip(
-            "A validated, locally installed wire-defect model is required before this scan can run."
-        )
+        self.wire_scan_button.clicked.connect(lambda: self.run_component_scan(wire_review=True))
         self.wire_findings_table = QTableWidget(0, 4)
         self.wire_findings_table.setHorizontalHeaderLabels(
             ["WIRE / LOCATION", "TYPE OF DEFECT", "CONFIDENCE", "IMAGE COORDINATES"]
@@ -1882,11 +1878,6 @@ class NewInspectionPage(QWidget):
         self.wire_findings_table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         self.wire_findings_table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeMode.Stretch)
         self.wire_findings_table.setMinimumHeight(120)
-        self.wire_findings_table.setRowCount(1)
-        for column, value in enumerate(
-            ["Not available", "Install a validated wire model", "—", "—"]
-        ):
-            self.wire_findings_table.setItem(0, column, QTableWidgetItem(value))
         wire_panel_layout.addWidget(self.wire_findings_table)
         wire_panel_layout.addWidget(self.wire_scan_button, 0, Qt.AlignmentFlag.AlignLeft)
         wire_hint = QLabel(
@@ -2456,28 +2447,42 @@ class NewInspectionPage(QWidget):
         labels.addLayout(label_actions)
 
         # 3. Defects image view.
-        defects_layout = add_section("defects", "Defects")
+        defects_layout = add_section("defects", "Component detection")
         self.wire_preview_mode_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.wire_preview_mode_label.setStyleSheet(
             "background: transparent; color: #444444; font-size: 12px;"
         )
         defects_layout.addWidget(self.wire_preview_mode_label)
-        self.wire_status.setText(
-            "WIRE-DEFECT DETECTION UNAVAILABLE. No validated wire-damage model is installed. "
-            "Component suggestions are unconfirmed candidates, not proof of damaged wiring."
-        )
+        self.wire_status.setText("Choose a photo to scan for components and visible damage.")
         self.wire_status.setWordWrap(True)
         self.wire_status.setStyleSheet(muted_style)
         defects_layout.addWidget(self.wire_status)
-        defects_layout.addWidget(self.component_button, 0, Qt.AlignmentFlag.AlignHCenter)
-        self.wire_preview_scroll.setMinimumHeight(230)
+        detector_bar = QHBoxLayout()
+        self.detector_choice = QComboBox()
+        self.detector_choice.setAccessibleName("Panel detector")
+        self.detector_choice.addItem("Grounding DINO", "grounding")
+        self.detector_choice.addItem("Panel YOLO", "yolo")
+        self.detector_choice.currentIndexChanged.connect(self._update_detector_state)
+        detector_bar.addWidget(self.detector_choice)
+        detector_bar.addWidget(self.component_button)
+        findings = QPushButton("Wire findings")
+        findings.clicked.connect(lambda: self._focus_blueprint_section("defect_details"))
+        detector_bar.addWidget(findings)
+        defects_layout.addLayout(detector_bar)
         self.wire_preview_scroll.setMaximumHeight(470)
         self.wire_preview_scroll.setSizePolicy(
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding
         )
         self.wire_preview_scroll.setStyleSheet(image_area_style)
         self.wire_preview_label.setStyleSheet(image_label_style)
-        defects_layout.addWidget(self.wire_preview_scroll, 1)
+        review_split = QSplitter(Qt.Orientation.Vertical)
+        review_split.setChildrenCollapsible(False)
+        self.wire_preview_scroll.setMinimumHeight(100)
+        review_split.addWidget(self.wire_preview_scroll)
+        self.component_results.setMinimumHeight(90)
+        review_split.addWidget(self.component_results)
+        review_split.setSizes([300, 160])
+        defects_layout.addWidget(review_split, 1)
 
         defect_zoom = QHBoxLayout()
         defect_zoom.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -2490,7 +2495,16 @@ class NewInspectionPage(QWidget):
         defects_layout.addLayout(defect_zoom)
 
         # 4. Defect details.
-        detail_layout = add_section("defect_details", "Defect details")
+        detail_layout = add_section("defect_details", "Wire and defect review")
+        self.wire_hint = QLabel("Choose a photo to scan for visible damage.")
+        self.wire_hint.setWordWrap(True)
+        detail_layout.addWidget(self.wire_hint)
+        wire_actions = QHBoxLayout()
+        wire_actions.addWidget(self.wire_scan_button)
+        view_overlay = QPushButton("Photo and detector")
+        view_overlay.clicked.connect(lambda: self._focus_blueprint_section("defects"))
+        wire_actions.addWidget(view_overlay)
+        detail_layout.addLayout(wire_actions)
         self.wire_findings_text = QTextEdit()
         self.wire_findings_text.setReadOnly(True)
         self.wire_findings_text.setMinimumHeight(180)
@@ -2501,12 +2515,7 @@ class NewInspectionPage(QWidget):
             "QTextEdit { background: #CBD3DC; color: #111827; border: none; "
             "border-radius: 24px; padding: 22px; font-size: 14px; }"
         )
-        self.wire_findings_text.setPlainText(
-            "Wire-defect detection is not available in this build. "
-            "A validated local wire-defect model is required before wire names, "
-            "defect types or defect coordinates can be reported. No wire defect is inferred. "
-            "Component-model suggestions, if present, are unverified candidates only."
-        )
+        self.wire_findings_text.setPlainText("No component scan for this photograph yet.")
         detail_layout.addWidget(self.wire_findings_text, 1)
 
         # 5. Reference inspection.
@@ -2865,12 +2874,12 @@ class NewInspectionPage(QWidget):
         if overlay is not None and overlay.is_file():
             display_path = overlay
             self.wire_preview_mode_label.setText(
-                "SAVED MODEL-CANDIDATE OVERLAY · VERIFY EACH BOX MANUALLY"
+                "MODEL SUGGESTIONS · VERIFY EACH BOX AGAINST THE PHOTO"
             )
         else:
             display_path = source
             self.wire_preview_mode_label.setText(
-                "ORIGINAL PHOTO · NO VALIDATED WIRE-DEFECT OVERLAY AVAILABLE"
+                "ORIGINAL PHOTO"
             )
         self.wire_preview_zoom_label.setText(f"{int(self.wire_preview_zoom * 100)}%")
         self._draw_image_in_scroll(
@@ -2897,7 +2906,7 @@ class NewInspectionPage(QWidget):
         if proposals is None:
             self.wire_findings_text.setPlainText("No component scan for this photograph yet.")
             return
-        wire_terms = ("wire", "cable", "conductor", "insulation", "exposed", "cut", "damaged")
+        wire_terms = ("wire", "cable", "conductor", "insulation", "exposed", "cut", "damaged", "burn", "scorch", "frayed")
         for proposal in proposals:
             def value(name, default=""):
                 return proposal.get(name, default) if isinstance(proposal, dict) else getattr(proposal, name, default)
@@ -2928,41 +2937,16 @@ class NewInspectionPage(QWidget):
             self.wire_findings_table.insertRow(row)
             for column, text in enumerate(row_values):
                 self.wire_findings_table.setItem(row, column, QTableWidgetItem(text))
-        if self.wire_findings_table.rowCount() == 0:
-            self.wire_findings_table.setRowCount(1)
-            values = [
-                "Not available",
-                "No validated wire-defect detector",
-                "—",
-                "No wire coordinates available",
-            ]
-            for column, text in enumerate(values):
-                self.wire_findings_table.setItem(0, column, QTableWidgetItem(text))
-
-        if hasattr(self, "wire_findings_text"):
-            details = []
-            for row in range(self.wire_findings_table.rowCount()):
-                cells = [
-                    self.wire_findings_table.item(row, column).text()
-                    if self.wire_findings_table.item(row, column) else "—"
-                    for column in range(4)
-                ]
-                if cells[0] == "Not available":
-                    details.append(
-                        "Wire-defect detection is not available in this build.\n"
-                        "A validated local wire-defect model is required before wire names, "
-                        "defect types or defect coordinates can be reported.\n"
-                        "No wire defect is inferred."
-                    )
-                else:
-                    details.append(
-                        "UNVERIFIED COMPONENT CANDIDATE — NOT A CONFIRMED WIRE DEFECT.\n"
-                        f"Candidate label: {cells[0]}\n"
-                        f"Model suggestion: {cells[1]}\n"
-                        f"Model score: {cells[2]}\n"
-                        f"Image coordinates (x1, y1, x2, y2): {cells[3]}"
-                    )
-            self.wire_findings_text.setPlainText("\n\n".join(details))
+        details = []
+        for row in range(self.wire_findings_table.rowCount()):
+            label, phrase, score, bounds = (
+                self.wire_findings_table.item(row, col).text() for col in range(4)
+            )
+            details.append(f"{label}   ·   {score} model score\n{phrase}\n{bounds}")
+        self.wire_findings_text.setPlainText(
+            "Visual candidates only. Verify each region in the photo.\n\n" + "\n\n".join(details)
+            if details else "No wire or damage candidates suggested. Damage may still be present."
+        )
 
     def _open_advanced_tool(self, index: int) -> None:
         if index in (1, 2):
@@ -3420,6 +3404,29 @@ class NewInspectionPage(QWidget):
                 f"Added {imported} {'photo' if imported == 1 else 'photos'}. Select Scan labels to read the markings."
             )
 
+    def _update_detector_state(self):
+        available = getattr(self, "runtime_available", set())
+        yolo = self.detector_choice.currentData() == "yolo"
+        ready = panel_weights().is_file() if yolo else "Grounding DINO" in available
+        idle = self._worker is None or not self._worker.isRunning()
+        self.detector_choice.setEnabled(idle)
+        if not ready and yolo:
+            hint = f"Choose Grounding DINO or supply trusted panel weights at {panel_weights()}."
+        elif not ready:
+            hint = "Waiting for Grounding DINO. Check the engine status in Settings if this persists."
+        elif not self.file_list.count():
+            hint = "Choose a photo to scan."
+        else:
+            hint = "Review all suggestions. A photo cannot confirm a defect or establish safety."
+        self.wire_status.setText(hint)
+        self.wire_hint.setText(
+            self.detector_choice.currentText() + "  ·  " + hint +
+            (" Checks for cut wires, damaged insulation, exposed conductors and burn marks." if ready else "")
+        )
+        for button in (self.component_button, self.wire_scan_button):
+            button.setEnabled(bool(self.file_list.count() and ready and idle))
+            button.setToolTip(hint)
+
     def _update_photo_state(self) -> None:
         count = self.file_list.count()
         self.count_label.setText(f"{count} {'photo' if count == 1 else 'photos'}")
@@ -3440,10 +3447,10 @@ class NewInspectionPage(QWidget):
                 self._worker is None or not self._worker.isRunning()
             )
         self.full_batch_button.setEnabled(ocr_ready)
-        for button, name in ((self.component_button, "Grounding DINO"), (self.vision_button, "Qwen3-VL 2B")):
-            ready = name in getattr(self, "runtime_available", set())
-            button.setEnabled(count > 0 and ready)
-            button.setToolTip("Runs locally" if ready else f"Check {name} in Settings")
+        self._update_detector_state()
+        ready = "Qwen3-VL 2B" in getattr(self, "runtime_available", set())
+        self.vision_button.setEnabled(count > 0 and ready)
+        self.vision_button.setToolTip("Runs locally" if ready else "Check Qwen3-VL 2B in Settings")
         self.reference_run_button.setEnabled(ocr_ready)
         if hasattr(self, "blueprint_compare_button"):
             self.blueprint_compare_button.setEnabled(count > 0)
@@ -3488,7 +3495,7 @@ class NewInspectionPage(QWidget):
             return
         for widget in (
             self.add_button, self.ocr_button, self.batch_ocr_button, self.full_batch_button, self.reference_button,
-            self.reference_photo_button, self.compare_button, self.qc_button, self.component_button, self.vision_button, self.file_list,
+            self.reference_photo_button, self.compare_button, self.qc_button, self.component_button, self.wire_scan_button, self.detector_choice, self.vision_button, self.file_list,
             self.preview_add_button, self.rescan_button, self.preview_photo_selector,
             self.reference_run_button, self.blueprint_compare_button,
             self.export_pdf_button, self.export_json_button,
@@ -4143,15 +4150,17 @@ class NewInspectionPage(QWidget):
             self.ocr_button, "Reading…", "Scan labels", on_success, on_failure,
         )
 
-    def run_component_scan(self) -> None:
+    def run_component_scan(self, *, wire_review=False) -> None:
         item = self.file_list.currentItem()
         if item is None or self.inspection_folder is None:
             return
         image_key = item.data(Qt.ItemDataRole.UserRole)
         output_dir = self.inspection_folder / "results"
 
+        engine = self.detector_choice.currentData()
+
         def task():
-            return scan_components(image_key, output_dir)
+            return scan_components(image_key, output_dir, engine=engine)
 
         def on_success(result):
             proposals, overlay_path, detector_name = result
@@ -4178,7 +4187,7 @@ class NewInspectionPage(QWidget):
             self._refresh_results_view(image_key)
             if self._current_image_key() == image_key:
                 self.component_results.setHtml(output_text)
-                self._focus_section(6)
+                self._focus_blueprint_section("defect_details" if wire_review else "defects")
             self.info_label.setText(
                 f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
@@ -4188,7 +4197,8 @@ class NewInspectionPage(QWidget):
             QMessageBox.warning(self, "Component suggestions unavailable", message)
 
         self._start_background_task(
-            task, self.component_button, "Scanning…", "Detect components", on_success, on_failure,
+            task, self.wire_scan_button if wire_review else self.component_button, "Scanning…",
+            "Scan for visible damage" if wire_review else "Detect components", on_success, on_failure,
         )
 
     def _attach_reference_to_workspace(self) -> None:
@@ -4389,7 +4399,7 @@ class NewInspectionPage(QWidget):
                 + str(suggestion_count) + "</p>"
             )
         parts.append(
-            "<p>Wire-defect detection is unavailable until a validated local wire-defect model is installed. "
+            "<p>Wire findings are visual suggestions for human review. "
             "A missing OCR label is a review prompt, not proof of a physical defect.</p>"
         )
         parts.append("</body></html>")

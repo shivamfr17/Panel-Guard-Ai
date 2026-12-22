@@ -12,7 +12,8 @@ MODELS = {"grounding": "IDEA-Research/grounding-dino-tiny", "qwen": "Qwen/Qwen3-
 REVISIONS = {"grounding": "a2bb814dd30d776dcf7e30523b00659f4f141c71",
              "qwen": "89644892e4d85e24eaac8bacfd4f463576704203"}
 DEPENDENCIES = ["torch==2.8.0", "torchvision==0.23.0", "transformers==4.57.3",
-                "huggingface-hub==0.36.0", "numpy==2.2.6", "pillow==11.3.0"]
+                "huggingface-hub==0.36.0", "numpy==2.2.6", "pillow==11.3.0",
+                "ultralytics==8.3.228", "opencv-python==4.12.0.88"]
 PYTHON_URL = "https://www.python.org/ftp/python/3.11.9/python-3.11.9-embed-amd64.zip"
 DOWNLOAD = """
 from huggingface_hub import snapshot_download
@@ -42,6 +43,17 @@ def stage(target):
         stamp.write_text(json.dumps(DEPENDENCIES))
     shutil.copyfile(Path(__file__).resolve().parents[1] / "desktop/services/ai_worker.py",
                     target / "ai_worker.py")
+    services = target / "desktop" / "services"
+    services.mkdir(parents=True, exist_ok=True)
+    for module in ("component_detector.py", "ai_device.py", "component_catalog.py"):
+        shutil.copyfile(Path(__file__).resolve().parents[1] / "desktop/services" / module,
+                        services / module)
+    # Verify the embedded Python can resolve both the adapter and Ultralytics.
+    subprocess.run([
+        str(python), "-c",
+        "from desktop.services.component_detector import detect_components; "
+        "from ultralytics import YOLO",
+    ], check=True)
     for name, repo in MODELS.items():
         folder = target / name
         done = folder / ".complete"

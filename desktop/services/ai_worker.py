@@ -12,6 +12,12 @@ from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor, Qwe
 
 @torch.inference_mode()
 def infer(name, request):
+    if name == "yolo":
+        from contextlib import redirect_stdout
+        with redirect_stdout(sys.stderr):
+            from desktop.services.component_detector import detect_components
+            rows = detect_components(request["path"], request["weights"])
+        return [[r.class_name, r.confidence, [r.x1, r.y1, r.x2, r.y2]] for r in rows]
     folder = Path(__file__).parent / name
     processor = AutoProcessor.from_pretrained(folder, local_files_only=True)
     probe = request.get("probe", False)
@@ -27,18 +33,25 @@ def infer(name, request):
         # Keep enough feature locations for the detector's 900 object queries.
         # Inspection photos always use the model's original resize settings.
         options = {"size": {"shortest_edge": 256, "longest_edge": 256}} if probe else {}
-        inputs = processor(images=image, text=request.get("prompt", "wire ."),
-                           return_tensors="pt", **options)
-        outputs = model(**inputs)
-        rows = processor.post_process_grounded_object_detection(
-            outputs, inputs.input_ids, threshold=0.30, text_threshold=0.25,
-            target_sizes=[(image.height, image.width)]
-        )[0]
-        if probe:
-            return True
-        return [[phrase, score, box] for phrase, score, box in zip(
-            rows["text_labels"], rows["scores"].tolist(), rows["boxes"].tolist()
-        )]
+        # Keep the wire search separate from the long catalog so the text
+        # encoder never truncates the damage terms. Reuse one loaded model.
+        prompts = [request.get("prompt", "wire .")]
+        if request.get("wire_prompt"):
+            prompts.append(request["wire_prompt"])
+        predictions = []
+        for prompt in prompts:
+            inputs = processor(images=image, text=prompt, return_tensors="pt", **options)
+            outputs = model(**inputs)
+            rows = processor.post_process_grounded_object_detection(
+                outputs, inputs.input_ids, threshold=0.30, text_threshold=0.25,
+                target_sizes=[(image.height, image.width)]
+            )[0]
+            if probe:
+                return True
+            predictions.extend([phrase, score, box] for phrase, score, box in zip(
+                rows["text_labels"], rows["scores"].tolist(), rows["boxes"].tolist()
+            ))
+        return predictions
 
     model = Qwen3VLForConditionalGeneration.from_pretrained(
         folder, local_files_only=True, use_safetensors=True, dtype="auto"

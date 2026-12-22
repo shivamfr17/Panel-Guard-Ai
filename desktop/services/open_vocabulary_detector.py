@@ -37,8 +37,10 @@ def configured_paths() -> tuple[Path, Path]:
 
 
 def build_component_prompt() -> str:
-    """Build a text prompt from the project's canonical electrical component list."""
-    names = [DISPLAY_NAMES[name] for name in COMPONENT_CLASSES if name != "unknown_component"]
+    """Build the equipment prompt. The worker searches separately for damage."""
+    names = [DISPLAY_NAMES[name] for name in COMPONENT_CLASSES if name not in {
+        "unknown_component", "cut_wire", "damaged_wire", "exposed_conductor", "burn_mark",
+    }]
     return " . ".join(names) + " ."
 
 
@@ -210,9 +212,13 @@ def save_proposal_overlay(
         source = ImageOps.exif_transpose(original).convert("RGB")
     draw = ImageDraw.Draw(source)
     for item in proposals:
-        draw.rectangle((item.x1, item.y1, item.x2, item.y2), outline="#dc2626", width=3)
+        damage = getattr(item, "class_name", "") in {
+            "cut_wire", "damaged_wire", "exposed_conductor", "burn_mark",
+        }
+        color = "#b91c1c" if damage else "#036480"
+        draw.rectangle((item.x1, item.y1, item.x2, item.y2), outline=color, width=3)
         draw.text((item.x1, max(0, item.y1 - 15)), f"{item.display_name} {item.confidence:.2f}",
-                  fill="white", stroke_width=2, stroke_fill="#991b1b")
+                  fill="white", stroke_width=2, stroke_fill=color)
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     safe_suffix = re.sub(r"[^a-z0-9_]+", "_", str(filename_suffix).lower()).strip("_")

@@ -12,12 +12,12 @@ ROOT = (Path(sys.executable).parent if getattr(sys, "frozen", False)
 
 
 def run_model(model, request, timeout=600):
-    if model not in ("grounding", "qwen"):
+    if model not in ("grounding", "qwen", "yolo"):
         raise ValueError("Unknown model")
     interpreter = ROOT / "python.exe"
     if not interpreter.is_file():
         raise RuntimeError("Private AI runtime missing. Repair the Panel Guard installation.")
-    env = dict(os.environ, HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
+    env = dict(os.environ, YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                HF_HUB_DISABLE_TELEMETRY="1", TOKENIZERS_PARALLELISM="false")
     try:
         result = subprocess.run(

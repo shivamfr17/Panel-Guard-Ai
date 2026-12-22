@@ -97,7 +97,9 @@ Open Components for Grounding DINO proposals or Visual AI for Qwen3-VL observati
 
 ## Electrical component detection and training
 
-The project defines a canonical **51-class** taxonomy covering electrical devices and visible wire-condition categories such as cut wire, damaged insulation, exposed conductor and possible heat marks. The desktop uses YOLO first and Grounding DINO as an optional fallback. A cabinet-specific YOLO checkpoint is not included: no labelled panel dataset or trained weights exist yet, so the app does not claim reliable component or wire-condition detection.
+Open **Components** and select **Detect components**, or use **Wire findings** and select **Scan for visible damage**. Both save the same review, including component boxes and possible cut wires, damaged insulation, exposed conductors and burn marks. Grounding DINO is the default. It searches separately for damage. Empty results do not establish safety.
+
+The private runtime includes Ultralytics. To select **Panel YOLO**, supply a trusted trained checkpoint at `models/panel_components.pt` under the app or project folder, or set `PANEL_GUARD_YOLO_MODEL` to its absolute path before launching. Only use trusted checkpoints because loading a .pt file can execute code. The detector checks the 51-class order before prediction. No trained panel checkpoint or validated defect dataset is included.
 
 A repeatable local training command is included for when a properly labelled dataset is ready. Copy and edit [the dataset YAML template](examples/panel_components_dataset.yaml), prepare matching YOLO-format image/label folders, and run:
 
