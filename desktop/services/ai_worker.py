@@ -16,7 +16,12 @@ def infer(name, request):
         from contextlib import redirect_stdout
         with redirect_stdout(sys.stderr):
             from desktop.services.component_detector import detect_components
-            rows = detect_components(request["path"], request["weights"])
+            rows = detect_components(
+                request["path"],
+                request["weights"],
+                confidence_threshold=float(request.get("confidence_threshold", 0.35)),
+                image_size=int(request.get("image_size", 352)),
+            )
         return [[r.class_name, r.confidence, [r.x1, r.y1, r.x2, r.y2]] for r in rows]
     folder = Path(__file__).parent / name
     processor = AutoProcessor.from_pretrained(folder, local_files_only=True)

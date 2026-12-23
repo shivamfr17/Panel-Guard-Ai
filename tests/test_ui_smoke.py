@@ -1439,10 +1439,13 @@ def test_detector_controls_run_and_show_wire_results(qapp, monkeypatch, tmp_path
         page.runtime_available = {"Grounding DINO"}
         page._update_photo_state()
         page.detector_choice.setCurrentIndex(1)
-        assert not page.wire_scan_button.isEnabled()
-        assert "missing.pt" in page.wire_status.text()
+        assert page.wire_scan_button.isEnabled()
+        assert "missing.pt" not in page.wire_status.text()
         page.detector_choice.setCurrentIndex(0)
-        assert page.component_button.isEnabled() and page.wire_scan_button.isEnabled()
+        assert not page.component_button.isEnabled()
+        assert not page.wire_scan_button.isEnabled()
+        page.detector_choice.setCurrentIndex(1)
+        assert page.component_button.isEnabled()
         monkeypatch.setattr(page, "_start_background_task",
                             lambda task, button, busy, normal, success, failure: success(task()))
         page.component_button.click()

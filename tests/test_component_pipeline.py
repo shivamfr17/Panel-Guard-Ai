@@ -65,7 +65,10 @@ def test_yolo_never_silently_substitutes_another_engine(tmp_path, monkeypatch):
 
     def infer(name, request):
         assert name == "yolo"
-        assert request == {"weights": str(weights.resolve()), "path": str(image.resolve())}
+        assert request["weights"] == str(weights.resolve())
+        assert request["path"] == str(image.resolve())
+        assert request["confidence_threshold"] == 0.35
+        assert request["image_size"] == 352
         return [["mcb", 0.7, [5, 5, 60, 60]]]
 
     monkeypatch.setattr(component_pipeline, "run_model", infer)
@@ -76,6 +79,34 @@ def test_yolo_never_silently_substitutes_another_engine(tmp_path, monkeypatch):
     assert detector == "Panel YOLO"
     assert rows[0].class_name == "mcb" and rows[0].review_required
     assert overlay.is_file()
+
+
+def test_yolo_proposals_are_filtered_to_trained_classes(tmp_path, monkeypatch):
+    image = tmp_path / "panel.png"
+    Image.new("RGB", (160, 160)).save(image)
+    weights = tmp_path / "trained.pt"
+    weights.touch()
+    provenance = tmp_path / "panel_components.provenance.json"
+    provenance.write_text(
+        '{"trained_classes":["fuse"]}',
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PANEL_GUARD_YOLO_MODEL", str(weights))
+    monkeypatch.setattr(
+        component_pipeline,
+        "run_model",
+        lambda *_: [
+            ["fuse", 0.91, [5, 5, 60, 60]],
+            ["mcb", 0.88, [70, 5, 120, 60]],
+            ["fuse", 0.84, [8, 8, 58, 58]],
+        ],
+    )
+
+    rows, _, _ = component_pipeline.scan_components(
+        image, tmp_path, engine="yolo", confidence_threshold=0.35
+    )
+
+    assert [row.class_name for row in rows] == ["fuse"]
 
 
 def test_damage_and_wire_boxes_preserve_photo(tmp_path, monkeypatch):

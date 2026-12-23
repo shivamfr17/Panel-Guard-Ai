@@ -2458,10 +2458,23 @@ class NewInspectionPage(QWidget):
         detector_bar = QHBoxLayout()
         self.detector_choice = QComboBox()
         self.detector_choice.setAccessibleName("Panel detector")
-        self.detector_choice.addItem("Grounding DINO", "grounding")
-        self.detector_choice.addItem("Panel YOLO", "yolo")
+        self.detector_choice.addItem("Panel YOLO (Fuse pilot)", "yolo")
+        self.detector_choice.addItem("Grounding DINO (General, untrained)", "grounding")
         self.detector_choice.currentIndexChanged.connect(self._update_detector_state)
         detector_bar.addWidget(self.detector_choice)
+        self.component_confidence = QSlider(Qt.Orientation.Horizontal)
+        self.component_confidence.setAccessibleName("Detection confidence")
+        self.component_confidence.setRange(20, 80)
+        self.component_confidence.setValue(35)
+        self.component_confidence.setFixedWidth(150)
+        self.component_confidence_label = QLabel("35%")
+        self.component_confidence_label.setObjectName("muted")
+        self.component_confidence.valueChanged.connect(
+            lambda value: self.component_confidence_label.setText(f"{value}%")
+        )
+        detector_bar.addWidget(QLabel("Confidence"))
+        detector_bar.addWidget(self.component_confidence)
+        detector_bar.addWidget(self.component_confidence_label)
         detector_bar.addWidget(self.component_button)
         findings = QPushButton("Wire findings")
         findings.clicked.connect(lambda: self._focus_blueprint_section("defect_details"))
@@ -4179,7 +4192,11 @@ class NewInspectionPage(QWidget):
 
         def task():
             return scan_components(
-                image_key, output_dir, engine=engine, wire_review=wire_review
+                image_key,
+                output_dir,
+                engine=engine,
+                wire_review=wire_review,
+                confidence_threshold=(self.component_confidence.value() / 100),
             )
 
         def on_success(result):
