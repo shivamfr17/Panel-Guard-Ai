@@ -129,3 +129,27 @@ def test_damage_and_wire_boxes_preserve_photo(tmp_path, monkeypatch):
         assert [marked.getpixel((x, 110)) for x in [15, 125, 245, 350]] == [
             COMPONENT, WIRE, DAMAGE, DAMAGE,
         ]
+
+
+def test_yolo_reads_provenance_once_per_scan(tmp_path, monkeypatch):
+    image = tmp_path / "panel.png"
+    Image.new("RGB", (160, 160)).save(image)
+    weights = tmp_path / "trained.pt"
+    weights.touch()
+    monkeypatch.setenv("PANEL_GUARD_YOLO_MODEL", str(weights))
+    calls = []
+
+    def trained_classes(path):
+        calls.append(path)
+        return {"fuse"}
+
+    monkeypatch.setattr(component_pipeline, "_trained_yolo_classes", trained_classes)
+    monkeypatch.setattr(component_pipeline, "run_model", lambda *_: [
+        ["fuse", 0.91, [5, 5, 40, 40]],
+        ["fuse", 0.89, [60, 60, 100, 100]],
+        ["mcb", 0.95, [110, 110, 150, 150]],
+    ])
+    rows, overlay, _ = component_pipeline.scan_components(image, tmp_path, engine="yolo")
+    assert calls == [weights.resolve()]
+    assert [row.class_name for row in rows] == ["fuse", "fuse"]
+    assert overlay.is_file()
