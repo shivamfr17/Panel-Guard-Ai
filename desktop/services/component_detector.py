@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -31,7 +32,16 @@ class ComponentDetection:
 def configured_model_path() -> Path:
     """Read a local model path. No model is downloaded automatically."""
     configured = os.environ.get("PANEL_GUARD_YOLO_MODEL")
-    return Path(configured).expanduser() if configured else DEFAULT_MODEL_PATH
+    if configured:
+        return Path(configured).expanduser()
+    roots = [Path(__file__).resolve().parents[2]]
+    if getattr(sys, "frozen", False):
+        roots = [Path(sys.executable).resolve().parent, Path(getattr(sys, "_MEIPASS", roots[0])), *roots]
+    for root in roots:
+        candidate = root / DEFAULT_MODEL_PATH
+        if candidate.is_file():
+            return candidate
+    return roots[0] / DEFAULT_MODEL_PATH
 
 
 def validate_model_class_map(names: Any) -> None:
