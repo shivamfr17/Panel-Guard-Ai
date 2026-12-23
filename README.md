@@ -26,7 +26,7 @@ The target software cost is **₹0**. The core app is designed around free/open-
 
 - Local inspection records with PDF/JSON report export, including original photographs and saved findings.
 - Optional online links for the project website, GitHub and community support.
-- Temporary QR-based phone photo transfer over the same local Wi-Fi network; no mobile app or cloud account is required.
+- Temporary QR-based phone photo transfer over the same local Wi-Fi network, with an Android companion under development; no cloud account is required.
 
 ## Planned architecture
 
@@ -36,7 +36,7 @@ desktop/
   services/            # Inspection orchestration and local services
   resources/            # Icons, styles and application resources
   tests/
-mobile/                 # Planned Flutter companion application
+mobile/                 # Flutter Android companion application
 models/                 # Model configuration; large weights are not committed
 docs/                   # Architecture, setup and project decisions
 ```
@@ -93,13 +93,13 @@ It reports character error rate (CER), word error rate (WER), expected-label rec
 
 ## Local visual review
 
-Open Components for Grounding DINO proposals or Visual AI for Qwen3-VL observations. Both require human review. YOLO training remains separate from the desktop runtime.
+Open Components for Grounding DINO proposals or Visual AI for Qwen3-VL observations. Both require human review. YOLO training remains separate from the desktop runtime; the supplied fuse-only pilot can be used for local inference.
 
 ## Electrical component detection and training
 
 Open **Components** and select **Detect components**, or use **Wire findings** and select **Scan for visible damage**. Both save the same review, including component boxes and possible cut wires, damaged insulation, exposed conductors and burn marks. Grounding DINO is the default. It searches separately for damage. Empty results do not establish safety.
 
-The private runtime includes Ultralytics. To select **Panel YOLO**, supply a trusted trained checkpoint at `models/panel_components.pt` under the app or project folder, or set `PANEL_GUARD_YOLO_MODEL` to its absolute path before launching. Only use trusted checkpoints because loading a .pt file can execute code. The detector checks the 51-class order before prediction. No trained panel checkpoint or validated defect dataset is included.
+The private runtime includes Ultralytics. To select **Panel YOLO**, supply a trusted trained checkpoint at `models/panel_components.pt` under the app or project folder, or set `PANEL_GUARD_YOLO_MODEL` to its absolute path before launching. Only use trusted checkpoints because loading a .pt file can execute code. The detector checks the 51-class order before prediction. A fuse-only pilot checkpoint is included (see models/panel_components.provenance.json). Its 51-class taxonomy does not imply training on all 51 classes. Only fuse detection has pilot evaluation evidence; no validated defect dataset is included.
 
 A repeatable local training command is included for when a properly labelled dataset is ready. Copy and edit [the dataset YAML template](examples/panel_components_dataset.yaml), prepare matching YOLO-format image/label folders, and run:
 
