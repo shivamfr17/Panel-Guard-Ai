@@ -27,7 +27,7 @@ jobs:
           java-version: "17"
       - uses: subosito/flutter-action@v2
         with:
-          channel: stable
+          flutter-version: "3.38.9"
           cache: true
       - name: Complete Android project wrapper
         working-directory: mobile
@@ -35,6 +35,9 @@ jobs:
       - name: Resolve dependencies
         working-directory: mobile
         run: flutter pub get
+      - name: Analyze mobile application
+        working-directory: mobile
+        run: flutter analyze
       - name: Build release APK
         working-directory: mobile
         run: |
