@@ -74,14 +74,16 @@ def scan_components(
     if not image.is_file():
         raise FileNotFoundError(f"Image not found: {image}")
     request = {"path": str(image.resolve())}
+    trained = None
     if engine == "yolo":
         weights = panel_weights()
         if not weights.is_file():
             raise FileNotFoundError(f"Trained panel YOLO weights missing at {weights}")
+        trained = _trained_yolo_classes(weights)
         if wire_review:
             raise RuntimeError(
                 "Defect detection is unavailable: the bundled pilot model is trained "
-                "for MCB and fuse candidates only. It does not contain validated "
+                "for fuse candidates only. It does not contain validated "
                 "cut-wire, damaged-insulation, exposed-conductor or burn-mark classes."
             )
         request["weights"] = str(weights)
@@ -97,7 +99,6 @@ def scan_components(
     for phrase, score, box in run_model(engine, request):
         label = phrase if engine == "yolo" else _match_class(phrase)
         if engine == "yolo":
-            trained = _trained_yolo_classes(weights)
             if trained is not None and label not in trained:
                 continue
         proposals.append(OpenVocabularyProposal(
