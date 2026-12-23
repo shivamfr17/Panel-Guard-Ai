@@ -1,0 +1,26 @@
+{
+  "model": "PanelGuard-MCB-Fuse",
+  "checkpoint": "panel_components.pt",
+  "sha256": "25427b9312bdd611e3a698ff3d99540adb630ffc869429815884c01ccf98bae0",
+  "archive": "PanelGuard-MCB-Fuse.zip",
+  "base_archive": "PanelGuard-Fuse-Pilot.zip",
+  "base_checkpoint_sha256": "8517f230ddc8d6e5f82e862d6da5507d92464015c7ac27fac3518ea69ab83a4f",
+  "framework": "Ultralytics YOLO11n",
+  "trained_classes": ["mcb", "fuse"],
+  "all_model_classes": 51,
+  "held_out_evaluation": {
+    "images": 59,
+    "mcb_precision": 0.7619047619047619,
+    "mcb_recall": 0.5161291935483871,
+    "fuse_precision": 0.7023809523809523,
+    "fuse_recall": 0.7108433734939759
+  },
+  "license": "Ultralytics AGPL-3.0 model; fuse source photos GPL-3.0-only; MCB source rights were not clearly established",
+  "limitations": [
+    "Pilot model only; not independently validated at real sites.",
+    "Only MCB and fuse classes have trained examples.",
+    "A box is a visual candidate, not confirmation of identity or condition.",
+    "Output cannot establish electrical continuity, connectivity, fault state or safety.",
+    "MCB source images came from a dataset for which redistributable rights are unclear."
+  ]
+}
