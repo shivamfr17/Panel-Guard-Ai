@@ -1,0 +1,30 @@
+{
+  "model": "PanelGuard-Fuse-Pilot",
+  "checkpoint": "panel_components.pt",
+  "sha256": "8517f230ddc8d6e5f82e862d6da5507d92464015c7ac27fac3518ea69ab83a4f",
+  "archive": "PanelGuard-Fuse-Pilot.zip",
+  "framework": "Ultralytics YOLO11n",
+  "trained_classes": ["fuse"],
+  "all_model_classes": 51,
+  "validation": {
+    "images": 48,
+    "mAP50": 0.816,
+    "mAP50_95": 0.429
+  },
+  "held_out_evaluation": {
+    "images": 24,
+    "labels": 83,
+    "matches": 61,
+    "false_positives": 14,
+    "misses": 22,
+    "precision": 0.813,
+    "recall": 0.735
+  },
+  "license": "Ultralytics AGPL-3.0 model; fuse source photographs GPL-3.0-only",
+  "limitations": [
+    "Fuse-only pilot; MCB and other component detections are not trained.",
+    "Small pilot dataset; no independent site validation.",
+    "A box is a visual candidate, not confirmation of identity or condition.",
+    "Output cannot establish electrical continuity, connectivity, fault state or safety."
+  ]
+}

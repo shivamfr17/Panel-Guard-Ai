@@ -1,60 +1,150 @@
-from __future__ import annotations
-
+import json
 from pathlib import Path
-from typing import Any
 
-from desktop.services.component_detector import configured_model_path, detect_components
+from desktop.services.component_catalog import DISPLAY_NAMES
+from desktop.services.component_detector import configured_model_path
+from desktop.services.local_ai import ROOT, run_model
 from desktop.services.open_vocabulary_detector import (
-    configured_paths,
-    detect_open_vocabulary_components,
-    save_proposal_overlay,
+    OpenVocabularyProposal, _match_class, build_component_prompt, save_proposal_overlay,
 )
+from desktop.services.cable_defect_detector import configured_model_path as configured_defect_model_path
+
+
+WIRE_PROMPT = "cut wire . damaged wire insulation . exposed conductor . burn mark . frayed wire ."
+
+
+def _trained_yolo_classes(weights: Path) -> set[str] | None:
+    provenance = weights.parent / "panel_components.provenance.json"
+    if not provenance.is_file():
+        return None
+    try:
+        payload = json.loads(provenance.read_text(encoding="utf-8"))
+        classes = payload.get("trained_classes")
+        if isinstance(classes, list):
+            return {str(value) for value in classes}
+    except (OSError, json.JSONDecodeError, TypeError):
+        pass
+    return None
+
+
+def _intersection_over_union(a: OpenVocabularyProposal, b: OpenVocabularyProposal) -> float:
+    left = max(a.x1, b.x1)
+    top = max(a.y1, b.y1)
+    right = min(a.x2, b.x2)
+    bottom = min(a.y2, b.y2)
+    if right <= left or bottom <= top:
+        return 0.0
+    intersection = (right - left) * (bottom - top)
+    area_a = max(0.0, a.x2 - a.x1) * max(0.0, a.y2 - a.y1)
+    area_b = max(0.0, b.x2 - b.x1) * max(0.0, b.y2 - b.y1)
+    union = area_a + area_b - intersection
+    return intersection / union if union > 0 else 0.0
+
+
+def _deduplicate_proposals(proposals: list[OpenVocabularyProposal]) -> list[OpenVocabularyProposal]:
+    selected: list[OpenVocabularyProposal] = []
+    for item in sorted(proposals, key=lambda row: row.confidence, reverse=True):
+        if any(
+            item.class_name == kept.class_name
+            and _intersection_over_union(item, kept) >= 0.55
+            for kept in selected
+        ):
+            continue
+        selected.append(item)
+    return sorted(selected, key=lambda row: row.confidence, reverse=True)
+
+
+def panel_weights():
+    # Never load a checkpoint from the current working directory of an installed app.
+    import os
+    if os.getenv("PANEL_GUARD_YOLO_MODEL"):
+        return configured_model_path().resolve()
+    return ROOT.parent / "models" / "panel_components.pt"
 
 
 def scan_components(
     image_path: str | Path,
     output_dir: str | Path,
-) -> tuple[list[Any], Path, str]:
-    """Run the cabinet-trained YOLO detector first, then optional Grounding DINO.
-
-    Grounding DINO is only a fallback when the trained YOLO runtime/checkpoint
-    is unavailable or cannot run. Every result remains a proposal for human review.
-    """
+    *,
+    engine="grounding",
+    wire_review=False,
+    confidence_threshold=0.35,
+):
+    """Return component and visible damage candidates for human review."""
     image = Path(image_path)
     if not image.is_file():
         raise FileNotFoundError(f"Image not found: {image}")
-
-    errors: list[str] = []
-    yolo_weights = configured_model_path()
-    try:
-        if not yolo_weights.is_file():
-            raise FileNotFoundError(
-                f"Trained Panel Guard YOLO weights are missing: {yolo_weights}"
+    request = {"path": str(image.resolve())}
+    trained = None
+    if engine == "yolo":
+        weights = panel_weights()
+        if not weights.is_file():
+            raise FileNotFoundError(f"Trained panel YOLO weights missing at {weights}")
+        trained = _trained_yolo_classes(weights)
+        if wire_review:
+            raise RuntimeError(
+                "Defect detection is unavailable: the bundled pilot model is trained "
+                "for fuse candidates only. It does not contain validated "
+                "cut-wire, damaged-insulation, exposed-conductor or burn-mark classes."
             )
-        detections = detect_components(image, yolo_weights)
-        overlay = save_proposal_overlay(
-            image, detections, output_dir, filename_suffix="component_review"
-        )
-        return detections, overlay, "YOLO"
-    except (FileNotFoundError, RuntimeError, ValueError, OSError, ImportError) as exc:
-        errors.append(f"YOLO: {exc}")
+        request["weights"] = str(weights)
+        request["confidence_threshold"] = confidence_threshold
+        request["image_size"] = 352
+        detector = "Panel YOLO"
+    elif engine == "grounding":
+        request.update(prompt=build_component_prompt(), wire_prompt=WIRE_PROMPT)
+        detector = "Grounding DINO"
+    else:
+        raise ValueError("Unknown panel detector")
+    proposals = []
+    for phrase, score, box in run_model(engine, request):
+        label = phrase if engine == "yolo" else _match_class(phrase)
+        if engine == "yolo":
+            if trained is not None and label not in trained:
+                continue
+        proposals.append(OpenVocabularyProposal(
+            phrase, label, DISPLAY_NAMES.get(label, phrase), score, *box
+        ))
+    proposals = _deduplicate_proposals(proposals)
+    overlay = save_proposal_overlay(image, proposals, output_dir, filename_suffix="component_review")
+    return proposals, overlay, detector
 
-    config_path, weights_path = configured_paths()
-    try:
-        proposals = detect_open_vocabulary_components(image, config_path, weights_path)
-        overlay = save_proposal_overlay(
-            image, proposals, output_dir, filename_suffix="component_review"
-        )
-        return proposals, overlay, "Grounding DINO"
-    except (FileNotFoundError, RuntimeError, ValueError, OSError, ImportError) as exc:
-        errors.append(f"Grounding DINO: {exc}")
 
-    raise RuntimeError(
-        "No local component detector is ready. The application and OCR can still be used.\n\n"
-        + "\n\n".join(errors)
-        + "\n\nFor the primary detector, provide a trained checkpoint at "
-        "models/panel_components.pt or set PANEL_GUARD_YOLO_MODEL. The checkpoint "
-        "must use the canonical class order in desktop/services/component_catalog.py. "
-        "Grounding DINO requires its optional package, config and checkpoint; see "
-        "docs/THIRD_AI_LAYER.md."
+def scan_defects(
+    image_path: str | Path,
+    output_dir: str | Path,
+    *,
+    confidence_threshold=0.35,
+):
+    image = Path(image_path)
+    if not image.is_file():
+        raise FileNotFoundError(f"Image not found: {image}")
+    request = {
+        "path": str(image.resolve()),
+        "confidence_threshold": confidence_threshold,
+        "image_size": 640,
+    }
+    defect_weights = configured_defect_model_path()
+    if not defect_weights.is_file():
+        raise FileNotFoundError(
+            f"Validated cable-defect checkpoint missing at {defect_weights}. "
+            "Defect detection is unavailable."
+        )
+    request["weights"] = str(defect_weights)
+    proposals = []
+    for phrase, score, box in run_model("defects", request):
+        proposals.append(OpenVocabularyProposal(
+            phrase,
+            phrase,
+            phrase.replace("_", " ").title(),
+            score,
+            *box,
+        ))
+    proposals = _deduplicate_proposals(proposals)
+    overlay = save_proposal_overlay(
+        image,
+        proposals,
+        output_dir,
+        filename_suffix="defect_review",
     )
+    return proposals, overlay, "Cable Defect YOLO"

@@ -45,3 +45,9 @@ def test_ocr_failure_is_worst():
 def test_text_never_claims_safety():
     text = verdict_text(build_verdict({"results": [_item(expected=1, matched=1)]}))
     assert "not proof" in text
+
+
+def test_empty_scan_never_claims_text_was_read():
+    item = _item()
+    item["ocr"]["word_count"] = 0
+    assert build_verdict({"results": [item]})["status"] == INCOMPLETE

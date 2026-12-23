@@ -2,8 +2,10 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sys
+import tempfile
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -14,6 +16,8 @@ from pytesseract import Output
 
 def _candidate_tesseract_paths() -> list[str]:
     """Find Tesseract from an explicit setting, PATH, or common install locations."""
+    if getattr(sys, "frozen", False):
+        return [str(Path(sys.executable).resolve().parent / "tesseract" / "tesseract.exe")]
     candidates: list[str] = []
     configured = os.environ.get("TESSERACT_CMD", "").strip().strip('"')
     if configured:
@@ -25,16 +29,6 @@ def _candidate_tesseract_paths() -> list[str]:
         candidates.append(path_candidate)
 
     if os.name == "nt":
-        # When packaged with PyInstaller, optional OCR binaries can live beside
-        # the frozen application inside the bundle's private runtime directory.
-        # PyInstaller onedir places the executable beside its bundle folder;
-        # _MEIPASS may point to an internal subdirectory depending on PyInstaller version.
-        executable_root = Path(sys.executable).resolve().parent if getattr(sys, "frozen", False) else None
-        bundle_root = Path(getattr(sys, "_MEIPASS")) if getattr(sys, "_MEIPASS", None) else None
-        for root in (executable_root, bundle_root):
-            if root:
-                candidates.append(str(root / "tesseract" / "tesseract.exe"))
-
         program_files = os.environ.get("ProgramFiles", r"C:\Program Files")
         program_files_x86 = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
         local_app_data = os.environ.get("LOCALAPPDATA", "")
@@ -115,6 +109,62 @@ def configure_tesseract() -> dict[str, str]:
     )
 
 
+def plausible_label(text: str, confidence: float) -> bool:
+    """Conservative panel-label rules. Never substitute lookalike characters."""
+    if not 0 <= confidence <= 100 or len(text) > 40:
+        return False
+    if not re.fullmatch(r"[+-]?[A-Za-z0-9]+(?:[./:_+-][A-Za-z0-9]+)*%?", text):
+        return False
+    if text in {"L", "N", "R", "S", "T", "U", "V", "W", "A", "B", "C", "Y"}:
+        return confidence >= 94
+    if text.isalpha():
+        if len(set(text.lower())) == 1:
+            return False
+        return confidence >= 85 and (len(text) >= 3 or text.isupper())
+    if text.isdigit():
+        return confidence >= 90
+    return confidence >= 70 and any(c.isdigit() for c in text)
+
+
+def _scan_label_words(original: Image.Image) -> list[dict]:
+    # Panel text is scattered among wires, screws and vents. Sparse mode does
+    # not force them into lines of a paragraph. Bound memory on large photos.
+    gray = original.convert("L")
+    scale = min(2.0, 2600 / max(gray.size))
+    size = tuple(max(1, round(n * scale)) for n in gray.size)
+    prepared = ImageOps.autocontrast(gray.resize(size, Image.Resampling.LANCZOS))
+    data = pytesseract.image_to_data(
+        prepared, lang="eng", config="--oem 3 --psm 11", output_type=Output.DICT, timeout=60
+    )
+    words = []
+    for index, raw in enumerate(data.get("text", [])):
+        text = str(raw).strip()
+        try:
+            confidence = float(data["conf"][index])
+            if not plausible_label(text, confidence):
+                continue
+            left, top, width, height = (int(data[k][index]) for k in ("left", "top", "width", "height"))
+            if min(width, height) <= 0:
+                continue
+            # Persist coordinates in the EXIF-corrected original, never in the scaled copy.
+            x1 = max(0, round(left * original.width / prepared.width))
+            y1 = max(0, round(top * original.height / prepared.height))
+            x2 = min(original.width, round((left + width) * original.width / prepared.width))
+            y2 = min(original.height, round((top + height) * original.height / prepared.height))
+            if x2 <= x1 or y2 <= y1:
+                continue
+            block, paragraph, line = (int(data[k][index]) if k in data else 0
+                                      for k in ("block_num", "par_num", "line_num"))
+        except (KeyError, ValueError, TypeError, IndexError, OverflowError):
+            continue
+        words.append({
+            "text": text, "confidence": round(confidence, 2),
+            "box": {"x": x1, "y": y1, "width": x2 - x1, "height": y2 - y1},
+            "block": block, "paragraph": paragraph, "line": line,
+        })
+    return words
+
+
 def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     """Extract visible text and word boxes; never alter the supplied original image."""
     source = Path(image_path)
@@ -129,9 +179,7 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
         with Image.open(source) as opened:
             # Respect camera orientation metadata while keeping the source file untouched.
             original = ImageOps.exif_transpose(opened).convert("RGB")
-            data = pytesseract.image_to_data(
-                original, lang="eng", config="--oem 3 --psm 6", output_type=Output.DICT
-            )
+            words = _scan_label_words(original)
     except pytesseract.TesseractNotFoundError as exc:
         raise RuntimeError(
             "Tesseract was found earlier but could not be started. Check antivirus "
@@ -141,29 +189,6 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
         raise RuntimeError(f"Tesseract could not process this image: {exc}") from exc
     except (OSError, ValueError) as exc:
         raise ValueError(f"Could not open or decode the selected image: {exc}") from exc
-
-    words = []
-    for index, raw_text in enumerate(data.get("text", [])):
-        text = str(raw_text).strip()
-        try:
-            confidence = float(data["conf"][index])
-            left, top = int(data["left"][index]), int(data["top"][index])
-            width, height = int(data["width"][index]), int(data["height"][index])
-            block = int(data.get("block_num", [0] * len(data["text"]))[index])
-            paragraph = int(data.get("par_num", [0] * len(data["text"]))[index])
-            line = int(data.get("line_num", [0] * len(data["text"]))[index])
-        except (KeyError, ValueError, TypeError, IndexError):
-            continue
-        if not text or confidence < 0 or width <= 0 or height <= 0:
-            continue
-        words.append({
-            "text": text,
-            "confidence": round(confidence, 2),
-            "box": {"x": left, "y": top, "width": width, "height": height},
-            "block": block,
-            "paragraph": paragraph,
-            "line": line,
-        })
 
     annotated = original.copy()
     draw = ImageDraw.Draw(annotated)
@@ -179,7 +204,6 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     output_stem = source.stem
     annotated_path = output / f"{output_stem}_ocr_annotated.png"
     json_path = output / f"{output_stem}_ocr.json"
-    annotated.save(annotated_path, format="PNG")
 
     lines = []
     previous_key = None
@@ -192,6 +216,7 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     extracted_text = "\n".join(" ".join(parts) for parts in lines)
     payload = {
         "schema_version": 1,
+        "scan_mode": "panel-labels-v1",
         "engine": "Tesseract",
         "engine_version": engine["version"],
         "engine_path": engine["path"],
@@ -207,7 +232,26 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
             "Text extraction does not verify wire connectivity, continuity or electrical safety.",
         ],
     }
-    json_path.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+    # Generate both files before replacing a successful scan. Keep the old
+    # annotation recoverable until the JSON (the source of truth) is committed.
+    with tempfile.TemporaryDirectory(dir=output) as temp:
+        staging = Path(temp)
+        preview = staging / "preview.png"
+        result = staging / "scan.json"
+        backup = staging / "previous.png"
+        annotated.save(preview, format="PNG")
+        result.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
+        if annotated_path.exists():
+            shutil.copyfile(annotated_path, backup)
+        preview.replace(annotated_path)
+        try:
+            result.replace(json_path)
+        except OSError:
+            if backup.exists():
+                backup.replace(annotated_path)
+            else:
+                annotated_path.unlink(missing_ok=True)
+            raise
     return {
         "text": extracted_text,
         "word_count": len(words),

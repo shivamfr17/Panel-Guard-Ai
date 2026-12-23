@@ -66,4 +66,6 @@ Do not train or report a class as supported if it has too few diverse labelled e
 
 ## Current implementation status
 
-The canonical 51-class catalog, local Ultralytics inference adapter and desktop YOLO-first scan pipeline are implemented. The Components screen runs the trained YOLO checkpoint first and falls back to optional Grounding DINO only when YOLO is unavailable or cannot run. YOLO class IDs are checked against the canonical class order before inference to prevent incorrectly labelled boxes. The adapter requires trained models/panel_components.pt weights or a path supplied by PANEL_GUARD_YOLO_MODEL. No trained weights or cabinet-photo dataset are included yet, and no component or wire-condition detection accuracy is claimed.
+Open **Components** and select **Detect components**, or use **Wire findings** and select **Scan for visible damage**. Both save the same review, including component boxes and possible cut wires, damaged insulation, exposed conductors and burn marks. Grounding DINO is the default. It searches separately for damage. Empty results do not establish safety.
+
+The private runtime includes Ultralytics. To select **Panel YOLO**, supply a trusted trained checkpoint at `models/panel_components.pt` under the app or project folder, or set `PANEL_GUARD_YOLO_MODEL` to its absolute path before launching. Only use trusted checkpoints because loading a .pt file can execute code. The detector checks the 51-class order before prediction. No trained panel checkpoint or validated defect dataset is included.

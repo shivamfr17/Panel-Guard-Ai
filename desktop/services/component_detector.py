@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import sys
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -31,7 +32,20 @@ class ComponentDetection:
 def configured_model_path() -> Path:
     """Read a local model path. No model is downloaded automatically."""
     configured = os.environ.get("PANEL_GUARD_YOLO_MODEL")
-    return Path(configured).expanduser() if configured else DEFAULT_MODEL_PATH
+    if configured:
+        return Path(configured).expanduser()
+    roots = [Path(__file__).resolve().parents[2]]
+    if getattr(sys, "frozen", False):
+        roots = [
+            Path(sys.executable).resolve().parent,
+            Path(getattr(sys, "_MEIPASS", roots[0])),
+            *roots,
+        ]
+    for root in roots:
+        candidate = root / DEFAULT_MODEL_PATH
+        if candidate.is_file():
+            return candidate
+    return roots[0] / DEFAULT_MODEL_PATH
 
 
 def validate_model_class_map(names: Any) -> None:
@@ -59,11 +73,22 @@ def validate_model_class_map(names: Any) -> None:
         )
 
 
+def prediction_size(model, override: int | None = None) -> int:
+    """Keep the training scale for small CPU models. Preserve legacy fallback."""
+    if override is not None:
+        if type(override) is not int or not 320 <= override <= 2048:
+            raise ValueError("image_size must be between 320 and 2048.")
+        return override
+    settings = getattr(model, "overrides", None)
+    size = settings.get("imgsz") if isinstance(settings, dict) else None
+    return size if type(size) is int and 320 <= size <= 2048 else 960
+
+
 def detect_components(
     image_path: str | Path,
     model_path: str | Path | None = None,
     confidence_threshold: float = 0.35,
-    image_size: int = 960,
+    image_size: int | None = None,
 ) -> list[ComponentDetection]:
     """Run a locally supplied Ultralytics YOLO model on one cabinet image.
 
@@ -92,17 +117,20 @@ def detect_components(
 
     if not 0.0 < confidence_threshold < 1.0:
         raise ValueError("confidence_threshold must be between 0 and 1.")
-    if image_size < 320 or image_size > 2048:
-        raise ValueError("image_size must be between 320 and 2048.")
 
     execution = select_execution_device(
         "auto", torch_module=torch, minimum_free_memory_mb=768
     )
     model = YOLO(str(weights))
     validate_model_class_map(getattr(model, "names", None))
+    image_size = prediction_size(model, image_size)
+    # Use the same oriented pixel coordinates as the preview and saved overlay.
+    from PIL import Image, ImageOps
+    with Image.open(image) as original:
+        source = ImageOps.exif_transpose(original).convert("RGB")
     predictions, _actual_execution = run_with_device_fallback(
         lambda device: model.predict(
-            source=str(image), conf=confidence_threshold, imgsz=image_size,
+            source=source, conf=confidence_threshold, imgsz=image_size,
             verbose=False, device=device,
         ),
         execution,

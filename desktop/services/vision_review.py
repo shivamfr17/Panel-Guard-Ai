@@ -399,9 +399,9 @@ def run_vision_review(
     comparison_json_path: str | Path | None = None,
     *,
     timeout_seconds: float = DEFAULT_TIMEOUT_SECONDS,
-    opener: Callable = urllib.request.urlopen,
+    opener: Callable | None = None,
 ) -> tuple[dict[str, Any], Path]:
-    """Run Qwen3-VL against a resized local image through the loopback Ollama API."""
+    """Run private Qwen3-VL inference. An explicit opener supports legacy clients."""
     if timeout_seconds <= 0 or timeout_seconds > 900:
         raise ValueError("Visual-review timeout must be between 1 and 900 seconds.")
 
@@ -410,49 +410,57 @@ def run_vision_review(
     comparison_payload = _read_optional_json(comparison_json_path)
     prompt, ocr_labels, reference_labels = _build_context_prompt(ocr_payload, comparison_payload)
 
-    request_body = {
-        "model": VISION_MODEL,
-        "messages": [
-            {"role": "system", "content": SYSTEM_PROMPT},
-            {"role": "user", "content": prompt, "images": [image_b64]},
-        ],
-        "format": VISION_REVIEW_SCHEMA,
-        "stream": False,
-        "keep_alive": "0",
-        "options": {"temperature": 0, "num_predict": 1200},
-    }
-    request = urllib.request.Request(
-        OLLAMA_CHAT_URL,
-        data=json.dumps(request_body).encode("utf-8"),
-        headers={"Accept": "application/json", "Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with opener(request, timeout=timeout_seconds) as response:
-            raw_response = response.read(MAX_OLLAMA_RESPONSE_BYTES + 1)
-            if len(raw_response) > MAX_OLLAMA_RESPONSE_BYTES:
-                raise RuntimeError(
-                    "The local visual model returned more than the 4 MB response limit. "
-                    "Retry with a shorter model response."
-                )
-            api_payload = json.loads(raw_response.decode("utf-8"))
-    except RuntimeError:
-        raise
-    except urllib.error.HTTPError as exc:
-        raise RuntimeError(
-            f"Ollama returned HTTP {exc.code}. Confirm Ollama is running and "
-            f"the local {VISION_MODEL} model is installed."
-        ) from exc
-    except (urllib.error.URLError, TimeoutError, OSError, UnicodeError, json.JSONDecodeError) as exc:
-        raise RuntimeError(
-            "Could not reach the local Ollama visual model. Start Ollama and confirm "
-            f"{VISION_MODEL} is installed. Details: {type(exc).__name__}."
-        ) from exc
+    if opener is None:
+        from desktop.services.local_ai import run_model
+        content = run_model("qwen", {
+            "image": image_b64, "system": SYSTEM_PROMPT,
+            "prompt": prompt + "\nReturn only JSON matching this schema, with at most four observations: "
+                      + json.dumps(VISION_REVIEW_SCHEMA),
+        }, timeout=timeout_seconds)
+    else:
+        request_body = {
+            "model": VISION_MODEL,
+            "messages": [
+                {"role": "system", "content": SYSTEM_PROMPT},
+                {"role": "user", "content": prompt, "images": [image_b64]},
+            ],
+            "format": VISION_REVIEW_SCHEMA,
+            "stream": False,
+            "keep_alive": "0",
+            "options": {"temperature": 0, "num_predict": 1200},
+        }
+        request = urllib.request.Request(
+            OLLAMA_CHAT_URL,
+            data=json.dumps(request_body).encode("utf-8"),
+            headers={"Accept": "application/json", "Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with opener(request, timeout=timeout_seconds) as response:
+                raw_response = response.read(MAX_OLLAMA_RESPONSE_BYTES + 1)
+                if len(raw_response) > MAX_OLLAMA_RESPONSE_BYTES:
+                    raise RuntimeError(
+                        "The local visual model returned more than the 4 MB response limit. "
+                        "Retry with a shorter model response."
+                    )
+                api_payload = json.loads(raw_response.decode("utf-8"))
+        except RuntimeError:
+            raise
+        except urllib.error.HTTPError as exc:
+            raise RuntimeError(
+                f"Ollama returned HTTP {exc.code}. Confirm Ollama is running and "
+                f"the local {VISION_MODEL} model is installed."
+            ) from exc
+        except (urllib.error.URLError, TimeoutError, OSError, UnicodeError, json.JSONDecodeError) as exc:
+            raise RuntimeError(
+                "Could not reach the local Ollama visual model. Start Ollama and confirm "
+                f"{VISION_MODEL} is installed. Details: {type(exc).__name__}."
+            ) from exc
 
-    if not isinstance(api_payload, dict):
-        raise RuntimeError("Ollama returned an invalid API response.")
-    message = api_payload.get("message")
-    content = message.get("content") if isinstance(message, dict) else None
+        if not isinstance(api_payload, dict):
+            raise RuntimeError("Ollama returned an invalid API response.")
+        message = api_payload.get("message")
+        content = message.get("content") if isinstance(message, dict) else None
     clean = _validate_model_content(content)
 
     reconciled = _reconcile_observations(

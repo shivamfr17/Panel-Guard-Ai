@@ -23,3 +23,18 @@ def test_yolo_class_map_rejects_non_contiguous_class_ids():
 def test_yolo_class_map_includes_wire_condition_categories():
     for name in ("cut_wire", "damaged_wire", "exposed_conductor", "burn_mark"):
         assert name in COMPONENT_CLASSES
+
+
+def test_prediction_size_respects_model_scale_and_explicit_override():
+    from types import SimpleNamespace
+    from desktop.services.component_detector import prediction_size
+
+    model = SimpleNamespace(overrides={"imgsz": 352})
+    assert prediction_size(model) == 352
+    assert prediction_size(model, 640) == 640
+    assert prediction_size(None) == 960
+    for value in (0, 4096, "352", [320, 352], None):
+        model.overrides["imgsz"] = value
+        assert prediction_size(model) == 960
+    with pytest.raises(ValueError):
+        prediction_size(model, 0)

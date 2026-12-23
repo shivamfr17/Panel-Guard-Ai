@@ -6,6 +6,7 @@ on:
   push:
     branches:
       - main
+      - development/showcase-ready
   pull_request:
     paths:
       - "packaging/**"
@@ -54,5 +55,7 @@ jobs:
           path: |
             release/PanelGuardAI-Setup-0.1.1.exe
             release/PanelGuardAI-Setup-0.1.1.exe.sha256
+            release/PanelGuardAI-Setup-0.1.1-*.bin
           if-no-files-found: error
+          compression-level: 0
           retention-days: 30

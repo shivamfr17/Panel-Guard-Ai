@@ -286,14 +286,9 @@ def render_component_result_html(
     detector_name: str | None = None,
 ) -> str:
     """Show detector outputs as unconfirmed visual suggestions."""
-    body = "<table><tr>"
-    body += _metric(len(proposals), "SUGGESTIONS")
-    body += _metric("Human review", "CONFIRMATION")
-    body += _metric("Not a safety test", "SCOPE")
-    body += "</tr></table>"
-
+    body = f"<b>{len(proposals)} suggestions</b> &nbsp; · &nbsp; Not a safety test"
     if detector_name:
-        body += "<p class='small'>Detection source: " + escape(str(detector_name)) + "</p>"
+        body += " &nbsp; · &nbsp; Detection source: " + escape(str(detector_name))
 
     if not proposals:
         body += (
@@ -302,7 +297,7 @@ def render_component_result_html(
             "small, hidden, blurred or unfamiliar parts in this photograph.</div>"
         )
     else:
-        body += "<table><tr><th>ID</th><th>Suggested component</th><th>Model phrase</th><th>Model score</th><th>Image coordinates (x1, y1, x2, y2)</th><th>Next step</th></tr>"
+        body += "<table>"
         for index, item in enumerate(proposals, start=1):
             if isinstance(item, dict):
                 name = item.get("display_name", "Unknown component")
@@ -326,10 +321,10 @@ def render_component_result_html(
             else:
                 coordinate_text = "Not available"
             body += (
-                "<tr><td><b>S" + f"{index:03d}" + "</b></td><td><b>" + escape(str(name))
-                + "</b></td><td>" + escape(str(phrase)) + "</td><td>" + escape(score_text)
-                + "</td><td>" + escape(coordinate_text)
-                + "</td><td class='review'>Confirm on photo</td></tr>"
+                "<tr><td><b>" + f"{index:02d}" + "</b></td><td><b>" + escape(str(name))
+                + "</b></td><td>Score " + escape(score_text)
+                + "</td><td>" + escape(str(phrase)) + "</td><td>Box " + escape(coordinate_text)
+                + "</td></tr>"
             )
         body += "</table>"
 
@@ -340,4 +335,4 @@ def render_component_result_html(
     )
     if overlay_path:
         body += "<p class='small'>Annotated review image saved locally as: " + escape(Path(overlay_path).name) + "</p>"
-    return _document("Component suggestions", "Possible regions noticed by the optional vision model.", body)
+    return "<html><head><style>" + STYLES + "</style></head><body>" + body + "</body></html>"

@@ -37,8 +37,10 @@ def configured_paths() -> tuple[Path, Path]:
 
 
 def build_component_prompt() -> str:
-    """Build a text prompt from the project's canonical electrical component list."""
-    names = [DISPLAY_NAMES[name] for name in COMPONENT_CLASSES if name != "unknown_component"]
+    """Build the equipment prompt. The worker searches separately for damage."""
+    names = [DISPLAY_NAMES[name] for name in COMPONENT_CLASSES if name not in {
+        "unknown_component", "cut_wire", "damaged_wire", "exposed_conductor", "burn_mark",
+    }]
     return " . ".join(names) + " ."
 
 
@@ -47,6 +49,9 @@ def _match_class(phrase: str) -> str:
     # Substring matching is unsafe for short aliases such as "ct" and "spd":
     # they can otherwise match inside unrelated words (for example "unrecognized").
     value = re.sub(r"[^a-z0-9]+", " ", phrase.lower()).strip()
+    canonical = value.replace(" ", "_")
+    if canonical in COMPONENT_CLASSES:
+        return canonical
     padded_value = f" {value} "
     aliases = {
         "mcb": ("miniature circuit breaker", "mcb"),
@@ -204,30 +209,18 @@ def save_proposal_overlay(
     filename_suffix: str = "groundingdino_review",
 ) -> Path:
     """Save a review overlay separately; never modify the original photograph."""
-    try:
-        import cv2
-    except ImportError as exc:
-        raise RuntimeError("OpenCV is required to save the component proposal overlay.") from exc
+    from PIL import Image, ImageOps
+    from desktop.services.marked_image import Markup, save_png
 
-    source = cv2.imread(str(image_path))
-    if source is None:
-        raise ValueError(f"Could not decode image: {image_path}")
-    for item in proposals:
-        start = (int(item.x1), int(item.y1))
-        end = (int(item.x2), int(item.y2))
-        cv2.rectangle(source, start, end, (35, 110, 210), 2)
-        label = f"{item.display_name} {item.confidence:.2f}"
-        y = max(20, start[1] - 8)
-        cv2.putText(
-            source, label, (start[0], y),
-            cv2.FONT_HERSHEY_SIMPLEX, 0.48, (35, 110, 210), 1, cv2.LINE_AA,
-        )
+    with Image.open(image_path) as original:
+        source = ImageOps.exif_transpose(original).convert("RGB")
+    marks = Markup(source)
+    for index, item in enumerate(proposals, 1):
+        marks.proposal(index, item)
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     safe_suffix = re.sub(r"[^a-z0-9_]+", "_", str(filename_suffix).lower()).strip("_")
     if not safe_suffix:
         raise ValueError("Overlay filename suffix must contain letters, numbers or underscores.")
     output_path = destination / f"{Path(image_path).stem}_{safe_suffix}.png"
-    if not cv2.imwrite(str(output_path), source):
-        raise OSError(f"Could not save annotated image: {output_path}")
-    return output_path
+    return save_png(source, image_path, output_path)

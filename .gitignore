@@ -1,4 +1,5 @@
 .venv/
+.training/
 venv/
 __pycache__/
 *.py[cod]
@@ -19,9 +20,13 @@ runs/
 .venv-*/
 models/weights/
 *.pt
+.datasets/
+datasets/
+!models/panel_components.pt
 *.onnx
 *.engine
 *.gguf
 *.safetensors
 .DS_Store
 Thumbs.db
+ai-runtime/

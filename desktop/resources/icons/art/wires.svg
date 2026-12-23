@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <path stroke="#ed9a41" stroke-width="13" fill="none" d="M30 13V88M64 4V88M98 20V88"/>
+  <path stroke="#e85553" stroke-width="23" d="M30 34V88"/>
+  <path stroke="#3080eb" stroke-width="23" d="M64 24V88"/>
+  <path stroke="#15b08d" stroke-width="23" d="M98 43V88"/>
+  <rect x="9" y="77" width="110" height="44" rx="13" fill="#244977"/>
+  <path stroke="#9fcefd" stroke-width="12" d="M28 90V108M64 90V108M100 90V108"/>
+</svg>
