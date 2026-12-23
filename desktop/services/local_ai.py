@@ -12,7 +12,7 @@ ROOT = (Path(sys.executable).parent if getattr(sys, "frozen", False)
 
 
 def run_model(model, request, timeout=600):
-    if model not in ("grounding", "qwen", "yolo"):
+    if model not in ("grounding", "qwen", "yolo", "defects"):
         raise ValueError("Unknown model")
     interpreter = ROOT / "python.exe"
     if not interpreter.is_file():

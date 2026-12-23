@@ -20,6 +20,8 @@ runs/
 .venv-*/
 models/weights/
 *.pt
+.datasets/
+datasets/
 !models/panel_components.pt
 *.onnx
 *.engine

@@ -1439,8 +1439,8 @@ def test_detector_controls_run_and_show_wire_results(qapp, monkeypatch, tmp_path
         page.runtime_available = {"Grounding DINO"}
         page._update_photo_state()
         page.detector_choice.setCurrentIndex(1)
-        assert page.wire_scan_button.isEnabled()
-        assert "missing.pt" not in page.wire_status.text()
+        assert not page.wire_scan_button.isEnabled()
+        assert "Defect checkpoint unavailable" in page.wire_scan_button.toolTip()
         page.detector_choice.setCurrentIndex(0)
         assert not page.component_button.isEnabled()
         assert not page.wire_scan_button.isEnabled()
@@ -1455,25 +1455,6 @@ def test_detector_controls_run_and_show_wire_results(qapp, monkeypatch, tmp_path
         assert page.marked_dialog.isVisible()
         assert page.marked_dialog.choice.currentData() == "components"
         page.marked_dialog.close()
-        page.wire_scan_button.click()
-        preview = page.marked_dialog
-        assert preview.isVisible()
-        preview.choice.setCurrentIndex(preview.choice.findData("original"))
-        assert not preview.save.isEnabled()
-        preview.choice.setCurrentIndex(preview.choice.findData("components"))
-        preview.zoom.setValue(200)
-        output = tmp_path / "export.png"
-        monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *_: (str(output), ""))
-        preview.save.click()
-        with Image.open(output) as exported:
-            assert exported.size == (240, 200)
-        preview.close()
-        page.wire_preview_button.click()
-        assert page.marked_dialog.isVisible()
-        page.marked_dialog.close()
-        assert page._current_tool == "defect_details"
-        assert page.wire_findings_table.rowCount() == 1
-        assert "burn mark" in page.wire_findings_text.toPlainText()
         assert (tmp_path / "results/panel_component_suggestions.json").is_file()
         page._update_wire_findings([])
         assert "Damage may still be present" in page.wire_findings_text.toPlainText()

@@ -64,7 +64,8 @@ from desktop.services.sqlite_store import (
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 from desktop.app.marked_preview import LEGENDS, MarkedPreview, comparison_note
-from desktop.services.component_pipeline import panel_weights, scan_components
+from desktop.services.component_pipeline import panel_weights, scan_components, scan_defects
+from desktop.services.cable_defect_detector import configured_model_path as configured_defect_model_path
 from desktop.services.inspection_verdict import build_verdict, verdict_text
 from desktop.services.ocr_service import plausible_label, run_tesseract_ocr
 from desktop.services.comparison_overlay import create_comparison_overlay
@@ -3437,6 +3438,7 @@ class NewInspectionPage(QWidget):
         available = getattr(self, "runtime_available", set())
         yolo = self.detector_choice.currentData() == "yolo"
         ready = panel_weights().is_file() if yolo else "Grounding DINO" in available
+        defect_ready = configured_defect_model_path().is_file()
         idle = self._worker is None or not self._worker.isRunning()
         self.detector_choice.setEnabled(idle)
         if not ready and yolo:
@@ -3452,9 +3454,15 @@ class NewInspectionPage(QWidget):
             self.detector_choice.currentText() + "  ·  " + hint +
             (" Checks for cut wires, damaged insulation, exposed conductors and burn marks." if ready else "")
         )
-        for button in (self.component_button, self.wire_scan_button):
-            button.setEnabled(bool(self.file_list.count() and ready and idle))
-            button.setToolTip(hint)
+        self.component_button.setEnabled(bool(self.file_list.count() and ready and idle))
+        self.component_button.setToolTip(hint)
+        defect_hint = (
+            "Cable-defect checkpoint and supported MVTec cable classes are available."
+            if defect_ready else
+            "Defect checkpoint unavailable. Train or supply a validated cable-defect model."
+        )
+        self.wire_scan_button.setEnabled(bool(self.file_list.count() and defect_ready and idle))
+        self.wire_scan_button.setToolTip(defect_hint)
 
     def _update_photo_state(self) -> None:
         count = self.file_list.count()
@@ -4191,6 +4199,12 @@ class NewInspectionPage(QWidget):
         engine = self.detector_choice.currentData()
 
         def task():
+            if wire_review:
+                return scan_defects(
+                    image_key,
+                    output_dir,
+                    confidence_threshold=(self.component_confidence.value() / 100),
+                )
             return scan_components(
                 image_key,
                 output_dir,

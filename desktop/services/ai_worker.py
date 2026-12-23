@@ -12,6 +12,17 @@ from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor, Qwe
 
 @torch.inference_mode()
 def infer(name, request):
+    if name == "defects":
+        from contextlib import redirect_stdout
+        with redirect_stdout(sys.stderr):
+            from desktop.services.cable_defect_detector import detect_cable_defects
+            rows = detect_cable_defects(
+                request["path"],
+                request["weights"],
+                confidence_threshold=float(request.get("confidence_threshold", 0.35)),
+                image_size=int(request.get("image_size", 640)),
+            )
+        return [[r.class_name, r.confidence, [r.x1, r.y1, r.x2, r.y2]] for r in rows]
     if name == "yolo":
         from contextlib import redirect_stdout
         with redirect_stdout(sys.stderr):

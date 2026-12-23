@@ -7,6 +7,7 @@ from desktop.services.local_ai import ROOT, run_model
 from desktop.services.open_vocabulary_detector import (
     OpenVocabularyProposal, _match_class, build_component_prompt, save_proposal_overlay,
 )
+from desktop.services.cable_defect_detector import configured_model_path as configured_defect_model_path
 
 
 WIRE_PROMPT = "cut wire . damaged wire insulation . exposed conductor . burn mark . frayed wire ."
@@ -107,3 +108,43 @@ def scan_components(
     proposals = _deduplicate_proposals(proposals)
     overlay = save_proposal_overlay(image, proposals, output_dir, filename_suffix="component_review")
     return proposals, overlay, detector
+
+
+def scan_defects(
+    image_path: str | Path,
+    output_dir: str | Path,
+    *,
+    confidence_threshold=0.35,
+):
+    image = Path(image_path)
+    if not image.is_file():
+        raise FileNotFoundError(f"Image not found: {image}")
+    request = {
+        "path": str(image.resolve()),
+        "confidence_threshold": confidence_threshold,
+        "image_size": 640,
+    }
+    defect_weights = configured_defect_model_path()
+    if not defect_weights.is_file():
+        raise FileNotFoundError(
+            f"Validated cable-defect checkpoint missing at {defect_weights}. "
+            "Defect detection is unavailable."
+        )
+    request["weights"] = str(defect_weights)
+    proposals = []
+    for phrase, score, box in run_model("defects", request):
+        proposals.append(OpenVocabularyProposal(
+            phrase,
+            phrase,
+            phrase.replace("_", " ").title(),
+            score,
+            *box,
+        ))
+    proposals = _deduplicate_proposals(proposals)
+    overlay = save_proposal_overlay(
+        image,
+        proposals,
+        output_dir,
+        filename_suffix="defect_review",
+    )
+    return proposals, overlay, "Cable Defect YOLO"

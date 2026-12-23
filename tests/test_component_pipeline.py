@@ -109,6 +109,16 @@ def test_yolo_proposals_are_filtered_to_trained_classes(tmp_path, monkeypatch):
     assert [row.class_name for row in rows] == ["fuse"]
 
 
+def test_defect_scan_reports_missing_checkpoint(tmp_path, monkeypatch):
+    image = tmp_path / "photo.png"
+    Image.new("RGB", (160, 160)).save(image)
+    missing = tmp_path / "missing-defect.pt"
+    monkeypatch.setenv("PANEL_GUARD_DEFECT_MODEL", str(missing))
+
+    with pytest.raises(FileNotFoundError, match="Defect detection is unavailable"):
+        component_pipeline.scan_defects(image, tmp_path)
+
+
 def test_damage_and_wire_boxes_preserve_photo(tmp_path, monkeypatch):
     from desktop.services.marked_image import COMPONENT, WIRE, DAMAGE
 
