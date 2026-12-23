@@ -244,19 +244,20 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         }
         assert set(page._section_widgets) == set(range(9))
         assert set(page.workflow_buttons) == {
-            "Upload photo", "Read all text", "Scan for defects",
+            "Upload photo", "Read all text", "Component detection", "Defect detection",
             "Compare with reference", "Results", "PDF report",
         }
         assert not page.wire_scan_button.isEnabled()
         assert "Grounding DINO" in page.wire_status.text() or "Choose a photo" in page.wire_status.text()
         assert page.wire_findings_table.columnCount() == 4
         assert page.processing_progress is not None
-        assert page.advanced_tools.count() == 3
+        assert page.advanced_tools.count() == 4
 
         workflow_destinations = (
             ("Upload photo", 0, "upload"),
             ("Read all text", 1, "preview"),
-            ("Scan for defects", 6, "defects"),
+            ("Component detection", 4, "defects"),
+            ("Defect detection", 6, "defect_details"),
             ("Compare with reference", 2, "reference"),
             ("Results", 7, "results"),
             ("PDF report", 8, "report"),
@@ -271,6 +272,10 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert page.blueprint_stack.currentWidget() is page._blueprint_sections["defects"]
         assert page.advanced_tools.currentIndex() == 0
         page.advanced_tools.setCurrentIndex(2)
+        assert page.feature_tabs.currentIndex() == 6
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["defect_details"]
+        assert page.advanced_tools.currentIndex() == 0
+        page.advanced_tools.setCurrentIndex(3)
         assert page.feature_tabs.currentIndex() == 5
         assert page.blueprint_stack.currentWidget() is page._blueprint_sections["vision"]
         assert page.advanced_tools.currentIndex() == 0

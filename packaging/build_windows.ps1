@@ -132,6 +132,18 @@ if ($tesseractSource) {
 Write-Step "Staging private AI runtime and model weights"
 & python scripts/stage_ai.py dist/PanelGuardAI/ai-runtime
 if ($LASTEXITCODE -ne 0) { throw "Private AI staging failed." }
+$modelSource = $env:PANEL_GUARD_YOLO_MODEL
+if (-not $modelSource) {
+    $modelSource = Join-Path $ProjectRoot "models\panel_components.pt"
+}
+if (Test-Path -LiteralPath $modelSource -PathType Leaf) {
+    $modelTarget = "dist\PanelGuardAI\models"
+    New-Item -ItemType Directory -Force -Path $modelTarget | Out-Null
+    Copy-Item -LiteralPath $modelSource -Destination (Join-Path $modelTarget "panel_components.pt") -Force
+    Write-Host "Bundled validated YOLO checkpoint: $modelSource" -ForegroundColor Green
+} else {
+    Write-Host "No trusted Panel Guard YOLO checkpoint was supplied. Component/defect YOLO detection will remain unavailable and will be reported honestly." -ForegroundColor Yellow
+}
 $packagedExe = (Resolve-Path "dist\PanelGuardAI\PanelGuardAI.exe").Path
 $null = Invoke-StartupSelfCheck -ExecutablePath $packagedExe -Label "Packaged application"
 

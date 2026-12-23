@@ -4,3 +4,6 @@ pytesseract>=0.3.13,<1
 openpyxl>=3.1,<4
 qrcode[pil]>=7.4,<9
 opencv-python-headless>=4.10,<5
+torch>=2.2,<3
+torchvision>=0.17,<1
+ultralytics>=8.3,<9

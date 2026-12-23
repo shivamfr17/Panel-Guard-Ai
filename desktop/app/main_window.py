@@ -1367,7 +1367,8 @@ class NewInspectionPage(QWidget):
         workflow_actions = (
             ("Upload photo", 0, "image-plus"),
             ("Read all text", 1, "scan-text"),
-            ("Scan for defects", 6, "scan-line"),
+            ("Component detection", 4, "boxes"),
+            ("Defect detection", 6, "scan-line"),
             ("Compare with reference", 2, "file-spreadsheet"),
             ("Results", 7, "clipboard-check"),
             ("PDF report", 8, "file-text"),
@@ -1383,7 +1384,7 @@ class NewInspectionPage(QWidget):
             workflow_bar.addWidget(action)
             self.workflow_buttons[label] = action
         self.advanced_tools = QComboBox()
-        self.advanced_tools.addItems(["More tools…", "Component suggestions", "Local visual AI"])
+        self.advanced_tools.addItems(["More tools…", "Component detection", "Defect detection", "Local visual AI"])
         self.advanced_tools.setToolTip("Model-assisted tools. Their output always needs human review.")
         self.advanced_tools.currentIndexChanged.connect(self._open_advanced_tool)
         workflow_bar.addWidget(self.advanced_tools)
@@ -2802,7 +2803,7 @@ class NewInspectionPage(QWidget):
             3: "quality",
             4: "defects",
             5: "vision",
-            6: "defects",
+            6: "defect_details",
             7: "results",
             8: "report",
         }
@@ -2955,8 +2956,9 @@ class NewInspectionPage(QWidget):
         )
 
     def _open_advanced_tool(self, index: int) -> None:
-        if index in (1, 2):
-            self._focus_section(4 if index == 1 else 5)
+        if index in (1, 2, 3):
+            target = {1: 4, 2: 6, 3: 5}[index]
+            self._focus_section(target)
         self.advanced_tools.blockSignals(True)
         self.advanced_tools.setCurrentIndex(0)
         self.advanced_tools.blockSignals(False)
