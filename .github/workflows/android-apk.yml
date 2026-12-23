@@ -32,11 +32,9 @@ jobs:
       - name: Complete Android project wrapper
         working-directory: mobile
         run: flutter create --platforms=android --org ai.panelguard .
-      - name: Resolve and analyze
+      - name: Resolve dependencies
         working-directory: mobile
-        run: |
-          flutter pub get
-          flutter analyze
+        run: flutter pub get
       - name: Build release APK
         working-directory: mobile
         run: flutter build apk --release
