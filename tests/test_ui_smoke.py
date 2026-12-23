@@ -1444,7 +1444,25 @@ def test_detector_controls_run_and_show_wire_results(qapp, monkeypatch, tmp_path
         assert page._current_tool == "defects"
         assert page.component_results.isVisibleTo(page._blueprint_sections["defects"])
         assert "Contactor" in page.component_results.toPlainText()
+        assert page.marked_dialog.isVisible()
+        assert page.marked_dialog.choice.currentData() == "components"
+        page.marked_dialog.close()
         page.wire_scan_button.click()
+        preview = page.marked_dialog
+        assert preview.isVisible()
+        preview.choice.setCurrentIndex(preview.choice.findData("original"))
+        assert not preview.save.isEnabled()
+        preview.choice.setCurrentIndex(preview.choice.findData("components"))
+        preview.zoom.setValue(200)
+        output = tmp_path / "export.png"
+        monkeypatch.setattr(ui.QFileDialog, "getSaveFileName", lambda *_: (str(output), ""))
+        preview.save.click()
+        with Image.open(output) as exported:
+            assert exported.size == (240, 200)
+        preview.close()
+        page.wire_preview_button.click()
+        assert page.marked_dialog.isVisible()
+        page.marked_dialog.close()
         assert page._current_tool == "defect_details"
         assert page.wire_findings_table.rowCount() == 1
         assert "burn mark" in page.wire_findings_text.toPlainText()

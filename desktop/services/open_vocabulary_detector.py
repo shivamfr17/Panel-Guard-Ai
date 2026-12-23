@@ -49,6 +49,9 @@ def _match_class(phrase: str) -> str:
     # Substring matching is unsafe for short aliases such as "ct" and "spd":
     # they can otherwise match inside unrelated words (for example "unrecognized").
     value = re.sub(r"[^a-z0-9]+", " ", phrase.lower()).strip()
+    canonical = value.replace(" ", "_")
+    if canonical in COMPONENT_CLASSES:
+        return canonical
     padded_value = f" {value} "
     aliases = {
         "mcb": ("miniature circuit breaker", "mcb"),
@@ -206,24 +209,18 @@ def save_proposal_overlay(
     filename_suffix: str = "groundingdino_review",
 ) -> Path:
     """Save a review overlay separately; never modify the original photograph."""
-    from PIL import Image, ImageDraw, ImageOps
+    from PIL import Image, ImageOps
+    from desktop.services.marked_image import Markup, save_png
 
     with Image.open(image_path) as original:
         source = ImageOps.exif_transpose(original).convert("RGB")
-    draw = ImageDraw.Draw(source)
-    for item in proposals:
-        damage = getattr(item, "class_name", "") in {
-            "cut_wire", "damaged_wire", "exposed_conductor", "burn_mark",
-        }
-        color = "#b91c1c" if damage else "#036480"
-        draw.rectangle((item.x1, item.y1, item.x2, item.y2), outline=color, width=3)
-        draw.text((item.x1, max(0, item.y1 - 15)), f"{item.display_name} {item.confidence:.2f}",
-                  fill="white", stroke_width=2, stroke_fill=color)
+    marks = Markup(source)
+    for index, item in enumerate(proposals, 1):
+        marks.proposal(index, item)
     destination = Path(output_dir)
     destination.mkdir(parents=True, exist_ok=True)
     safe_suffix = re.sub(r"[^a-z0-9_]+", "_", str(filename_suffix).lower()).strip("_")
     if not safe_suffix:
         raise ValueError("Overlay filename suffix must contain letters, numbers or underscores.")
     output_path = destination / f"{Path(image_path).stem}_{safe_suffix}.png"
-    source.save(output_path, format="PNG")
-    return output_path
+    return save_png(source, image_path, output_path)

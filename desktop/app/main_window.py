@@ -63,6 +63,7 @@ from desktop.services.sqlite_store import (
 )
 from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
+from desktop.app.marked_preview import LEGENDS, MarkedPreview, comparison_note
 from desktop.services.component_pipeline import panel_weights, scan_components
 from desktop.services.inspection_verdict import build_verdict, verdict_text
 from desktop.services.ocr_service import plausible_label, run_tesseract_ocr
@@ -1510,11 +1511,7 @@ class NewInspectionPage(QWidget):
             preview_tools.addWidget(control)
         preview_tools.addStretch(1)
         preview_layout.addLayout(preview_tools)
-        self.preview_legend = QLabel(
-            "<span style='color:#23A662;font-weight:700'>■ MATCHED</span> &nbsp; "
-            "<span style='color:#DC4848;font-weight:700'>■ NOT IN LIST</span> &nbsp; "
-            "<span style='color:#EB992A;font-weight:700'>■ CHECK</span>"
-        )
+        self.preview_legend = QLabel(LEGENDS["comparison"])
         self.preview_legend.setTextFormat(Qt.TextFormat.RichText)
         self.preview_legend.setWordWrap(True)
         preview_layout.addWidget(self.preview_legend)
@@ -2492,6 +2489,9 @@ class NewInspectionPage(QWidget):
         ):
             control.setStyleSheet(zoom_style)
             defect_zoom.addWidget(control)
+        self.component_preview_button = QPushButton("Preview marks")
+        self.component_preview_button.clicked.connect(lambda: self._open_marks("components"))
+        defect_zoom.addWidget(self.component_preview_button)
         defects_layout.addLayout(defect_zoom)
 
         # 4. Defect details.
@@ -2505,6 +2505,9 @@ class NewInspectionPage(QWidget):
         view_overlay.clicked.connect(lambda: self._focus_blueprint_section("defects"))
         wire_actions.addWidget(view_overlay)
         detail_layout.addLayout(wire_actions)
+        self.wire_preview_button = QPushButton("Preview marks")
+        self.wire_preview_button.clicked.connect(lambda: self._open_marks("components"))
+        wire_actions.addWidget(self.wire_preview_button)
         self.wire_findings_text = QTextEdit()
         self.wire_findings_text.setReadOnly(True)
         self.wire_findings_text.setMinimumHeight(180)
@@ -2608,6 +2611,9 @@ class NewInspectionPage(QWidget):
         ):
             control.setStyleSheet(zoom_style)
             result_zoom.addWidget(control)
+        self.result_preview_button = QPushButton("Preview marks")
+        self.result_preview_button.clicked.connect(lambda: self._open_marks())
+        result_zoom.addWidget(self.result_preview_button)
         results_layout.addLayout(result_zoom)
         self.result_colour_legend.setAlignment(Qt.AlignmentFlag.AlignHCenter)
         self.result_colour_legend.setStyleSheet(
@@ -3979,6 +3985,8 @@ class NewInspectionPage(QWidget):
                 if current_item is not None:
                     self.show_preview(current_item)
                 self._focus_section(7)
+                if self.result_overlay_mode_by_image.get(current_key) == "comparison":
+                    self._open_marks("comparison")
 
             self._update_photo_state()
             summary = batch.get("summary") or {}
@@ -4181,13 +4189,13 @@ class NewInspectionPage(QWidget):
             self.component_output_by_image[image_key] = output_text
             self.component_overlay_by_image[image_key] = str(overlay_path)
             self.component_count_by_image[image_key] = len(proposals)
-            self._refresh_wire_preview(image_key)
-            if self.result_overlay_mode_by_image.get(image_key) != "comparison":
-                self.result_overlay_mode_by_image[image_key] = "components"
-            self._refresh_results_view(image_key)
+            self.result_overlay_mode_by_image[image_key] = "components"
             if self._current_image_key() == image_key:
+                self.preview_mode = "marked"
+                self.show_preview(item)
                 self.component_results.setHtml(output_text)
                 self._focus_blueprint_section("defect_details" if wire_review else "defects")
+                self._open_marks("components")
             self.info_label.setText(
                 f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
             )
@@ -4304,6 +4312,8 @@ class NewInspectionPage(QWidget):
                 self.preview_mode = "marked"
                 self.show_preview(item)
             self._focus_section(7)
+            if self._current_image_key() == image_key:
+                self._open_marks("comparison")
             self.info_label.setText("Reference check complete. Verify each result against the photograph.")
 
         self._start_background_task(
@@ -4405,22 +4415,54 @@ class NewInspectionPage(QWidget):
         parts.append("</body></html>")
         return "".join(parts)
 
+    def _marked_paths(self, image_key):
+        if not image_key:
+            return {}
+        paths = {}
+        component = self.component_overlay_by_image.get(image_key)
+        if component and Path(component).is_file():
+            paths["components"] = Path(component)
+        if self.inspection_folder:
+            base = self.inspection_folder / "results"
+            for key, suffix in (("comparison", "_comparison_overlay.png"), ("ocr", "_ocr_annotated.png")):
+                path = base / (Path(image_key).stem + suffix)
+                if path.is_file():
+                    paths[key] = path
+        return paths
+
+    def _marked_mode(self, image_key, paths):
+        preferred = self.result_overlay_mode_by_image.get(image_key)
+        return preferred if preferred in paths else next(iter(paths), "original")
+
+    def _open_marks(self, initial=None):
+        key = self._current_image_key()
+        paths = self._marked_paths(key)
+        if not paths or (initial and initial not in paths):
+            self.info_label.setText("Scan the selected photo first to create a marked image.")
+            return
+        initial = initial or self._marked_mode(key, paths)
+        paths["original"] = Path(key)
+        count = self.component_count_by_image.get(key, 0)
+        notes = {
+            "components": (f"{count} suggested regions. Check each against the original photo."
+                           if count else "No regions suggested. A defect may still be present."),
+            "comparison": comparison_note(self.comparison_payload_by_image.get(key) or {}),
+            "ocr": "Verify each label against the original photo.",
+        }
+        previous = getattr(self, "marked_dialog", None)
+        if previous is not None:
+            previous.close()
+        dialog = MarkedPreview(self, paths, initial, notes)
+        self.marked_dialog = dialog
+        dialog.finished.connect(self._marks_closed)
+        dialog.open()
+
+    def _marks_closed(self):
+        self.marked_dialog = None
+
     def _result_image_path(self, image_key: str) -> Path:
-        source = Path(image_key)
-        mode = self.result_overlay_mode_by_image.get(image_key)
-        results_dir = self.inspection_folder / "results" if self.inspection_folder else None
-        candidates = []
-        if results_dir is not None and mode == "comparison":
-            candidates.append(results_dir / f"{source.stem}_comparison_overlay.png")
-        if mode == "components":
-            component_overlay = self.component_overlay_by_image.get(image_key)
-            if component_overlay:
-                candidates.append(Path(component_overlay))
-        if results_dir is not None:
-            candidates.append(results_dir / f"{source.stem}_ocr_annotated.png")
-            candidates.append(results_dir / f"{source.stem}_comparison_overlay.png")
-        candidates.append(source)
-        return next((path for path in candidates if path.is_file()), source)
+        paths = self._marked_paths(image_key)
+        return paths.get(self._marked_mode(image_key, paths), Path(image_key))
 
     def _photo_image(self, image_path):
         # Cache one decoded photo. Rescans replace overlays at the same path.
@@ -4473,6 +4515,11 @@ class NewInspectionPage(QWidget):
 
     def _refresh_results_view(self, image_key: str | None = None) -> None:
         image_key = image_key or self._current_image_key()
+        paths = self._marked_paths(image_key)
+        self.result_preview_button.setEnabled(bool(paths))
+        self.component_preview_button.setEnabled("components" in paths)
+        self.wire_preview_button.setEnabled("components" in paths)
+        self.result_colour_legend.setText(LEGENDS[self._marked_mode(image_key, paths)])
         if image_key is None:
             self.result_image_label.setPixmap(QPixmap())
             self.result_image_label.setText("Add a photograph to view its inspection results.")
@@ -4562,10 +4609,8 @@ class NewInspectionPage(QWidget):
     def _render_current_preview(self, current) -> None:
         image_key = current.data(Qt.ItemDataRole.UserRole)
         source_image = Path(image_key)
-        overlay_image = (
-            self.inspection_folder / "results" / f"{source_image.stem}_comparison_overlay.png"
-            if self.inspection_folder is not None else None
-        )
+        paths = self._marked_paths(image_key)
+        overlay_image = paths.get(self._marked_mode(image_key, paths))
         display_image = (
             overlay_image if self.preview_mode == "marked" and overlay_image and overlay_image.is_file()
             else source_image
@@ -4781,11 +4826,10 @@ class NewInspectionPage(QWidget):
             self.preview_rotation = 0
             self._sync_zoom()
         source_image = Path(image_key)
-        overlay_image = (
-            self.inspection_folder / "results" / f"{source_image.stem}_comparison_overlay.png"
-            if self.inspection_folder is not None else None
-        )
+        paths = self._marked_paths(image_key)
+        overlay_image = paths.get(self._marked_mode(image_key, paths))
         has_overlay = bool(overlay_image and overlay_image.is_file())
+        self.preview_legend.setText(LEGENDS[self._marked_mode(image_key, paths)])
         if self.preview_mode == "marked" and not has_overlay:
             self.preview_mode = "original"
         self.original_preview_button.setEnabled(True)

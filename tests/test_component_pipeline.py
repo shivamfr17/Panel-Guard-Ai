@@ -63,3 +63,25 @@ def test_yolo_never_silently_substitutes_another_engine(tmp_path, monkeypatch):
     assert detector == "Panel YOLO"
     assert rows[0].class_name == "mcb" and rows[0].review_required
     assert overlay.is_file()
+
+
+def test_damage_and_wire_boxes_preserve_photo(tmp_path, monkeypatch):
+    from desktop.services.marked_image import COMPONENT, WIRE, DAMAGE
+
+    path = tmp_path / "photo.png"
+    Image.new("RGB", (640, 480), "white").save(path)
+    original = path.read_bytes()
+    monkeypatch.setattr(component_pipeline, "run_model", lambda *_: [
+        ["fuse", 0.9, [15, 75, 95, 145]],
+        ["wire", 0.9, [125, 75, 215, 145]],
+        ["damaged wire", 0.8, [245, 75, 320, 145]],
+        ["burn mark", 0.6, [350, 75, 420, 145]],
+    ])
+    rows, result, _ = component_pipeline.scan_components(path, tmp_path)
+    assert [item.class_name for item in rows] == ["fuse", "wire", "damaged_wire", "burn_mark"]
+    assert path.read_bytes() == original
+    with Image.open(result) as marked:
+        assert marked.size == (640, 480)
+        assert [marked.getpixel((x, 110)) for x in [15, 125, 245, 350]] == [
+            COMPONENT, WIRE, DAMAGE, DAMAGE,
+        ]

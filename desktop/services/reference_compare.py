@@ -28,6 +28,20 @@ def _find_label_column(headers: Iterable[object]) -> str:
     )
 
 
+def _reference_row(row, column):
+    fields = {str(k).strip().lower(): v for k, v in row.items()}
+    values = [fields.get(key) for key in ("left_pct", "top_pct", "right_pct", "bottom_pct")]
+    if all(v is None or str(v).strip() == "" for v in values):
+        return row.get(column), None
+    try:
+        x, y, right, bottom = map(float, values)
+        if 0 <= x < right <= 100 and 0 <= y < bottom <= 100:
+            return row.get(column), [x, y, right, bottom]
+    except (ValueError, TypeError):
+        pass
+    raise ValueError(f"Invalid expected location for {row.get(column)}. Supply all four box edges as percentages from 0 to 100.")
+
+
 def load_reference_labels(path: str | Path) -> list[dict]:
     """Load expected labels from CSV or XLSX. First worksheet is used for XLSX."""
     source = Path(path)
@@ -40,7 +54,7 @@ def load_reference_labels(path: str | Path) -> list[dict]:
             if not reader.fieldnames:
                 raise ValueError("The CSV file is empty or has no header row.")
             column = _find_label_column(reader.fieldnames)
-            values = [row.get(column) for row in reader]
+            values = [_reference_row(row, column) for row in reader]
     elif suffix == ".xlsx":
         try:
             from openpyxl import load_workbook
@@ -58,8 +72,7 @@ def load_reference_labels(path: str | Path) -> list[dict]:
             if not headers:
                 raise ValueError("The Excel worksheet is empty.")
             column = _find_label_column(headers)
-            index = list(headers).index(column)
-            values = [row[index] if index < len(row) else None for row in rows]
+            values = [_reference_row(dict(zip(headers, row)), column) for row in rows]
         finally:
             workbook.close()
     else:
@@ -67,13 +80,16 @@ def load_reference_labels(path: str | Path) -> list[dict]:
 
     labels = []
     seen = set()
-    for raw in values:
+    for raw, region in values:
         display = "" if raw is None else str(raw).strip()
         key = normalize_label(display)
         if not key or key in seen:
             continue
         seen.add(key)
-        labels.append({"label": display, "normalized": key})
+        entry = {"label": display, "normalized": key}
+        if region:
+            entry["expected_region_pct"] = region
+        labels.append(entry)
     if not labels:
         raise ValueError("No expected labels were found in the selected reference file.")
     return labels
@@ -202,6 +218,7 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             )
         results.append({
             "expected_label": item["label"],
+            **({"expected_region_pct": item["expected_region_pct"]} if "expected_region_pct" in item else {}),
             "status": status,
             "ocr_lines": matches,
             "ocr_line_details": details_by_label.get(label_key, []),

@@ -41,3 +41,16 @@ Model suggestions and label matches cannot establish electrical safety.
 Select a reading to highlight its location, or click a recognized label in the desktop photo to select its row. Drag the divider to resize the photo. Search and confidence filters also control which readings **Copy list** copies.
 
 On the phone, remove unwanted thumbnails before sending. If some uploads fail, **Retry unsent photos** only resends the failed files. Tap a reading with location data to highlight it on the returned photo. Tap again to clear the highlight.
+
+### Review and save a marked image
+
+After **Detect components**, **Scan for visible damage**, or a reference comparison, the app opens the marked copy. The view selector switches between the original and the available annotated views of that same photo. Zoom to inspect details, use the scroll bars to move around, and choose **Save marked PNG** for a full-resolution copy. **Preview marks** reopens the viewer from Components, Wire findings or Results. A batch comparison opens the selected photo. Select other photos to review their marks.
+
+The inspection's results folder keeps separate component and comparison images. Rescanning refreshes that view's PNG. Export a separate copy before rescanning to keep a particular revision. Older inspections retain their old overlay colors until rescanned.
+
+- Blue boxes identify component candidates. Teal marks wire regions. Red flags possible damage on the detector view. The number matches the suggestion list and the percentage is the model score.
+- The reference view uses green for matched text, red for text outside the list, orange for uncertain readings and purple for an unread label's expected position.
+
+For a fixed camera view, see [wire_locations.csv](../examples/wire_locations.csv). Replace its sample values with your own. In CSV or Excel you can add four optional columns named `left_pct`, `top_pct`, `right_pct`, `bottom_pct`. Measure edges from the upper left of the upright photo, as numbers from 0 to 100. For example, a left edge at 250 pixels on a 1000-pixel-wide image is 25. Supply all four values or leave all four blank. Only use these positions for photos with matching framing.
+
+When OCR cannot find a label, a purple box shows where the reference says to look. Without a position, the preview lists the unread label without drawing a box for it. OCR cannot establish whether the physical wire is missing or connected incorrectly. Text-only visual observations have no box coordinates.

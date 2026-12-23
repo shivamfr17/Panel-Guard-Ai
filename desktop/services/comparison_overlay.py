@@ -3,7 +3,9 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFont, ImageOps
+from PIL import Image, ImageOps
+
+from desktop.services.marked_image import EXPECTED, Markup, save_png
 
 from desktop.services.reference_compare import normalize_label
 
@@ -52,14 +54,7 @@ def create_comparison_overlay(
     with Image.open(source) as opened:
         image = ImageOps.exif_transpose(opened).convert("RGB")
 
-    draw = ImageDraw.Draw(image)
-    line_width = max(3, image.width // 500)
-    try:
-        font = ImageFont.truetype("arial.ttf", max(14, image.width // 65))
-    except OSError:
-        font = ImageFont.load_default()
-
-    counts = {"matched": 0, "unmatched": 0, "uncertain": 0}
+    marks = Markup(image)
     # A matching label must not turn unrelated neighbouring words green.
     regions = []
     for group in grouped.values():
@@ -79,12 +74,11 @@ def create_comparison_overlay(
         average = sum(confidence_values) / len(confidence_values) if confidence_values else None
         key = normalize_label(line_text)
         if average is None or average < uncertain_below:
-            color, label, counter = ORANGE, "REVIEW", "uncertain"
+            color, label = ORANGE, "REVIEW"
         elif key in matched_labels:
-            color, label, counter = GREEN, "MATCHED", "matched"
+            color, label = GREEN, "MATCHED"
         else:
-            color, label, counter = RED, "NOT IN LIST", "unmatched"
-        counts[counter] += 1
+            color, label = RED, "NOT IN LIST"
 
         boxes = []
         for word in line_words:
@@ -102,14 +96,13 @@ def create_comparison_overlay(
         top = min(box[1] for box in boxes)
         right = max(box[2] for box in boxes)
         bottom = max(box[3] for box in boxes)
-        draw.rectangle((left, top, right, bottom), outline=color, width=line_width)
-        tag_top = max(0, top - max(22, line_width * 5))
-        text_box = draw.textbbox((left, tag_top), label, font=font)
-        draw.rectangle(text_box, fill=color)
-        draw.text((left, tag_top), label, fill=(255, 255, 255), font=font)
+        marks.box((left, top, right, bottom), color, f"{label} {line_text}")
 
-    destination.parent.mkdir(parents=True, exist_ok=True)
-    temporary = destination.with_suffix(destination.suffix + ".tmp")
-    image.save(temporary, format="PNG")
-    temporary.replace(destination)
-    return destination
+    for row in comparison_report.get("results", []):
+        if not isinstance(row, dict) or row.get("status") != "NOT_FOUND_IN_OCR_REVIEW":
+            continue
+        region = row.get("expected_region_pct")
+        if region:
+            coords = [v * limit / 100 for v, limit in zip(region, image.size * 2)]
+            marks.box(coords, EXPECTED, f"Expected {row['expected_label']}?")
+    return save_png(image, source, destination)
