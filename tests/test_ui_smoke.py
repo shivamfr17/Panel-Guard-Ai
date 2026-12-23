@@ -220,7 +220,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert window.history_page is not None
         assert window.hardware_page is not None
         assert window.about_page is not None
-        assert set(window.nav_buttons) == {0, 1, 2, 3}
+        assert set(window.nav_buttons) == {0, 1, 2, 3, 4, 5}
         assert window.nav_buttons[0].isChecked()
         assert "F1F5F9" in window.styleSheet()
         assert "0F172A" in window.styleSheet()

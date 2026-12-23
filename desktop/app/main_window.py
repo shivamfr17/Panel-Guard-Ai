@@ -2664,8 +2664,8 @@ class NewInspectionPage(QWidget):
         groups = (
             (("upload", "Upload photos", "photos"), ("preview", "Photo preview", "inspect"),
              ("labels", "Scanned labels", "values")),
-            (("defects", "Components", "components"), ("vision", "Visual AI", "vision"),
-             ("defect_details", "Wire findings", "wires"), ("reference", "Reference comparison", "compare"),
+            (("defects", "Component detection", "components"), ("vision", "Visual AI", "vision"),
+             ("defect_details", "Defect detection", "wires"), ("reference", "Reference comparison", "compare"),
              ("quality", "Quality review", "inspect")),
             (("results", "Results", "results"), ("text_values", "Text values", "values"),
              ("report", "Export report", "report")),
@@ -4915,6 +4915,8 @@ class MainWindow(QMainWindow):
     NAV_ITEMS = [
         (0, "home", "Home"),
         (1, "inspect", "Inspection tools"),
+        (4, "components", "Component detection"),
+        (5, "wires", "Defect detection"),
         (2, "archive", "Saved inspections"),
         (3, "settings", "Settings"),
     ]
@@ -5168,7 +5170,11 @@ class MainWindow(QMainWindow):
         self.sidebar_expanded = not self.sidebar_expanded
         self.sidebar.setFixedWidth(202 if self.sidebar_expanded else 58)
         for index, button in self.nav_buttons.items():
-            _page_index, icon, label = self.NAV_ITEMS[index]
+            label = next(
+                item_label
+                for item_index, _item_icon, item_label in self.NAV_ITEMS
+                if item_index == index
+            )
             if self.sidebar_expanded:
                 button.setObjectName("nav_text_button")
                 button.setText(label)
@@ -5206,6 +5212,24 @@ class MainWindow(QMainWindow):
         self.history_page.search.setFocus()
 
     def navigate_to(self, index: int, *, record_history: bool = True) -> None:
+        if index in (4, 5):
+            if record_history:
+                current = self.pages.currentIndex()
+                if current != 1:
+                    self._navigation_history.append(current)
+                    self._navigation_history = self._navigation_history[-20:]
+            self.pages.setCurrentIndex(1)
+            target = "defects" if index == 4 else "defect_details"
+            self.new_inspection_page._focus_blueprint_section(target)
+            self.back_button.setEnabled(bool(self._navigation_history))
+            for page_index, button in self.nav_buttons.items():
+                button.setChecked(page_index == index)
+            self.topbar_title.setText(
+                "WORKSPACE  /  " + (
+                    "COMPONENT DETECTION" if index == 4 else "DEFECT DETECTION"
+                )
+            )
+            return
         if not 0 <= index < self.pages.count():
             return
         current = self.pages.currentIndex()
