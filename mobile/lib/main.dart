@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
@@ -40,42 +41,67 @@ class _CompanionPageState extends State<CompanionPage> {
   bool _busy = false;
   final List<_ScanResult> _results = [];
 
-  void _connect(Uri uri) {
+  Future<void> _connect(Uri uri) async {
     final token = uri.queryParameters['token'];
     if (token == null || token.isEmpty) {
       setState(() => _status = 'Invalid Panel Guard QR code.');
       return;
     }
-
-    void _connectFromAddress() {
-      final raw = _addressController.text.trim();
-      if (raw.isEmpty) {
-        setState(() => _status = 'Enter the PC address shown in Panel Guard AI.');
-        return;
-      }
-      final uri = Uri.tryParse(raw.startsWith('http') ? raw : 'http://$raw');
-      if (uri == null || uri.host.isEmpty) {
-        setState(() => _status = 'Invalid PC address.');
-        return;
-      }
-      _connect(uri);
+    if (uri.scheme != 'http' && uri.scheme != 'https') {
+      setState(() => _status = 'The PC link must use HTTP or HTTPS.');
+      return;
     }
-    setState(() {
-      _baseUrl = Uri(
-        scheme: uri.scheme,
-        host: uri.host,
-        port: uri.hasPort ? uri.port : null,
-      );
-      _token = token;
-      _status = 'Connected to the PC. Choose a photo.';
-    });
+
+    final baseUrl = Uri(
+      scheme: uri.scheme,
+      host: uri.host,
+      port: uri.hasPort ? uri.port : null,
+    );
+    setState(() => _status = 'Checking the PC connection...');
+    try {
+      final response = await http.get(
+        baseUrl.resolve('/v1/health'),
+        headers: {'X-Panel-Token': token},
+      ).timeout(const Duration(seconds: 8));
+      final payload = jsonDecode(response.body);
+      if (response.statusCode != 200 || payload is! Map || payload['ok'] != true) {
+        throw Exception('The PC rejected this connection. Refresh its QR code and try again.');
+      }
+      if (!mounted) return;
+      setState(() {
+        _baseUrl = baseUrl;
+        _token = token;
+        _status = 'Connected to the PC. Choose a photo.';
+      });
+    } catch (error) {
+      if (!mounted) return;
+      setState(() {
+        _baseUrl = null;
+        _token = '';
+        _status = 'Could not reach the PC. Check the same Wi-Fi network and try again. ($error)';
+      });
+    }
+  }
+
+  Future<void> _connectFromAddress() async {
+    final raw = _addressController.text.trim();
+    if (raw.isEmpty) {
+      setState(() => _status = 'Enter the PC address shown in Panel Guard AI.');
+      return;
+    }
+    final uri = Uri.tryParse(raw.startsWith('http') ? raw : 'http://$raw');
+    if (uri == null || uri.host.isEmpty) {
+      setState(() => _status = 'Invalid PC address.');
+      return;
+    }
+    await _connect(uri);
   }
 
   Future<void> _openScanner() async {
     final uri = await Navigator.of(context).push<Uri>(
       MaterialPageRoute(builder: (_) => const _QrScannerPage()),
     );
-    if (uri != null) _connect(uri);
+    if (uri != null) await _connect(uri);
   }
 
   Future<void> _pickAndSend(ImageSource source) async {
@@ -153,11 +179,13 @@ class _CompanionPageState extends State<CompanionPage> {
                       (item['confidence'] as num?)?.toDouble() ?? 0,
                     ))
                 .toList();
+            final previewText = data['preview']?.toString() ?? '';
+            final preview = previewText.isEmpty ? null : base64Decode(previewText);
             setState(() {
               _status = readings.isEmpty
                   ? 'Scan complete: no clear text was detected.'
                   : 'Scan complete: ${readings.length} readings received.';
-              _results.insert(0, _ScanResult(readings));
+              _results.insert(0, _ScanResult(readings, preview));
             });
             return;
           }
@@ -228,16 +256,34 @@ class _CompanionPageState extends State<CompanionPage> {
           ..._results.map((result) => Card(
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: result.readings.isEmpty
-                      ? const Text('No clear text detected.')
-                      : Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: result.readings
-                              .map((reading) => Text(
-                                    '${reading.text}  (${reading.confidence.toStringAsFixed(0)}%)',
-                                  ))
-                              .toList(),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (result.preview != null) ...[
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.memory(
+                            result.preview!,
+                            height: 260,
+                            width: double.infinity,
+                            fit: BoxFit.contain,
+                            errorBuilder: (_, __, ___) =>
+                                const Text('Annotated preview could not be displayed.'),
+                          ),
                         ),
+                        const SizedBox(height: 12),
+                      ],
+                      if (result.readings.isEmpty)
+                        const Text('No clear text detected.')
+                      else
+                        ...result.readings.map((reading) => Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 3),
+                              child: Text(
+                                '${reading.text}  (${reading.confidence.toStringAsFixed(0)}%)',
+                              ),
+                            )),
+                    ],
+                  ),
                 ),
               )),
         ],
@@ -278,5 +324,6 @@ class _Reading {
 
 class _ScanResult {
   final List<_Reading> readings;
-  const _ScanResult(this.readings);
+  final Uint8List? preview;
+  const _ScanResult(this.readings, this.preview);
 }
