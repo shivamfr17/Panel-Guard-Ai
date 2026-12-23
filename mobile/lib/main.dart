@@ -33,6 +33,7 @@ class CompanionPage extends StatefulWidget {
 
 class _CompanionPageState extends State<CompanionPage> {
   final ImagePicker _picker = ImagePicker();
+  final TextEditingController _addressController = TextEditingController();
   Uri? _baseUrl;
   String _token = '';
   String _status = 'Scan the QR code shown on the Windows PC.';
@@ -44,6 +45,20 @@ class _CompanionPageState extends State<CompanionPage> {
     if (token == null || token.isEmpty) {
       setState(() => _status = 'Invalid Panel Guard QR code.');
       return;
+    }
+
+    void _connectFromAddress() {
+      final raw = _addressController.text.trim();
+      if (raw.isEmpty) {
+        setState(() => _status = 'Enter the PC address shown in Panel Guard AI.');
+        return;
+      }
+      final uri = Uri.tryParse(raw.startsWith('http') ? raw : 'http://$raw');
+      if (uri == null || uri.host.isEmpty) {
+        setState(() => _status = 'Invalid PC address.');
+        return;
+      }
+      _connect(uri);
     }
     setState(() {
       _baseUrl = Uri(
@@ -171,6 +186,23 @@ class _CompanionPageState extends State<CompanionPage> {
               padding: const EdgeInsets.all(16),
               child: Text(_status),
             ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _addressController,
+            enabled: !_busy,
+            keyboardType: TextInputType.url,
+            decoration: const InputDecoration(
+              labelText: 'Manual PC address',
+              hintText: '192.168.1.25:54321/?token=...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _busy ? null : _connectFromAddress,
+            icon: const Icon(Icons.dns),
+            label: const Text('Connect manually'),
           ),
           const SizedBox(height: 12),
           Row(

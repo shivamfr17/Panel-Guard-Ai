@@ -19,7 +19,7 @@ def panel_weights():
     return ROOT.parent / "models" / "panel_components.pt"
 
 
-def scan_components(image_path: str | Path, output_dir: str | Path, *, engine="grounding"):
+def scan_components(image_path: str | Path, output_dir: str | Path, *, engine="grounding", wire_review=False):
     """Return component and visible damage candidates for human review."""
     image = Path(image_path)
     if not image.is_file():
@@ -29,6 +29,12 @@ def scan_components(image_path: str | Path, output_dir: str | Path, *, engine="g
         weights = panel_weights()
         if not weights.is_file():
             raise FileNotFoundError(f"Trained panel YOLO weights missing at {weights}")
+        if wire_review:
+            raise RuntimeError(
+                "Defect detection is unavailable: the bundled pilot model is trained "
+                "for MCB and fuse candidates only. It does not contain validated "
+                "cut-wire, damaged-insulation, exposed-conductor or burn-mark classes."
+            )
         request["weights"] = str(weights)
         detector = "Panel YOLO"
     elif engine == "grounding":

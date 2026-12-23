@@ -325,11 +325,43 @@ def _discover_lan_ip() -> str | None:
         pass
     try:
         for address in socket.gethostbyname_ex(socket.gethostname())[2]:
-            if address and not address.startswith("127."):
+            if address and not address.startswith("127.") and _is_private_address(address):
                 return address
     except OSError:
         pass
     return None
+
+
+def _is_private_address(address: str) -> bool:
+    octets = address.split(".")
+    if len(octets) != 4:
+        return False
+    try:
+        numbers = [int(value) for value in octets]
+    except ValueError:
+        return False
+    if numbers[0] == 10:
+        return True
+    if numbers[0] == 172 and 16 <= numbers[1] <= 31:
+        return True
+    if numbers[0] == 192 and numbers[1] == 168:
+        return True
+    return False
+
+
+def discover_lan_addresses() -> list[str]:
+    """Return private IPv4 addresses suitable for a local pairing QR."""
+    addresses: list[str] = []
+    try:
+        for address in socket.gethostbyname_ex(socket.gethostname())[2]:
+            if _is_private_address(address) and address not in addresses:
+                addresses.append(address)
+    except OSError:
+        pass
+    outbound = _discover_lan_ip()
+    if outbound and outbound not in addresses:
+        addresses.insert(0, outbound)
+    return addresses
 
 
 def _safe_filename(value: str) -> str:
@@ -437,6 +469,18 @@ class MobileTransferServer:
                 self.wfile.write(body)
 
             def do_GET(self) -> None:
+                if urlsplit(self.path).path == "/v1/health":
+                    if not hmac.compare_digest(
+                        self.headers.get("X-Panel-Token", ""), owner.token
+                    ):
+                        self._send_json(403, {"error": "Invalid or expired connection"})
+                        return
+                    self._send_json(200, {
+                        "ok": True,
+                        "application": "Panel Guard AI",
+                        "inspection_id": owner.inspection_id,
+                    })
+                    return
                 if urlsplit(self.path).path == "/result":
                     supplied = self.headers.get("X-Panel-Token", "")
                     if not supplied.isascii() or not hmac.compare_digest(supplied, owner.token):

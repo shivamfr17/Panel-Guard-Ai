@@ -100,7 +100,7 @@ from desktop.services.vision_review import (
     vision_review_file_path,
 )
 from desktop.services.backup_restore import create_backup, restore_backup
-from desktop.services.mobile_transfer import MobileTransferServer
+from desktop.services.mobile_transfer import MobileTransferServer, discover_lan_addresses
 
 
 @lru_cache(maxsize=96)
@@ -3323,6 +3323,14 @@ class NewInspectionPage(QWidget):
         url_label.setWordWrap(True)
         url_label.setObjectName("muted")
         dialog_layout.addWidget(url_label)
+        lan_addresses = discover_lan_addresses()
+        if lan_addresses:
+            address_text = "Available PC addresses: " + ", ".join(lan_addresses)
+            address_label = QLabel(address_text)
+            address_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            address_label.setWordWrap(True)
+            address_label.setObjectName("muted")
+            dialog_layout.addWidget(address_label)
         copy_button = QPushButton("Copy phone link")
         copy_button.setObjectName("secondary")
         copy_button.clicked.connect(lambda: QApplication.clipboard().setText(url))
@@ -4170,7 +4178,9 @@ class NewInspectionPage(QWidget):
         engine = self.detector_choice.currentData()
 
         def task():
-            return scan_components(image_key, output_dir, engine=engine)
+            return scan_components(
+                image_key, output_dir, engine=engine, wire_review=wire_review
+            )
 
         def on_success(result):
             proposals, overlay_path, detector_name = result

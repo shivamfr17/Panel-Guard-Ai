@@ -18,6 +18,35 @@ def _jpeg_bytes() -> bytes:
     return buffer.getvalue()
 
 
+def test_private_lan_address_filter_and_health_endpoint(tmp_path, monkeypatch):
+    assert mobile_transfer._is_private_address("192.168.1.25")
+    assert mobile_transfer._is_private_address("10.20.30.40")
+    assert mobile_transfer._is_private_address("172.31.2.3")
+    assert not mobile_transfer._is_private_address("127.0.0.1")
+    assert not mobile_transfer._is_private_address("8.8.8.8")
+
+    monkeypatch.setattr(mobile_transfer, "add_inspection_photo", lambda *_: None)
+    receiver = mobile_transfer.MobileTransferServer(
+        "inspection-test",
+        tmp_path,
+        bind_host="127.0.0.1",
+        advertise_host="127.0.0.1",
+    )
+    try:
+        base = receiver.start().split("/?token=", 1)[0]
+        request = urllib.request.Request(
+            base + "/v1/health",
+            headers={"X-Panel-Token": receiver.token},
+        )
+        with urllib.request.urlopen(request) as response:
+            payload = json.loads(response.read().decode("utf-8"))
+            assert response.status == 200
+            assert payload["application"] == "Panel Guard AI"
+            assert payload["inspection_id"] == "inspection-test"
+    finally:
+        receiver.stop()
+
+
 def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch):
     inspection_folder = tmp_path / "inspection-test"
     inspection_folder.mkdir()

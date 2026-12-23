@@ -44,6 +44,19 @@ def test_wire_pass_is_requested_separately(tmp_path, monkeypatch):
     assert rows[0].review_required
 
 
+def test_yolo_wire_review_is_explicitly_unavailable(tmp_path, monkeypatch):
+    image = tmp_path / "photo.png"
+    Image.new("RGB", (160, 160)).save(image)
+    weights = tmp_path / "trained.pt"
+    weights.touch()
+    monkeypatch.setenv("PANEL_GUARD_YOLO_MODEL", str(weights))
+
+    with pytest.raises(RuntimeError, match="Defect detection is unavailable"):
+        component_pipeline.scan_components(
+            image, tmp_path, engine="yolo", wire_review=True
+        )
+
+
 def test_yolo_never_silently_substitutes_another_engine(tmp_path, monkeypatch):
     image = tmp_path / "panel.png"
     Image.new("RGB", (160, 160)).save(image)
