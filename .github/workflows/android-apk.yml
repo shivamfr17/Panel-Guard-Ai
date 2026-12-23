@@ -38,6 +38,9 @@ jobs:
       - name: Analyze mobile application
         working-directory: mobile
         run: flutter analyze
+      - name: Run mobile tests
+        working-directory: mobile
+        run: flutter test
       - name: Build release APK
         working-directory: mobile
         run: |
