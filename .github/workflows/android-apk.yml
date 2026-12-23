@@ -37,7 +37,16 @@ jobs:
         run: flutter pub get
       - name: Build release APK
         working-directory: mobile
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          flutter build apk --release 2>&1 | tee build.log
+      - name: Upload APK build log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PanelGuardAI-Android-Build-Log
+          path: mobile/build.log
+          if-no-files-found: warn
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
