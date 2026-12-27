@@ -24,6 +24,8 @@ def test_private_lan_address_filter_and_health_endpoint(tmp_path, monkeypatch):
     assert mobile_transfer._is_private_address("172.31.2.3")
     assert not mobile_transfer._is_private_address("127.0.0.1")
     assert not mobile_transfer._is_private_address("8.8.8.8")
+    assert not mobile_transfer._is_private_address("192.168.999.1")
+    assert not mobile_transfer._is_private_address("169.254.1.2")
 
     monkeypatch.setattr(mobile_transfer, "add_inspection_photo", lambda *_: None)
     receiver = mobile_transfer.MobileTransferServer(
@@ -234,3 +236,22 @@ def test_mobile_scan_requires_session_and_matching_job(tmp_path, monkeypatch):
         assert error.value.code == 404
     finally:
         server.stop()
+
+
+def test_alternative_pairing_url_uses_same_session(tmp_path):
+    from urllib.parse import urlsplit
+    import pytest
+
+    receiver = mobile_transfer.MobileTransferServer(
+        "test", tmp_path, bind_host="127.0.0.1", advertise_host="127.0.0.1",
+    )
+    try:
+        original = urlsplit(receiver.start())
+        alternate = urlsplit(receiver.pairing_url("192.168.1.25"))
+        assert alternate.hostname == "192.168.1.25"
+        assert alternate.port == original.port
+        assert alternate.query == original.query
+        with pytest.raises(ValueError):
+            receiver.pairing_url("8.8.8.8")
+    finally:
+        receiver.stop()

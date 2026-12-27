@@ -45,13 +45,15 @@ def stage(target):
                     target / "ai_worker.py")
     services = target / "desktop" / "services"
     services.mkdir(parents=True, exist_ok=True)
-    for module in ("component_detector.py", "ai_device.py", "component_catalog.py"):
+    for module in ("component_detector.py", "ai_device.py", "component_catalog.py",
+                   "cable_defect_detector.py", "open_vocabulary_detector.py"):
         shutil.copyfile(Path(__file__).resolve().parents[1] / "desktop/services" / module,
                         services / module)
     # Verify the embedded Python can resolve both the adapter and Ultralytics.
     subprocess.run([
         str(python), "-c",
         "from desktop.services.component_detector import detect_components; "
+        "from desktop.services.cable_defect_detector import detect_cable_defects; "
         "from ultralytics import YOLO",
     ], check=True)
     for name, repo in MODELS.items():

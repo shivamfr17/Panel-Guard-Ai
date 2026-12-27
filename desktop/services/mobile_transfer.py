@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import io
 import hmac
+import ipaddress
 import json
 import re
 import secrets
@@ -319,7 +320,7 @@ def _discover_lan_ip() -> str | None:
             probe.settimeout(1.0)
             probe.connect(("192.0.2.1", 80))
             address = probe.getsockname()[0]
-            if address and not address.startswith("127."):
+            if _is_private_address(address):
                 return address
     except OSError:
         pass
@@ -333,20 +334,15 @@ def _discover_lan_ip() -> str | None:
 
 
 def _is_private_address(address: str) -> bool:
-    octets = address.split(".")
-    if len(octets) != 4:
-        return False
     try:
-        numbers = [int(value) for value in octets]
-    except ValueError:
+        ip = ipaddress.IPv4Address(address)
+    except (ValueError, TypeError):
         return False
-    if numbers[0] == 10:
-        return True
-    if numbers[0] == 172 and 16 <= numbers[1] <= 31:
-        return True
-    if numbers[0] == 192 and numbers[1] == 168:
-        return True
-    return False
+    return any(ip in network for network in (
+        ipaddress.IPv4Network("10.0.0.0/8"),
+        ipaddress.IPv4Network("172.16.0.0/12"),
+        ipaddress.IPv4Network("192.168.0.0/16"),
+    ))
 
 
 def discover_lan_addresses() -> list[str]:
@@ -359,7 +355,9 @@ def discover_lan_addresses() -> list[str]:
     except OSError:
         pass
     outbound = _discover_lan_ip()
-    if outbound and outbound not in addresses:
+    if outbound and _is_private_address(outbound):
+        if outbound in addresses:
+            addresses.remove(outbound)
         addresses.insert(0, outbound)
     return addresses
 
@@ -470,9 +468,8 @@ class MobileTransferServer:
 
             def do_GET(self) -> None:
                 if urlsplit(self.path).path == "/v1/health":
-                    if not hmac.compare_digest(
-                        self.headers.get("X-Panel-Token", ""), owner.token
-                    ):
+                    supplied = self.headers.get("X-Panel-Token", "")
+                    if not supplied.isascii() or not hmac.compare_digest(supplied, owner.token):
                         self._send_json(403, {"error": "Invalid or expired connection"})
                         return
                     self._send_json(200, {
@@ -569,7 +566,8 @@ class MobileTransferServer:
         self.httpd = ThreadingHTTPServer((self.bind_host, 0), UploadHandler)
         self.httpd.daemon_threads = True
         port = self.httpd.server_address[1]
-        host = self.advertise_host or _discover_lan_ip()
+        addresses = discover_lan_addresses() if self.advertise_host is None else []
+        host = self.advertise_host or (addresses[0] if addresses else None)
         if not host:
             self.httpd.server_close()
             self.httpd = None
@@ -585,6 +583,14 @@ class MobileTransferServer:
         )
         self.thread.start()
         return self.url
+
+    def pairing_url(self, host: str) -> str:
+        """Generate an alternative link for an active session on another LAN adapter."""
+        if self.httpd is None or self.url is None:
+            raise RuntimeError("Start the mobile receiver first.")
+        if not _is_private_address(host) and host != self.advertise_host:
+            raise ValueError("Choose a private PC network address.")
+        return f"http://{host}:{self.httpd.server_address[1]}/?token={self.token}"
 
     def stop(self) -> None:
         server, self.httpd = self.httpd, None

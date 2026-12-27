@@ -140,9 +140,32 @@ if (Test-Path -LiteralPath $modelSource -PathType Leaf) {
     $modelTarget = "dist\PanelGuardAI\models"
     New-Item -ItemType Directory -Force -Path $modelTarget | Out-Null
     Copy-Item -LiteralPath $modelSource -Destination (Join-Path $modelTarget "panel_components.pt") -Force
-    Write-Host "Bundled validated YOLO checkpoint: $modelSource" -ForegroundColor Green
+    $provenance = Join-Path (Split-Path -Parent $modelSource) "panel_components.provenance.json"
+    if (Test-Path -LiteralPath $provenance -PathType Leaf) {
+        $metadata = Get-Content -LiteralPath $provenance -Raw | ConvertFrom-Json
+        $actualHash = (Get-FileHash -LiteralPath $modelSource -Algorithm SHA256).Hash.ToLowerInvariant()
+        if (-not $metadata.sha256 -or $metadata.sha256.ToLowerInvariant() -ne $actualHash) {
+            throw "Component checkpoint does not match its provenance SHA-256."
+        }
+        Copy-Item -LiteralPath $provenance -Destination (Join-Path $modelTarget "panel_components.provenance.json") -Force
+    } else {
+        throw "A trained component checkpoint requires its matching provenance JSON, including trained classes and SHA-256."
+    }
+    Write-Host "Bundled component checkpoint (see provenance for supported classes): $modelSource" -ForegroundColor Green
 } else {
-    Write-Host "No trusted Panel Guard YOLO checkpoint was supplied. Component/defect YOLO detection will remain unavailable and will be reported honestly." -ForegroundColor Yellow
+    Write-Warning "No trusted component YOLO checkpoint supplied. YOLO component detection is unavailable."
+}
+# Only include explicitly supplied, independently validated, redistributable defect weights.
+$defectSource = $env:PANEL_GUARD_DEFECT_MODEL
+if ($defectSource) {
+    if (-not (Test-Path -LiteralPath $defectSource -PathType Leaf)) {
+        throw "PANEL_GUARD_DEFECT_MODEL does not point to an existing checkpoint."
+    }
+    $modelTarget = "dist\PanelGuardAI\models"
+    New-Item -ItemType Directory -Force -Path $modelTarget | Out-Null
+    Copy-Item -LiteralPath $defectSource -Destination (Join-Path $modelTarget "cable_defects.pt") -Force
+} else {
+    Write-Warning "No validated cable-defect checkpoint supplied; defect scanning remains unavailable."
 }
 $packagedExe = (Resolve-Path "dist\PanelGuardAI\PanelGuardAI.exe").Path
 $null = Invoke-StartupSelfCheck -ExecutablePath $packagedExe -Label "Packaged application"

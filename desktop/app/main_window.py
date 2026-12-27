@@ -3326,8 +3326,9 @@ class NewInspectionPage(QWidget):
         ))
         dialog_layout.addWidget(qr_label)
         instructions = QLabel(
-            "Join the same private Wi-Fi as this PC. Scan the code, take a photo "
-            "and tap Send and scan. Keep the page open to see results."
+            "Join the same trusted private Wi-Fi as this PC. Scan the QR in Panel Guard "
+            "Companion, or use your phone browser. If it cannot connect, select a "
+            "different PC network address below and scan again."
         )
         instructions.setWordWrap(True)
         instructions.setObjectName("muted")
@@ -3337,17 +3338,37 @@ class NewInspectionPage(QWidget):
         url_label.setWordWrap(True)
         url_label.setObjectName("muted")
         dialog_layout.addWidget(url_label)
-        lan_addresses = discover_lan_addresses()
-        if lan_addresses:
-            address_text = "Available PC addresses: " + ", ".join(lan_addresses)
-            address_label = QLabel(address_text)
-            address_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            address_label.setWordWrap(True)
-            address_label.setObjectName("muted")
-            dialog_layout.addWidget(address_label)
+        from urllib.parse import urlsplit
+        address_picker = QComboBox()
+        address_picker.setAccessibleName("PC network address")
+        current_host = urlsplit(url).hostname
+        addresses = list(dict.fromkeys([current_host, *discover_lan_addresses()]))
+        for address in addresses:
+            if address:
+                address_picker.addItem(address)
+        dialog_layout.addWidget(QLabel("PC network address"))
+        dialog_layout.addWidget(address_picker)
+
+        def change_address(host):
+            try:
+                link = receiver.pairing_url(host)
+                buffer = io.BytesIO()
+                qrcode.make(link).save(buffer, format="PNG")
+                pixmap = QPixmap()
+                if not pixmap.loadFromData(buffer.getvalue(), "PNG"):
+                    raise RuntimeError("Could not draw the pairing QR.")
+                qr_label.setPixmap(pixmap.scaled(
+                    232, 232, Qt.AspectRatioMode.KeepAspectRatio,
+                    Qt.TransformationMode.FastTransformation,
+                ))
+                url_label.setText(link)
+            except (ValueError, RuntimeError, OSError) as exc:
+                QMessageBox.warning(dialog, "Phone connection unavailable", str(exc))
+
+        address_picker.currentTextChanged.connect(change_address)
         copy_button = QPushButton("Copy phone link")
         copy_button.setObjectName("secondary")
-        copy_button.clicked.connect(lambda: QApplication.clipboard().setText(url))
+        copy_button.clicked.connect(lambda: QApplication.clipboard().setText(url_label.text()))
         dialog_layout.addWidget(copy_button)
         warning = QLabel("Anyone with this link can send photos. Choose Stop phone when finished.")
         warning.setWordWrap(True)
@@ -3451,8 +3472,10 @@ class NewInspectionPage(QWidget):
             hint = "Review all suggestions. A photo cannot confirm a defect or establish safety."
         self.wire_status.setText(hint)
         self.wire_hint.setText(
-            self.detector_choice.currentText() + "  ·  " + hint +
-            (" Checks for cut wires, damaged insulation, exposed conductors and burn marks." if ready else "")
+            "Cable-defect model available. Review visual candidates; results are advisory."
+            if defect_ready else
+            "Defect detection is unavailable: no validated cable-defect checkpoint is installed. "
+            "The fuse-only component model cannot detect cable defects."
         )
         self.component_button.setEnabled(bool(self.file_list.count() and ready and idle))
         self.component_button.setToolTip(hint)
@@ -4197,20 +4220,21 @@ class NewInspectionPage(QWidget):
         output_dir = self.inspection_folder / "results"
 
         engine = self.detector_choice.currentData()
+        confidence = self.component_confidence.value() / 100
 
         def task():
             if wire_review:
                 return scan_defects(
                     image_key,
                     output_dir,
-                    confidence_threshold=(self.component_confidence.value() / 100),
+                    confidence_threshold=confidence,
                 )
             return scan_components(
                 image_key,
                 output_dir,
                 engine=engine,
                 wire_review=wire_review,
-                confidence_threshold=(self.component_confidence.value() / 100),
+                confidence_threshold=confidence,
             )
 
         def on_success(result):
