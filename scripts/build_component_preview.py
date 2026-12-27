@@ -40,6 +40,19 @@ def build(folder, archive):
     totals = {k: sum(row[k] for row in scores.values()) for k in ("tp", "fp", "fn")}
     for label, counts in [*sorted(scores.items()), ("Total", totals)]:
         table.append(f"{label:30} {counts['tp']:6} {counts['fp']:8} {counts['fn']:9}")
+    review_path = folder/"component_review.json"
+    control_note = "No control results are included with this checkpoint."
+    if review_path.is_file():
+        review = json.loads(review_path.read_text())
+        if (review["sha256"] != digest or review["counts"] != scores
+                or review["matches_saved_counts"] is not True):
+            raise ValueError("Control results do not match this checkpoint")
+        controls = review["cable_controls"]
+        control_note = (
+            f"The model flagged {controls['photos_with_alerts']} of {controls['photos']} cable "
+            "cross-sections that contained none\nof the target components. See component_review.json "
+            "for the false labels."
+        )
     guide = f"""Panel Guard AI | Component research preview
 
 Requires a compatible installation of Panel Guard AI for Windows.
@@ -63,7 +76,8 @@ right class and sufficient box overlap. A wrong label can count as both
 an extra prediction and a miss. Zero matches means this run provided no
 successful detection for that class at the desktop settings.
 
-No independent site or background-only evaluation was performed.
+""" + control_note + """
+
 This preview has not been validated on full cabinets. Check every result.
 Do not use this preview to determine electrical identity or safety.
 The base YOLO11n model uses AGPL-3.0. See COMPONENT_PILOT.md for source
@@ -73,6 +87,8 @@ information. Research only. Check rights before redistribution.
     if set(scores) - {r["label"] for r in json.loads(manifests[0].read_text())}:
         manifests.append(ROOT/"examples/component_expansion.json")
     with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
+        if review_path.is_file():
+            bundle.write(review_path, review_path.name)
         for p in (weights, provenance, folder/"fit/results.csv", folder/"fit/args.yaml",
                   ROOT/"docs/COMPONENT_PILOT.md", *manifests):
             bundle.write(p, p.name)

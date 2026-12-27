@@ -1,0 +1,169 @@
+{
+  "cable_controls": {
+    "false_boxes_by_class": {
+      "cabinet_fan": 15
+    },
+    "photos": 48,
+    "photos_with_alerts": 15
+  },
+  "confidence": 0.35,
+  "counts": {
+    "busbar": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 1
+    },
+    "cabinet_fan": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 2
+    },
+    "cable_connector": {
+      "fn": 2,
+      "fp": 1,
+      "tp": 0
+    },
+    "cable_gland": {
+      "fn": 2,
+      "fp": 0,
+      "tp": 0
+    },
+    "contactor": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 3
+    },
+    "control_relay": {
+      "fn": 0,
+      "fp": 1,
+      "tp": 2
+    },
+    "current_transformer": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 1
+    },
+    "fuse": {
+      "fn": 1,
+      "fp": 2,
+      "tp": 1
+    },
+    "hmi": {
+      "fn": 1,
+      "fp": 1,
+      "tp": 1
+    },
+    "mcb": {
+      "fn": 3,
+      "fp": 2,
+      "tp": 0
+    },
+    "mccb": {
+      "fn": 1,
+      "fp": 1,
+      "tp": 1
+    },
+    "plc": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 1
+    },
+    "push_button": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 2
+    },
+    "rcbo": {
+      "fn": 2,
+      "fp": 3,
+      "tp": 0
+    },
+    "rcd": {
+      "fn": 1,
+      "fp": 1,
+      "tp": 2
+    },
+    "selector_switch": {
+      "fn": 1,
+      "fp": 1,
+      "tp": 2
+    },
+    "switch_mode_power_supply": {
+      "fn": 1,
+      "fp": 1,
+      "tp": 1
+    },
+    "terminal_block": {
+      "fn": 1,
+      "fp": 0,
+      "tp": 1
+    },
+    "thermal_overload_relay": {
+      "fn": 0,
+      "fp": 0,
+      "tp": 3
+    },
+    "variable_frequency_drive": {
+      "fn": 1,
+      "fp": 3,
+      "tp": 1
+    }
+  },
+  "image_size": 352,
+  "iou": 0.5,
+  "matches_saved_counts": true,
+  "missed_targets": {
+    "busbar": {
+      "no_prediction": 1
+    },
+    "cable_connector": {
+      "fuse": 2
+    },
+    "cable_gland": {
+      "no_prediction": 2
+    },
+    "current_transformer": {
+      "rcbo": 1
+    },
+    "fuse": {
+      "cable_connector": 1
+    },
+    "hmi": {
+      "variable_frequency_drive": 1
+    },
+    "mcb": {
+      "no_prediction": 2,
+      "rcbo": 1
+    },
+    "mccb": {
+      "no_prediction": 1
+    },
+    "plc": {
+      "poor_overlap": 1
+    },
+    "push_button": {
+      "no_prediction": 1
+    },
+    "rcbo": {
+      "mcb": 1,
+      "rcd": 1
+    },
+    "rcd": {
+      "rcbo": 1
+    },
+    "selector_switch": {
+      "no_prediction": 1
+    },
+    "switch_mode_power_supply": {
+      "no_prediction": 1
+    },
+    "terminal_block": {
+      "control_relay": 1
+    },
+    "variable_frequency_drive": {
+      "mccb": 1
+    }
+  },
+  "sha256": "14060e03ab12a6956a5b71b4aa9eda2f18fd6ee038dc89bf83d00438b9d4d6f3",
+  "test_photos": 46
+}

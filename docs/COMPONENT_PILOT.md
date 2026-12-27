@@ -22,3 +22,23 @@ python -m scripts.component_pilot
 The fetch step requires Internet access. The app remains offline. The script rejects exact duplicate photos and validates class coverage across all three partitions. It generates 48 extra four-item layouts using only training crops. It trains at 352 px on CPU with a frozen backbone and selects a checkpoint using validation. Evaluation uses original test photos only. The reports include Ultralytics AP scores and a separate check with the desktop detector at 35% confidence, same-class duplicate suppression and one-to-one matching at IoU 0.50.
 
 The resulting runs/components/panel_components.pt and panel_components.provenance.json belong together. Only allow labels listed in the paired report. Only two or three test photos per class, possible product-family similarity and lack of independent cabinet photos limit interpretation. A prediction cannot verify electrical identity, ratings, wiring or safety.
+
+## Check a saved model without training again
+
+Use a trusted checkpoint with its original provenance file. Run from the repository root. The first command runs the regression tests. The second downloads only the 46 original test photos and 48 negative controls on first use. Omit `--fetch` to use a verified offline cache. The desktop app does not download these files.
+
+```sh
+python -m pytest tests/test_component_review.py tests/test_component_preview.py
+python -m scripts.evaluate_component_review runs/components/panel_components.pt --fetch --save
+python -m scripts.build_component_preview runs/components component-preview.zip
+```
+
+The evaluator checks the model digest and input hashes. It reports a nonzero exit status if the new per-class counts differ from the saved desktop results. When component_review.json is present, the preview packager checks the checkpoint digest and counts before including the report.
+
+Each test photo has one marked target. A missed target is attributed to the highest-confidence wrong class with at least 50% box overlap (IoU), to insufficient overlap, or to no prediction. Extra boxes remain in the original precision calculation. The control set consists of 48 normal MVTec AD cable cross-sections from examples/cable_pilot.sha256. These are research inputs for the component model only. The separate cable defect experiment uses its own splits. The control counts stay separate from the 46 test scores. One image can have several false boxes but counts once in the photo alert rate.
+
+### Corrected experiment
+
+[Run 52155275200](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52155275200) corrected 183 generated crop labels without changing any photo split. [Replay results](https://github.com/shivamfr17/Panel-Guard-Ai/blob/training/component-closeups/docs/component_review_52155275200.json) matched its 25 correct detections, 17 extra detections and 21 misses. Among the breaker targets, the model matched 0/3 MCBs, 0/2 RCBOs, 1/2 MCCBs and 2/3 RCDs. The model missed two MCBs entirely and called one an RCBO. It called one RCBO an MCB and the other an RCD.
+
+The model mistook 15 of 48 cable controls for cabinet fans. This narrow control set cannot estimate the false alarm rate in a cabinet. Preserve these controls for evaluation. Use separate data for training and threshold selection. The default detector remains unchanged.

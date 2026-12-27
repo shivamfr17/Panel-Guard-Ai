@@ -74,3 +74,21 @@ def test_preview_guide_and_manifests_follow_the_checkpoint(tmp_path):
     path.write_text(json.dumps(report))
     with pytest.raises(ValueError, match="disagree"):
         build(root, archive)
+
+
+def test_include_only_matching_control_results(tmp_path):
+    root, _ = fixture(tmp_path)
+    path = root/"component_review.json"
+    archive = tmp_path/"review.zip"
+    report = json.loads((root/"panel_components.provenance.json").read_text())
+    review = dict(sha256=report["sha256"], counts=report["desktop"]["counts"],
+                  matches_saved_counts=True, cable_controls={"photos": 48, "photos_with_alerts": 15})
+    path.write_text(json.dumps(review))
+    build(root, archive)
+    with ZipFile(archive) as bundle:
+        assert json.loads(bundle.read(path.name)) == review
+        assert b"flagged 15 of 48" in bundle.read("Read me first.txt")
+    for change in ({"sha256": "wrong"}, {"matches_saved_counts": False}, {"counts": {"mcb": {}}}):
+        path.write_text(json.dumps({**review, **change}))
+        with pytest.raises(ValueError, match="Control results do not match"):
+            build(root, archive)
