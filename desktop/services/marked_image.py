@@ -10,6 +10,14 @@ DAMAGE = (198, 32, 43)
 WIRE = (0, 118, 103)
 EXPECTED = (123, 53, 182)
 DAMAGE_LABELS = {
+    "bent_wire": "Check wire bend",
+    "cable_swap": "Check cable order",
+    "combined": "Check cable",
+    "cut_inner_insulation": "Check inner insulation",
+    "cut_outer_insulation": "Check outer insulation",
+    "missing_cable": "Check cable position",
+    "missing_wire": "Check wire position",
+    "poke_insulation": "Check insulation",
     "cut_wire": "Check cut wire", "damaged_wire": "Check insulation",
     "exposed_conductor": "Check exposed conductor", "burn_mark": "Check burn mark",
 }

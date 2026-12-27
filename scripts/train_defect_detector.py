@@ -72,6 +72,8 @@ def main() -> int:
     model_path = Path(args.model).expanduser().resolve()
     output_path = Path(args.output).expanduser().resolve()
 
+    if model_path == output_path:
+        raise ValueError("Use a separate output to preserve the starting checkpoint.")
     if not data_path.is_file():
         raise FileNotFoundError(f"Dataset YAML not found: {data_path}")
     if not model_path.is_file():

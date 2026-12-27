@@ -32,3 +32,19 @@ python scripts/train_defect_detector.py --data .datasets/supervised/data.yaml --
 The pilot freezes the backbone and uses early stopping. The output runs/research/cable_pilot.pt is experimental. Test AP is measured at 320 px. The desktop uses a different resolution and confidence threshold. Keep this checkpoint separate from the installer. Only two positive holdout images represent each defect type. Do not use these scores for deployment decisions.
 
 Research inputs come from the MSherbinii/mvtec-ad-cable and foersben/mvtec-ad mirrors on Hugging Face. See https://creativecommons.org/licenses/by-nc-sa/4.0/ for MVTec AD terms. YOLO11n and Ultralytics use AGPL-3.0, see https://github.com/ultralytics/ultralytics. No source photographs or masks belong in Git.
+
+## Continue at the desktop resolution
+
+Keep the 320 px checkpoint as initial/runs/research/cable_pilot.pt. Use the same supervised split. The following command starts a new optimizer schedule from the trained weights. The backbone stays frozen. Validation controls early stopping and selection.
+
+```sh
+python scripts/train_defect_detector.py --data .datasets/supervised/data.yaml --device cpu --workers 0 --pilot --refine --model initial/runs/research/cable_pilot.pt --epochs 24 --imgsz 640 --batch 8
+python -m scripts.evaluate_cable_desktop .datasets/supervised runs/research/cable_pilot.pt runs/research/refined-test.json --split test --overlays
+python scripts/build_cable_launcher.py runs/research/cable_pilot.pt
+```
+
+The fixed operating point uses 640 px, confidence 0.35, desktop duplicate suppression and one-to-one same-class matches at IoU 0.50. The desktop check calls the Python detector and renderer directly. It does not test a physical Windows installation. Generated overlays stay local. Keep the second evaluation labelled exploratory because the first holdout scores were already observed.
+
+The optional Windows launcher verifies its adjacent checkpoint and passes the path only to the started app. It requires a recent Panel Guard AI installation with the private cable worker. It leaves the regular installation untouched. Use the research preview on close-up photos only. No detections can still mean missed damage.
+
+Manual workflow runs recreate both models from the verified data. Neither the training process nor the evaluation automatically promotes any checkpoint to a packaged model.

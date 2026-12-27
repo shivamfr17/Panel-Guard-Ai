@@ -163,3 +163,33 @@ def test_yolo_reads_provenance_once_per_scan(tmp_path, monkeypatch):
     assert calls == [weights.resolve()]
     assert [row.class_name for row in rows] == ["fuse", "fuse"]
     assert overlay.is_file()
+
+
+def test_cable_review_shows_eight_labels_and_marks_damage(tmp_path, monkeypatch):
+    from desktop.services.cable_defect_detector import DEFECT_CLASSES
+    from desktop.services.marked_image import DAMAGE
+
+    photo = tmp_path / "closeup.png"
+    Image.new("RGB", (1000, 400), "white").save(photo)
+    weights = tmp_path / "cable_pilot.pt"
+    weights.touch()
+    monkeypatch.setenv("PANEL_GUARD_DEFECT_MODEL", str(weights))
+
+    def infer(name, request):
+        assert name == "defects"
+        assert request["weights"] == str(weights)
+        assert request["image_size"] == 640
+        assert request["confidence_threshold"] == 0.35
+        return [[label, 0.8, [10+i*120, 90, 100+i*120, 250]]
+                for i, label in enumerate(DEFECT_CLASSES)]
+
+    monkeypatch.setattr(component_pipeline, "run_model", infer)
+    rows, output, title = component_pipeline.scan_defects(photo, tmp_path)
+    assert "experimental" in title
+    assert [row.class_name for row in rows] == DEFECT_CLASSES
+    for item in rows:
+        assert any(word in item.display_name.lower() for word in ("wire", "cable", "insulation"))
+        assert item.review_required
+    with Image.open(output) as overlay:
+        for i in range(8):
+            assert overlay.getpixel((10+i*120, 150)) == DAMAGE

@@ -1,14 +1,10 @@
-name: Train and evaluate cable pilot
+name: Cable pilot training and desktop evaluation
 on:
   workflow_dispatch:
   push:
     branches: [training/cable-supervised-pilot]
     paths:
-      - '.github/workflows/cable-pilot.yml'
-      - 'scripts/train_defect_detector.py'
-      - 'scripts/fetch_cable_pilot.py'
-      - 'scripts/supervised_cable_split.py'
-      - 'examples/cable_pilot.sha256'
+      - 'scripts/evaluate_cable_desktop.py'
 
 permissions:
   contents: read
@@ -43,29 +39,53 @@ jobs:
           python -m pytest -q tests/test_supervised_cable_split.py tests/test_mvtec_defect_dataset.py
           python scripts/prepare_mvtec_defect_dataset.py --source .datasets/pilot --output .datasets/benchmark
           python scripts/supervised_cable_split.py .datasets/benchmark .datasets/supervised
-      - name: Fetch the initial 24-epoch pilot
+      - name: Train both stages from scratch on manual runs
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          python scripts/train_defect_detector.py --data .datasets/supervised/data.yaml --device cpu --workers 0 --pilot --epochs 24 --imgsz 320 --batch 8 --name base --output initial/runs/research/cable_pilot.pt
+          python scripts/train_defect_detector.py --data .datasets/supervised/data.yaml --device cpu --workers 0 --pilot --refine --model initial/runs/research/cable_pilot.pt --epochs 24 --imgsz 640 --batch 8
+      - name: Restore the original pilot for this comparison
+        if: github.event_name == 'push'
         uses: actions/download-artifact@v4
         with:
           name: cable-research-only
           run-id: 52068017506
           github-token: ${{ github.token }}
           path: initial
-      - name: Check model and split identity before loading
-        run: |
-          echo "d43748b2a251946ab186e316f215370e71925277d5db6915dbf62e57e517fd9d  initial/runs/research/cable_pilot.pt" | sha256sum -c -
-          echo "8d14c6914a09d39e33c77625f70108c7cc358e3dc2b07aa8c7430253fe4a6c55  .datasets/supervised/split.json" | sha256sum -c -
-      - name: Fine-tune the first pilot at desktop resolution
-        run: |
-          python scripts/train_defect_detector.py --data .datasets/supervised/data.yaml --device cpu --workers 0 --pilot --refine --model initial/runs/research/cable_pilot.pt --epochs 24 --imgsz 640 --batch 8
-          cat runs/cable_defects/yolo11n/cable_defect_metrics.json >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - name: Restore the fine-tuned pilot
+        if: github.event_name == 'push'
+        uses: actions/download-artifact@v4
         with:
           name: cable-refined-research
+          run-id: 52068680922
+          github-token: ${{ github.token }}
+          path: restored
+      - name: Check restored inputs before loading
+        if: github.event_name == 'push'
+        run: |
+          cp -r restored/runs .
+          echo "d43748b2a251946ab186e316f215370e71925277d5db6915dbf62e57e517fd9d  initial/runs/research/cable_pilot.pt" | sha256sum -c -
+          echo "c78ed7f7618fa9c3680d049828de899bf28a45f30ae6d1f302037a50e7076225  runs/research/cable_pilot.pt" | sha256sum -c -
+          echo "8d14c6914a09d39e33c77625f70108c7cc358e3dc2b07aa8c7430253fe4a6c55  .datasets/supervised/split.json" | sha256sum -c -
+      - name: Check both models in the desktop detector and render overlays
+        run: |
+          python -m pytest -q tests/test_cable_scoring.py tests/test_cable_launcher.py tests/test_component_pipeline.py
+          for split in val test; do
+            python -m scripts.evaluate_cable_desktop .datasets/supervised initial/runs/research/cable_pilot.pt runs/research/initial-$split.json --split "$split"
+            python -m scripts.evaluate_cable_desktop .datasets/supervised runs/research/cable_pilot.pt runs/research/refined-$split.json --split "$split" --overlays
+          done
+          python scripts/build_cable_launcher.py runs/research/cable_pilot.pt
+          cat runs/research/*.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cable-desktop-evaluation
           retention-days: 14
           if-no-files-found: error
           include-hidden-files: true
           path: |
+            runs/research/*.json
             runs/research/cable_pilot.pt
+            runs/research/Start cable preview.cmd
             runs/cable_defects/yolo11n/cable_defect_metrics.json
             runs/cable_defects/yolo11n/results.csv
             runs/cable_defects/yolo11n/args.yaml

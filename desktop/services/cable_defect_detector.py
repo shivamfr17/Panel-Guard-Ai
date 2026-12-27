@@ -16,6 +16,14 @@ DEFECT_CLASSES = [
     "poke_insulation",
 ]
 
+
+def defect_display_name(name: str) -> str:
+    # The review panel filters suggestions by wire/cable terms.
+    if name == "combined":
+        return "Combined cable anomalies"
+    return name.replace("_", " ").title()
+
+
 DEFAULT_MODEL_PATH = Path("models") / "cable_defects.pt"
 
 
@@ -105,7 +113,7 @@ def detect_cable_defects(
                 OpenVocabularyProposal(
                     predicted_phrase=class_name,
                     class_name=class_name,
-                    display_name=class_name.replace("_", " ").title(),
+                    display_name=defect_display_name(class_name),
                     confidence=confidence,
                     x1=x1,
                     y1=y1,

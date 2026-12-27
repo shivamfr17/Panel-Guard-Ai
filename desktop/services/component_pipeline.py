@@ -7,7 +7,9 @@ from desktop.services.local_ai import ROOT, run_model
 from desktop.services.open_vocabulary_detector import (
     OpenVocabularyProposal, _match_class, build_component_prompt, save_proposal_overlay,
 )
-from desktop.services.cable_defect_detector import configured_model_path as configured_defect_model_path
+from desktop.services.cable_defect_detector import (
+    configured_model_path as configured_defect_model_path, defect_display_name,
+)
 
 
 WIRE_PROMPT = "cut wire . damaged wire insulation . exposed conductor . burn mark . frayed wire ."
@@ -136,7 +138,7 @@ def scan_defects(
         proposals.append(OpenVocabularyProposal(
             phrase,
             phrase,
-            phrase.replace("_", " ").title(),
+            defect_display_name(phrase),
             score,
             *box,
         ))
@@ -147,4 +149,7 @@ def scan_defects(
         output_dir,
         filename_suffix="defect_review",
     )
-    return proposals, overlay, "Cable Defect YOLO"
+    title = "Cable Defect YOLO"
+    if defect_weights.name.lower() == "cable_pilot.pt":
+        title += " (experimental close-ups only)"
+    return proposals, overlay, title
