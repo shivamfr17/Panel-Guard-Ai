@@ -5,6 +5,11 @@ import json
 import shutil
 from pathlib import Path
 
+if __package__:
+    from .supervised_cable_split import verify
+else:
+    from supervised_cable_split import verify
+
 import torch
 import yaml
 from ultralytics import YOLO
@@ -28,7 +33,7 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--data", required=True)
     parser.add_argument("--model", default="yolo11n.pt")
-    parser.add_argument("--output", default="models/cable_defects.pt")
+    parser.add_argument("--output", default="runs/research/cable_pilot.pt")
     parser.add_argument("--epochs", type=int, default=100)
     parser.add_argument("--imgsz", type=int, default=640)
     parser.add_argument("--batch", type=int, default=8)
@@ -36,6 +41,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--device", default="auto")
     parser.add_argument("--project", default="runs/cable_defects")
     parser.add_argument("--name", default="yolo11n")
+    parser.add_argument("--pilot", action="store_true", help="Use the frozen-backbone pilot recipe")
     return parser.parse_args()
 
 
@@ -53,6 +59,9 @@ def validate_config(data_path: Path) -> dict:
         folder = dataset_root / str(config[split])
         if not folder.is_dir():
             raise FileNotFoundError(f"Dataset split is missing: {folder}")
+        if folder.resolve() != (dataset_root / split / "images").resolve():
+            raise ValueError(f"Expected {split}/images in the supervised cable dataset")
+    print("Images by category (last is normal):", verify(dataset_root))
     return config
 
 
@@ -81,8 +90,13 @@ def main() -> int:
     print(f"Training device: {device}")
     print("Limit: MVTec cable close-ups are not validated cabinet-panel defects.")
 
+    recipe = {}
+    if args.pilot:
+        recipe = dict(seed=2026, patience=10, freeze=10, mosaic=0.35, close_mosaic=4,
+                      scale=0.22, translate=0.08, fliplr=0.5, amp=False,
+                      optimizer="AdamW", lr0=0.002, warmup_epochs=1)
     model = YOLO(str(model_path))
-    train_result = model.train(
+    model.train(
         data=str(data_path),
         epochs=args.epochs,
         imgsz=args.imgsz,
@@ -92,13 +106,14 @@ def main() -> int:
         project=args.project,
         name=args.name,
         exist_ok=False,
-        cache=False,
+        cache="ram" if args.pilot else False,
         pretrained=True,
-        plots=True,
-        verbose=True,
+        plots=not args.pilot,
+        verbose=not args.pilot,
+        **recipe,
     )
 
-    run_dir = Path(str(getattr(train_result, "save_dir", Path(args.project) / args.name))).resolve()
+    run_dir = Path(model.trainer.save_dir).resolve()
     best = run_dir / "weights" / "best.pt"
     if not best.is_file():
         raise RuntimeError(f"Training did not produce best.pt: {best}")
@@ -117,7 +132,7 @@ def main() -> int:
         batch=args.batch,
         device=device,
         workers=args.workers,
-        plots=True,
+        plots=not args.pilot,
     )
     metric_values = {
         str(key): float(value)
@@ -128,7 +143,13 @@ def main() -> int:
     output_path.parent.mkdir(parents=True, exist_ok=True)
     shutil.copy2(best, output_path)
 
+    import hashlib
     report = {
+        "sha256": hashlib.sha256(output_path.read_bytes()).hexdigest(),
+        "imgsz": args.imgsz,
+        "epochs_requested": args.epochs,
+        "recipe": recipe,
+        "per_class_ap50": dict(zip(DEFECT_CLASSES, validation.box.ap50.tolist())),
         "checkpoint": str(output_path),
         "base_checkpoint": str(model_path),
         "dataset_yaml": str(data_path),
@@ -136,7 +157,7 @@ def main() -> int:
         "device": device,
         "metrics": metric_values,
         "limitations": [
-            "Independent test split was MVTec cable images only.",
+            "Supervised re-split of MVTec cable close-ups, not the original benchmark.",
             "The close-up cable category does not validate cabinet-level defect detection.",
             "Predictions are candidate anomaly regions for human review.",
             "No electrical safety conclusion can be derived from photographs.",
