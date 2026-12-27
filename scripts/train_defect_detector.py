@@ -42,6 +42,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--project", default="runs/cable_defects")
     parser.add_argument("--name", default="yolo11n")
     parser.add_argument("--pilot", action="store_true", help="Use the frozen-backbone pilot recipe")
+    parser.add_argument("--refine", action="store_true", help="Fine-tune an existing cable pilot at desktop resolution")
     return parser.parse_args()
 
 
@@ -95,7 +96,20 @@ def main() -> int:
         recipe = dict(seed=2026, patience=10, freeze=10, mosaic=0.35, close_mosaic=4,
                       scale=0.22, translate=0.08, fliplr=0.5, amp=False,
                       optimizer="AdamW", lr0=0.002, warmup_epochs=1)
+    if args.refine:
+        if not args.pilot or args.imgsz != 640:
+            raise ValueError("Refinement requires --pilot --imgsz 640")
+        recipe.update(lr0=0.0006, mosaic=0.0, close_mosaic=0, scale=0.15,
+                      translate=0.05, patience=9, warmup_epochs=1)
     model = YOLO(str(model_path))
+    if args.refine and list(model.names.values()) != DEFECT_CLASSES:
+        raise ValueError("Expected the eight-class cable pilot")
+    baseline = None
+    if args.refine:
+        baseline = YOLO(str(model_path)).val(data=str(data_path), split="val",
+            imgsz=args.imgsz, batch=args.batch, device=device,
+            workers=args.workers, plots=False).results_dict
+        print("Baseline at 640 (validation)", baseline)
     model.train(
         data=str(data_path),
         epochs=args.epochs,
@@ -125,6 +139,11 @@ def main() -> int:
     if list(names or []) != DEFECT_CLASSES:
         raise RuntimeError("Trained defect checkpoint class order is not canonical.")
 
+    selected = trained.val(
+        data=str(data_path), split="val", imgsz=args.imgsz, batch=args.batch,
+        device=device, workers=args.workers, plots=False,
+    ).results_dict
+    print("Selected model (validation)", selected)
     validation = trained.val(
         data=str(data_path),
         split="test",
@@ -149,6 +168,9 @@ def main() -> int:
         "imgsz": args.imgsz,
         "epochs_requested": args.epochs,
         "recipe": recipe,
+        "baseline_validation": baseline,
+        "selected_validation": selected,
+        "base_sha256": hashlib.sha256(model_path.read_bytes()).hexdigest(),
         "per_class_ap50": dict(zip(DEFECT_CLASSES, validation.box.ap50.tolist())),
         "checkpoint": str(output_path),
         "base_checkpoint": str(model_path),
