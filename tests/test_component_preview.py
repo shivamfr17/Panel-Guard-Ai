@@ -50,3 +50,27 @@ def test_damaged_preview_stops_before_starting_app(tmp_path, filename):
     )
     assert result.returncode != 0
     assert b"Preview checksum mismatch" in result.stderr
+
+
+def test_preview_guide_and_manifests_follow_the_checkpoint(tmp_path):
+    root, preview = fixture(tmp_path)
+    assert not (preview/"component_expansion.json").exists()
+    path = root/"panel_components.provenance.json"
+    report = json.loads(path.read_text())
+    report["trained_classes"] = ["plc", "mcb"]
+    report["desktop"]["counts"] = {
+        "mcb": {"tp": 2, "fp": 1, "fn": 0},
+        "plc": {"tp": 0, "fp": 0, "fn": 2},
+    }
+    path.write_text(json.dumps(report))
+    archive = tmp_path/"expanded.zip"
+    build(root, archive)
+    with ZipFile(archive) as bundle:
+        assert {"component_pilot.json", "component_expansion.json"} <= set(bundle.namelist())
+        guide = bundle.read("Read me first.txt").decode()
+        assert "2 classes" in guide
+        assert "Total 2 1 2" in " ".join(guide.split())
+    report["trained_classes"].append("hmi")
+    path.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="disagree"):
+        build(root, archive)

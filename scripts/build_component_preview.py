@@ -5,6 +5,8 @@ from pathlib import Path
 import sys
 from zipfile import ZipFile, ZIP_DEFLATED
 
+ROOT = Path(__file__).resolve().parents[1]
+
 LAUNCHER = r"""@echo off
 setlocal DisableDelayedExpansion
 title Panel Guard AI - Component preview
@@ -31,37 +33,48 @@ def build(folder, archive):
         raise ValueError("Weights do not match their report")
     launcher = LAUNCHER.replace("MODELHASH", digest).replace(
         "REPORT_HASH", sha256(provenance.read_bytes()).hexdigest())
-    table = ["Component                 Matched    Extra    Missed"]
-    for label, counts in sorted(report["desktop"]["counts"].items()):
-        table.append(f"{label:25} {counts['tp']:6} {counts['fp']:8} {counts['fn']:9}")
-    guide = """Panel Guard AI | Component research preview
+    scores = report["desktop"]["counts"]
+    if set(report.get("trained_classes", scores)) != set(scores):
+        raise ValueError("Class list and desktop scores disagree")
+    table = ["Component                      Matched    Extra    Missed"]
+    totals = {k: sum(row[k] for row in scores.values()) for k in ("tp", "fp", "fn")}
+    for label, counts in [*sorted(scores.items()), ("Total", totals)]:
+        table.append(f"{label:30} {counts['tp']:6} {counts['fp']:8} {counts['fn']:9}")
+    guide = f"""Panel Guard AI | Component research preview
 
 Requires a compatible installation of Panel Guard AI for Windows.
 Extract the entire ZIP. Close any open Panel Guard instance.
 Double-click Start component preview.cmd and choose a close-up photograph.
 Open Component detection, choose Panel YOLO and scan. Older versions may
-still display Fuse pilot in the menu. This preview uses five classes
-instead of the bundled fuse detector. Close it and start the normal
-shortcut to return to the bundled model.
+still display Fuse pilot in the menu. This session uses the {len(scores)} classes
+listed below. Close it and use the normal shortcut to return to the bundled
+model. The cable defect detector runs separately.
 
 Only load a checkpoint from a trusted source. The preview launcher checks
 both local files against recorded hashes and leaves the installation intact.
 
-Desktop test on original single-component images
+Desktop test on photographs with one marked target each
 352 px, 35% confidence, same label, IoU at least 0.50
 
 """ + "\n".join(table) + """
 
-Each class has only two or three held-out photos. Extra detections include
-wrong classes or poorly located boxes. No full cabinet, normal background
-or independent site evaluation was performed. Inspect every prediction.
+Each class has only two or three held-out photos. A match requires the
+right class and sufficient box overlap. A wrong label can count as both
+an extra prediction and a miss. Zero matches means this run provided no
+successful detection for that class at the desktop settings.
+
+No independent site or background-only evaluation was performed.
+This preview has not been validated on full cabinets. Check every result.
 Do not use this preview to determine electrical identity or safety.
 The base YOLO11n model uses AGPL-3.0. See COMPONENT_PILOT.md for source
 information. Research only. Check rights before redistribution.
 """
+    manifests = [ROOT/"examples/component_pilot.json"]
+    if set(scores) - {r["label"] for r in json.loads(manifests[0].read_text())}:
+        manifests.append(ROOT/"examples/component_expansion.json")
     with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
         for p in (weights, provenance, folder/"fit/results.csv", folder/"fit/args.yaml",
-                  Path("docs/COMPONENT_PILOT.md"), Path("examples/component_pilot.json")):
+                  ROOT/"docs/COMPONENT_PILOT.md", *manifests):
             bundle.write(p, p.name)
         bundle.writestr("Start component preview.cmd", launcher.replace("\n", "\r\n").encode("ascii"))
         bundle.writestr("Read me first.txt", guide)

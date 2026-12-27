@@ -7,7 +7,6 @@ import sys
 
 import torch
 from PIL import Image, ImageOps
-from transformers import AutoModelForZeroShotObjectDetection, AutoProcessor, Qwen3VLForConditionalGeneration
 
 
 @torch.inference_mode()
@@ -34,10 +33,14 @@ def infer(name, request):
                 image_size=int(request.get("image_size", 352)),
             )
         return [[r.class_name, r.confidence, [r.x1, r.y1, r.x2, r.y2]] for r in rows]
+    # YOLO runs in a fresh process for every scan. Avoid importing the
+    # separate text and vision models on the component and cable paths.
+    from transformers import AutoProcessor
     folder = Path(__file__).parent / name
     processor = AutoProcessor.from_pretrained(folder, local_files_only=True)
     probe = request.get("probe", False)
     if name == "grounding":
+        from transformers import AutoModelForZeroShotObjectDetection
         model = AutoModelForZeroShotObjectDetection.from_pretrained(
             folder, local_files_only=True, use_safetensors=True
         ).eval()
@@ -69,6 +72,7 @@ def infer(name, request):
             ))
         return predictions
 
+    from transformers import Qwen3VLForConditionalGeneration
     model = Qwen3VLForConditionalGeneration.from_pretrained(
         folder, local_files_only=True, use_safetensors=True, dtype="auto"
     ).eval()
