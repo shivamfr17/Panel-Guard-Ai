@@ -101,11 +101,15 @@ def augment_training(root, records, count=48):
         if row["split"] == "train":
             for box in boxes(row):
                 by_label.setdefault(row["label"], []).append((row["sha256"], box))
+    crop_counts = Counter()
+    stored_counts = Counter()
     for index in range(count):
         canvas = Image.new("RGB", (640, 640), (rng.randint(210, 254),)*3)
         marks = []
         for slot in range(4):
-            digest, box = rng.choice(by_label[rng.choice(sorted(by_label))])
+            label = rng.choice(sorted(by_label))
+            digest, box = rng.choice(by_label[label])
+            crop_counts[label] += 1
             with Image.open(train/"images"/(digest+".jpg")) as im:
                 crop = im.crop(tuple(round(t*d) for t,d in zip(box, im.size*2)))
             side = rng.randint(175, 302)
@@ -113,9 +117,15 @@ def augment_training(root, records, count=48):
             x = slot%2*320 + rng.randint(0, 320-crop.width)
             y = slot//2*320 + rng.randint(0, 320-crop.height)
             canvas.paste(crop, (x, y))
-            marks.append(box_line(row["label"], (x/640, y/640, (x+crop.width)/640, (y+crop.height)/640)))
+            marks.append(box_line(label, (x/640, y/640, (x+crop.width)/640, (y+crop.height)/640)))
         canvas.save(train/"images"/f"layout{index}.jpg", quality=93)
-        (train/"labels"/f"layout{index}.txt").write_text("\n".join(marks)+"\n")
+        target = train/"labels"/f"layout{index}.txt"
+        target.write_text("\n".join(marks)+"\n")
+        stored_counts.update(COMPONENT_CLASSES[int(line.split()[0])]
+                             for line in target.read_text().splitlines())
+    if stored_counts != crop_counts or sum(stored_counts.values()) != count * 4:
+        raise ValueError("Layout labels disagree with the sampled training crops")
+    return stored_counts
 
 
 def desktop_counts(root, weights, trained):
@@ -150,7 +160,8 @@ def run(epochs):
     base = Path("yolo11n.pt").resolve()
     fetch(base, MODEL_HASH, [MODEL])
     config = prepare(records, root)
-    augment_training(root, records)
+    layout_counts = augment_training(root, records)
+    print("Verified layout labels", layout_counts, flush=True)
     model = YOLO(str(base))
     model.train(data=str(config), epochs=epochs, device="cpu", imgsz=352, batch=8, workers=0,
                 seed=2026, freeze=10, patience=10, optimizer="AdamW", lr0=0.002,
@@ -171,6 +182,7 @@ def run(epochs):
         checkpoint=weights.name, sha256=sha256(weights.read_bytes()).hexdigest(),
         base_sha256=MODEL_HASH, dataset=DATA, revision=REV,
         original_photo_counts=groups, additional_training_layouts=48,
+        layout_box_counts=layout_counts,
         original_box_counts={s: Counter(r["label"] for r in records if r["split"] == s
                                        for _ in boxes(r)) for s in SPLITS},
         training_epochs=len((folder/"results.csv").read_text().splitlines())-1,

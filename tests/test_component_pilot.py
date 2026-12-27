@@ -71,3 +71,34 @@ def test_multiple_objects_share_one_source_photo(tmp_path, monkeypatch):
     pilot.augment_training(root, records, count=1)
     assert len((root/"train/labels/layout0.txt").read_text().splitlines()) == 4
     assert len(list((root/"test/images").iterdir())) == 1
+
+
+def test_layout_labels_follow_the_actual_crop_pixels(tmp_path):
+    from PIL import Image
+    from scripts import component_pilot as pilot
+
+    # The last record is deliberately an unrelated held-out class.
+    records = []
+    train = tmp_path/"train"
+    (train/"images").mkdir(parents=True)
+    (train/"labels").mkdir()
+    colors = {"mcb": 40, "contactor": 140}
+    for label, value in colors.items():
+        Image.new("RGB", (64, 80), (value,)*3).save(train/"images"/f"{label}.jpg")
+        records.append(dict(label=label, split="train", sha256=label, box=[0, 0, 1, 1]))
+    records.append(dict(label="fuse", split="test", sha256="heldout", box=[0, 0, 1, 1]))
+
+    pilot.augment_training(tmp_path, records, count=4)
+    observed = set()
+    for n in range(4):
+        lines = (train/"labels"/f"layout{n}.txt").read_text().splitlines()
+        assert len(lines) == 4
+        with Image.open(train/"images"/f"layout{n}.jpg") as picture:
+            for line in lines:
+                cls, x, y, _, _ = line.split()
+                label = pilot.COMPONENT_CLASSES[int(cls)]
+                assert label in colors
+                observed.add(label)
+                point = round(float(x)*picture.width), round(float(y)*picture.height)
+                assert abs(picture.getpixel(point)[0] - colors[label]) <= 2
+    assert observed == set(colors)
