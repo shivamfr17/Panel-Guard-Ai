@@ -14,6 +14,12 @@ Offline-first desktop inspection workspace for electrical control panels.
 
 This development branch targets offline Windows use. Before a demonstration, confirm that the Windows build succeeded for your exact commit and check every engine under Settings. [Installation](docs/INSTALLATION.md) and [demonstration checklist](docs/AI_MODEL_SETUP.md).
 
+### Experimental cable review
+
+[Windows preview and test results](research/README.md) · [Training guide](docs/DEFECT_TRAINING.md)
+
+The eight-class detector found 7 of 25 labelled regions and produced 7 false detections at the desktop defaults. Use the optional preview only for research on cable close-ups. It requires a compatible installation. The default installer keeps the experimental weights disabled.
+
 ## Zero-cost commitment
 
 The target software cost is **₹0**. The core app is designed around free/open-source software and local processing. No paid APIs, subscriptions, cloud compute, paid databases or paid backend services may be introduced without explicit approval. See [docs/ZERO_COST_POLICY.md](docs/ZERO_COST_POLICY.md).
