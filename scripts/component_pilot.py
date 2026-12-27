@@ -20,6 +20,16 @@ REV = "879cb5726bdb10b8ab6351f55c94dcba3de1d74b"
 SPLITS = ("train", "val", "test")
 
 
+def load_records():
+    root = Path(__file__).resolve().parents[1] / "examples"
+    return [row for name in ("component_pilot.json", "component_expansion.json")
+            for row in json.loads((root / name).read_text())]
+
+
+def boxes(row):
+    return [row["box"], *row.get("extra_boxes", [])]
+
+
 def validate(records):
     groups = {key: Counter() for key in SPLITS}
     digests, paths = set(), set()
@@ -34,9 +44,9 @@ def validate(records):
         label = row["label"]
         if label not in COMPONENT_CLASSES:
             raise ValueError(f"Unknown component {label}")
-        x, y, right, bottom = row["box"]
-        if not (0 <= x < right <= 1 and 0 <= y < bottom <= 1):
-            raise ValueError(f"Invalid bounds for {path}")
+        for x, y, right, bottom in boxes(row):
+            if not (0 <= x < right <= 1 and 0 <= y < bottom <= 1):
+                raise ValueError(f"Invalid bounds for {path}")
         groups[row["split"]][label] += 1
     if not groups["train"] or any(set(g) != set(groups["train"]) for g in groups.values()):
         raise ValueError("Each component must have independent train, validation and test photos")
@@ -68,7 +78,8 @@ def prepare(records, root):
         rgb.thumbnail((896, 896))
         folder = root/row["split"]
         rgb.save(folder/"images"/(name+".jpg"), quality=95)
-        (folder/"labels"/(name+".txt")).write_text(box_line(row["label"], row["box"])+"\n")
+        lines = [box_line(row["label"], box) for box in boxes(row)]
+        (folder/"labels"/(name+".txt")).write_text("\n".join(lines)+"\n")
         return sha256(rgb.tobytes()).hexdigest()
 
     with ThreadPoolExecutor(max_workers=5) as pool:
@@ -88,14 +99,15 @@ def augment_training(root, records, count=48):
     by_label = {}
     for row in records:
         if row["split"] == "train":
-            by_label.setdefault(row["label"], []).append(row)
+            for box in boxes(row):
+                by_label.setdefault(row["label"], []).append((row["sha256"], box))
     for index in range(count):
         canvas = Image.new("RGB", (640, 640), (rng.randint(210, 254),)*3)
         marks = []
         for slot in range(4):
-            row = rng.choice(by_label[rng.choice(sorted(by_label))])
-            with Image.open(train/"images"/(row["sha256"]+".jpg")) as im:
-                crop = im.crop(tuple(round(t*d) for t,d in zip(row["box"], im.size*2)))
+            digest, box = rng.choice(by_label[rng.choice(sorted(by_label))])
+            with Image.open(train/"images"/(digest+".jpg")) as im:
+                crop = im.crop(tuple(round(t*d) for t,d in zip(box, im.size*2)))
             side = rng.randint(175, 302)
             crop = ImageOps.contain(crop, (side, side))
             x = slot%2*320 + rng.randint(0, 320-crop.width)
@@ -130,7 +142,7 @@ def desktop_counts(root, weights, trained):
 
 def run(epochs):
     from ultralytics import YOLO
-    records = json.loads(Path("examples/component_pilot.json").read_text())
+    records = load_records()
     groups = validate(records)
     print("Source counts", groups, flush=True)
     out = Path("runs/components").resolve()
@@ -159,6 +171,8 @@ def run(epochs):
         checkpoint=weights.name, sha256=sha256(weights.read_bytes()).hexdigest(),
         base_sha256=MODEL_HASH, dataset=DATA, revision=REV,
         original_photo_counts=groups, additional_training_layouts=48,
+        original_box_counts={s: Counter(r["label"] for r in records if r["split"] == s
+                                       for _ in boxes(r)) for s in SPLITS},
         training_epochs=len((folder/"results.csv").read_text().splitlines())-1,
         test_scores={k:float(v) for k,v in result.results_dict.items()},
         per_class_ap50={COMPONENT_CLASSES[int(i)]:float(v)

@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [training/component-closeups]
-    paths: ['scripts/component_pilot.py', 'examples/component_pilot.json', '.github/workflows/component-pilot.yml']
+    paths: ['scripts/component_pilot.py', 'examples/component_pilot.json', 'examples/component_expansion.json', '.github/workflows/component-pilot.yml']
 permissions:
   contents: read
 jobs:
@@ -35,6 +35,7 @@ jobs:
           python -u -m scripts.component_pilot
           cat runs/components/panel_components.provenance.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: panel-component-pilot
           retention-days: 7
