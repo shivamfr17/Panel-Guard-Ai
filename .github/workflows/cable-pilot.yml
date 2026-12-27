@@ -1,0 +1,64 @@
+name: Cable pilot training and desktop evaluation
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  train:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      YOLO_AUTOINSTALL: 'false'
+      YOLO_OFFLINE: 'true'
+      OMP_NUM_THREADS: '4'
+      MKL_NUM_THREADS: '4'
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify research inputs
+        run: python scripts/fetch_cable_pilot.py
+      - name: Install CPU training dependencies
+        run: |
+          python -m pip install torch==2.8.0 torchvision==0.23.0 --index-url https://download.pytorch.org/whl/cpu
+          python -m pip install ultralytics==8.3.228 pytest
+      - name: Test and prepare isolated splits
+        run: |
+          python -m pytest -q tests/test_supervised_cable_split.py tests/test_mvtec_defect_dataset.py
+          python scripts/prepare_mvtec_defect_dataset.py --source .datasets/pilot --output .datasets/benchmark
+          python scripts/supervised_cable_split.py .datasets/benchmark .datasets/supervised
+      - name: Train both stages from scratch on manual runs
+        run: |
+          python scripts/train_defect_detector.py --data .datasets/supervised/data.yaml --device cpu --workers 0 --pilot --epochs 24 --imgsz 320 --batch 8 --name base --output initial/runs/research/cable_pilot.pt
+          python scripts/train_defect_detector.py --data .datasets/supervised/data.yaml --device cpu --workers 0 --pilot --refine --model initial/runs/research/cable_pilot.pt --epochs 24 --imgsz 640 --batch 8
+      - name: Check both models in the desktop detector and render overlays
+        run: |
+          python -m pytest -q tests/test_cable_scoring.py tests/test_cable_launcher.py tests/test_component_pipeline.py
+          for split in val test; do
+            python -m scripts.evaluate_cable_desktop .datasets/supervised initial/runs/research/cable_pilot.pt runs/research/initial-$split.json --split "$split"
+            python -m scripts.evaluate_cable_desktop .datasets/supervised runs/research/cable_pilot.pt runs/research/refined-$split.json --split "$split" --overlays
+          done
+          python scripts/build_cable_launcher.py runs/research/cable_pilot.pt
+          cat runs/research/*.json >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cable-desktop-evaluation
+          retention-days: 14
+          if-no-files-found: error
+          include-hidden-files: true
+          path: |
+            runs/research/*.json
+            runs/research/cable_pilot.pt
+            runs/research/Start cable preview.cmd
+            runs/cable_defects/yolo11n/cable_defect_metrics.json
+            runs/cable_defects/yolo11n/results.csv
+            runs/cable_defects/yolo11n/args.yaml
+            .datasets/supervised/split.json
+            docs/DEFECT_TRAINING.md

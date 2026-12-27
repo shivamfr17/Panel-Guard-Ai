@@ -270,3 +270,19 @@ def test_vision_review_bounds_untrusted_context_values(tmp_path):
     )
     assert len(prompt.encode("utf-8")) < 64 * 1024
     assert "X" * 241 not in prompt
+
+
+def test_default_review_uses_private_model_without_server(tmp_path, monkeypatch):
+    from desktop.services import local_ai
+    photo = tmp_path / "panel.jpg"
+    Image.new("RGB", (140, 140)).save(photo)
+
+    def infer(name, request, timeout):
+        assert name == "qwen"
+        assert request["image"] and "schema" in request["prompt"]
+        return _model_response()["message"]["content"]
+
+    monkeypatch.setattr(local_ai, "run_model", infer)
+    payload, path = run_vision_review(photo, tmp_path / "results")
+    assert payload["review_required"]
+    assert load_vision_review(path) == payload

@@ -14,6 +14,7 @@ def qapp():
 def _build_window(monkeypatch, main_window):
     monkeypatch.setattr(main_window, "initialize_database", lambda: None)
     monkeypatch.setattr(main_window, "list_inspections", lambda limit=100: [])
+    monkeypatch.setattr(main_window.HardwareDiagnosticsPage, "refresh", lambda self: None)
     return main_window.MainWindow()
 
 
@@ -33,7 +34,7 @@ def test_workspace_pages_fit_viewport_without_horizontal_scrolling(monkeypatch, 
         inspection_page = window.pages.widget(1)
         assert isinstance(inspection_page, main_window.NewInspectionPage)
         assert isinstance(inspection_page.blueprint_stack, main_window.QStackedWidget)
-        assert inspection_page.blueprint_stack.count() == 9
+        assert inspection_page.blueprint_stack.count() == 12
         assert inspection_page.width() <= window.pages.width() + 1
 
         for index in (0, 2, 3):
@@ -87,7 +88,7 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
     try:
         assert window.sidebar.width() == 202
         assert window.topbar_title.text() == "WORKSPACE  /  DASHBOARD"
-        assert window.global_search.placeholderText() == "Search by inspection ID, name or date…"
+        assert window.global_search.placeholderText() == "Find inspection…"
         assert all(button.toolTip() for button in window.nav_buttons.values())
         assert all(not button.icon().isNull() for button in window.nav_buttons.values())
         assert not window.back_button.icon().isNull()
@@ -99,39 +100,34 @@ def test_industrial_shell_has_icon_rail_search_and_simple_dashboard(monkeypatch,
         assert window.dashboard_page.photo_metric.value_label.text() == "0"
 
         page = window.new_inspection_page
-        assert "WIRE-DEFECT DETECTION UNAVAILABLE" in page.wire_status.text()
+        assert "Grounding DINO" in page.wire_status.text() or "Choose a photo" in page.wire_status.text()
         assert all(
             not page.feature_tabs.tabIcon(index).isNull()
             for index in range(page.feature_tabs.count())
         )
-        assert len(window.dashboard_page.home_tiles) == 3
-        assert "New inspection" in window.dashboard_page.home_tiles[0].text()
-        assert "Inspection history" in window.dashboard_page.home_tiles[1].text()
-        assert "Settings" in window.dashboard_page.home_tiles[2].text()
-        assert all(tile.title_label.text() == tile.text() for tile in window.dashboard_page.home_tiles)
-        assert all(tile.description_label.wordWrap() for tile in window.dashboard_page.home_tiles)
-        assert all(not tile.icon_label.pixmap().isNull() for tile in window.dashboard_page.home_tiles)
-        assert all(tile.text_column.objectName() == "home_tile_text_column" for tile in window.dashboard_page.home_tiles)
-        assert all(
-            tile.sizePolicy().verticalPolicy() == main_window.QSizePolicy.Policy.Fixed
-            for tile in window.dashboard_page.home_tiles
-        )
-        assert len(window.dashboard_page.home_workflow_steps) == 4
-        assert [step.text() for step in window.dashboard_page.home_workflow_steps] == [
-            "Upload photograph", "Read visible labels",
-            "Compare CSV reference", "Review and export",
-        ]
-        assert window.dashboard_page.home_workflow_panel.height() == 154
-        assert page.add_button.icon().isNull()
-        assert page.phone_button.icon().isNull()
-        assert page.component_button.text() == "Detect components (YOLO first)"
+        home = window.dashboard_page
+        assert home.recent_table.columnCount() == 6
+        assert home.recent_table.item(0, 0).text() == "No inspections saved yet"
+        assert home.workflow_toggle.isChecked()
+        home.workflow_toggle.click()
+        assert home.workflow_guide.isHidden()
+        for key, button in page.tool_actions.items():
+            button.trigger()
+            assert page.blueprint_stack.currentWidget() is page._blueprint_sections[key]
+            assert button.isChecked()
+        page.tool_actions["vision"].trigger()
+        assert page._blueprint_sections["vision"].isAncestorOf(page.vision_button)
+        assert page._blueprint_sections["vision"].isAncestorOf(page.vision_results)
+        assert not page.add_button.icon().isNull()
+        assert not page.phone_button.icon().isNull()
+        assert page.component_button.text() == "Detect components"
         assert page.component_button.parentWidget() is page._blueprint_sections["defects"]
-        assert page.ocr_button.text() == "Read text (OCR)"
-        assert page.ocr_button.parentWidget().objectName() == "preview_ocr_card"
-        assert page.blueprint_compare_button.parentWidget().objectName() == "preview_ocr_card"
+        assert page.ocr_button.text() == "Scan labels"
+        assert page._blueprint_sections["preview"].isAncestorOf(page.ocr_button)
+        assert page._blueprint_sections["labels"].isAncestorOf(page.blueprint_compare_button)
         assert page.preview_photo_selector.objectName() == "preview_photo_selector"
-        assert page.reference_photo_button.text() == "Upload photo"
-        assert page.reference_button.text() == "Upload CSV file"
+        assert page.reference_photo_button.text() == "Reference photo (optional)"
+        assert page.reference_button.text() == "Upload CSV or Excel"
         assert page.export_pdf_button.text() == "Make a PDF report"
 
         window.toggle_sidebar()
@@ -224,43 +220,44 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert window.history_page is not None
         assert window.hardware_page is not None
         assert window.about_page is not None
-        assert set(window.nav_buttons) == {0, 1, 2, 3}
+        assert set(window.nav_buttons) == {0, 1, 2, 3, 4, 5}
         assert window.nav_buttons[0].isChecked()
         assert "F1F5F9" in window.styleSheet()
         assert "0F172A" in window.styleSheet()
         assert "0D9488" in window.styleSheet()
         assert "font-size: 10pt" in window.styleSheet()
-        assert "font-size: 19pt" in window.styleSheet()
+        assert "font-size: 23pt" in window.styleSheet()
         assert "Segoe UI" in window.styleSheet()
 
         page = window.new_inspection_page
-        assert page.phone_button.text().splitlines() == ["Send from phone", "Scan a QR code", "Same Wi-Fi network"]
-        assert page.reference_photo_button.text() == "Upload photo"
+        assert page.phone_button.text().splitlines() == ["Scan with phone", "Connect by QR code"]
+        assert page.reference_photo_button.text() == "Reference photo (optional)"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
         assert isinstance(page.blueprint_stack, main_window.QStackedWidget)
-        assert page.blueprint_stack.count() == 9
+        assert page.blueprint_stack.count() == 12
         assert page.blueprint_scroll is None
         assert page.workflow_scroll.isHidden()
         assert set(page._blueprint_sections) == {
             "upload", "preview", "defects", "defect_details", "reference",
-            "processing", "results", "text_values", "report",
+            "processing", "results", "text_values", "report", "vision", "quality", "labels",
         }
         assert set(page._section_widgets) == set(range(9))
         assert set(page.workflow_buttons) == {
-            "Upload photo", "Read all text", "Scan for defects",
+            "Upload photo", "Read all text", "Component detection", "Defect detection",
             "Compare with reference", "Results", "PDF report",
         }
         assert not page.wire_scan_button.isEnabled()
-        assert "WIRE-DEFECT DETECTION UNAVAILABLE" in page.wire_status.text()
+        assert "Grounding DINO" in page.wire_status.text() or "Choose a photo" in page.wire_status.text()
         assert page.wire_findings_table.columnCount() == 4
         assert page.processing_progress is not None
-        assert page.advanced_tools.count() == 3
+        assert page.advanced_tools.count() == 4
 
         workflow_destinations = (
             ("Upload photo", 0, "upload"),
             ("Read all text", 1, "preview"),
-            ("Scan for defects", 6, "defects"),
+            ("Component detection", 4, "defects"),
+            ("Defect detection", 6, "defect_details"),
             ("Compare with reference", 2, "reference"),
             ("Results", 7, "results"),
             ("PDF report", 8, "report"),
@@ -275,8 +272,12 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert page.blueprint_stack.currentWidget() is page._blueprint_sections["defects"]
         assert page.advanced_tools.currentIndex() == 0
         page.advanced_tools.setCurrentIndex(2)
+        assert page.feature_tabs.currentIndex() == 6
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["defect_details"]
+        assert page.advanced_tools.currentIndex() == 0
+        page.advanced_tools.setCurrentIndex(3)
         assert page.feature_tabs.currentIndex() == 5
-        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["text_values"]
+        assert page.blueprint_stack.currentWidget() is page._blueprint_sections["vision"]
         assert page.advanced_tools.currentIndex() == 0
 
         assert [page.feature_tabs.tabText(i) for i in range(9)] == [
@@ -294,7 +295,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert not page.qc_mark_reviewed_button.isEnabled()
         assert not page.qc_reopen_button.isEnabled()
         assert page.qc_review_table.columnCount() == 4
-        assert page.component_button.text() == "Detect components (YOLO first)"
+        assert page.component_button.text() == "Detect components"
         assert "Qwen3-VL" in page.vision_button.text()
         assert not page.vision_observation_selector.isEnabled()
         assert not page.vision_confirm_button.isEnabled()
@@ -306,7 +307,7 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert page.marked_preview_button.isCheckable()
 
         page._focus_blueprint_section("defects")
-        page._navigate_blueprint_page("defects", -1)
+        page.tool_actions["preview"].trigger()
         assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
     finally:
         window.close()
@@ -387,11 +388,11 @@ def test_preview_can_switch_between_original_and_colour_coded_image(tmp_path, mo
         page.file_list.setCurrentItem(item)
 
         page._set_preview_mode("original")
-        assert page.selected_label.text().endswith("ORIGINAL PHOTOGRAPH")
+        assert page.selected_label.text() == "Photo 1 · Original"
         assert page.marked_preview_button.isEnabled()
 
         page._set_preview_mode("marked")
-        assert page.selected_label.text().endswith("COLOUR-CODED COMPARISON")
+        assert page.selected_label.text() == "Photo 1 · Marked"
         assert page.marked_preview_button.isEnabled()
         assert page.preview.pixmap() is not None
         assert not page.preview.pixmap().isNull()
@@ -412,7 +413,7 @@ def test_main_window_opens_saved_inspection_and_navigates_to_workspace(monkeypat
         window.open_inspection("inspection-42")
         assert opened == ["inspection-42"]
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text().startswith("WORKSPACE  /  NEW INSPECTION")
+        assert window.topbar_title.text().startswith("WORKSPACE  /  INSPECTION")
     finally:
         window.close()
         qapp.processEvents()
@@ -426,7 +427,7 @@ def test_navigation_buttons_switch_pages_and_keep_one_selection(monkeypatch, qap
     try:
         window.navigate_to(1)
         assert window.pages.currentIndex() == 1
-        assert window.topbar_title.text().startswith("WORKSPACE  /  NEW INSPECTION")
+        assert window.topbar_title.text().startswith("WORKSPACE  /  INSPECTION")
         assert window.nav_buttons[1].isChecked()
         assert sum(button.isChecked() for button in window.nav_buttons.values()) == 1
 
@@ -709,7 +710,9 @@ def test_new_inspection_uses_entered_name_when_first_photo_is_added(tmp_path, mo
         assert page.blueprint_stack.currentWidget() is page._blueprint_sections["preview"]
         assert page.preview_photo_selector.count() == 1
         assert page.preview_photo_selector.currentText() == "saved-panel.jpg"
+        page.tool_actions["labels"].trigger()
         assert "No OCR result yet" in page.preview_ocr_text.text()
+        page.previous_tool()
 
         page.preview_add_button.click()
         assert page.file_list.count() == 2
@@ -1033,5 +1036,427 @@ def test_new_inspection_removes_only_empty_folder_when_database_creation_fails(
         assert page.inspection_folder is None
         assert not folder.exists()
         assert messages and "database is locked" in messages[0]
+    finally:
+        page.close()
+
+
+def test_switching_photos_restores_only_matching_findings(tmp_path, qapp):
+    from PIL import Image
+    from desktop.app import main_window as ui
+
+    page = ui.NewInspectionPage()
+    try:
+        for name in ("one.png", "two.png"):
+            path = tmp_path / name
+            Image.new("RGB", (200, 200)).save(path)
+            item = ui.QListWidgetItem(name)
+            item.setData(ui.Qt.ItemDataRole.UserRole, str(path))
+            page.file_list.addItem(item)
+        page.proposals_by_image[str(tmp_path / "one.png")] = [
+            {"display_name": "Cut wire", "class_name": "cut_wire", "confidence": 0.9}
+        ]
+        page.file_list.setCurrentRow(0)
+        assert "Cut wire" in page.wire_findings_text.toPlainText()
+        page.file_list.setCurrentRow(1)
+        assert "No component scan" in page.wire_findings_text.toPlainText()
+        assert page.wire_findings_table.rowCount() == 0
+        page.file_list.setCurrentRow(0)
+        assert "Cut wire" in page.wire_findings_text.toPlainText()
+    finally:
+        page.close()
+
+
+def test_new_workspace_detaches_saved_inspection_and_keeps_files(monkeypatch, qapp, tmp_path):
+    from desktop.app import main_window as ui
+
+    window = _build_window(monkeypatch, ui)
+    try:
+        page = window.new_inspection_page
+        saved = tmp_path / "old.csv"
+        saved.write_text("label\nW101\n")
+        page.active_inspection_id = "old"
+        page.inspection_folder = tmp_path
+        page.reference_path = saved
+        page.proposals_by_image["old"] = [{"class_name": "wire"}]
+        page.title_input.setText("Old panel")
+        page._focus_blueprint_section("results")
+        window.dashboard_page.on_new_inspection()
+        assert page.inspection_folder is None
+        assert page.active_inspection_id is None
+        assert page.reference_path is None
+        assert page.proposals_by_image == {}
+        assert not page.title_input.text()
+        assert not page.title_input.isHidden()
+        assert page.tool_actions["upload"].isChecked()
+        assert saved.read_text() == "label\nW101\n"
+    finally:
+        window.close()
+
+
+def test_tool_navigation_and_label_evidence(monkeypatch, qapp, tmp_path):
+    import json
+    from PIL import Image
+    from desktop.app import main_window as ui
+
+    window = _build_window(monkeypatch, ui)
+    try:
+        window.resize(980, 640)
+        window.show()
+        window.start_new_inspection()
+        page = window.new_inspection_page
+        photo = tmp_path / ("ab12ab12_" + "opaque" * 12 + ".png")
+        Image.new("RGB", (320, 240), "white").save(photo)
+        item = ui.QListWidgetItem(photo.name)
+        item.setData(ui.Qt.ItemDataRole.UserRole, str(photo))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentItem(item)
+        page.tool_actions["preview"].trigger()
+        qapp.processEvents()
+        assert page.preview_photo_selector.currentText() == "Photo 1"
+        assert page.tool_menu_button.isVisible()
+        assert not page.tool_menu_button.menu().isVisible()
+        assert page.preview_scroll.isVisible()
+        assert not page.label_table.isVisible()
+        assert page.preview_legend.isHidden()
+        assert not page.marked_preview_button.isVisible()
+        scan = tmp_path / "labels.json"
+        page.ocr_results_by_image[str(photo)] = scan
+        scan.write_text(json.dumps({"scan_mode": "panel-labels-v1", "words": [
+            {"text": "K1", "confidence": 94, "box": {"x": 12, "y": 4, "width": 42, "height": 24}}
+        ]}))
+        page.tool_actions["labels"].trigger()
+        assert not page.preview_scroll.isVisible()
+        assert page.label_table.isVisible()
+        assert page.label_table.item(0, 1).text() == "K1"
+        assert not page.label_table.cellWidget(0, 0).pixmap().isNull()
+        page.label_search.setText("k1")
+        assert page.label_count.text() == "1 of 1"
+        page.label_confidence.setCurrentIndex(1)
+        assert page.label_table.isRowHidden(0)
+        page.label_confidence.setCurrentIndex(0)
+        page.label_search.setText("k2")
+        assert page.label_count.text() == "No matches"
+        window.back_button.click()
+        assert page.preview_scroll.isVisible()
+        scan.write_text('{"scan_mode":"panel-labels-v1","words":[]}')
+        page.tool_actions["labels"].trigger()
+        assert page.label_table.isHidden()
+        assert page.label_filters.isHidden()
+        assert "No clear labels" in page.preview_ocr_text.text()
+        window.go_back()
+        assert page._current_tool == "preview"
+        window.go_back()
+        assert page._current_tool == "upload"
+        window.go_back()
+        assert window.pages.currentIndex() == 0
+    finally:
+        window.close()
+        qapp.processEvents()
+
+
+def test_saved_comparison_preserves_unchanged_review(monkeypatch, qapp, tmp_path):
+    import json
+    from PIL import Image
+    from desktop.app import main_window as ui
+
+    monkeypatch.setattr(ui, "list_qc_finding_reviews", lambda *_: [])
+    page = ui.NewInspectionPage()
+    try:
+        page.inspection_folder = tmp_path
+        results = tmp_path / "results"
+        results.mkdir()
+        photo = tmp_path / "Panel 1.png"
+        Image.new("RGB", (300, 150), "white").save(photo)
+        scan = results / "Panel 1_ocr.json"
+        scan.write_text(json.dumps({"words": [
+            {"text": "K1", "confidence": 97, "box": {"x": 40, "y": 30, "width": 32, "height": 20}}
+        ]}))
+        reference = tmp_path / "approved.csv"
+        reference.write_text("expected_label\nK1\n")
+        page.reference_path, _ = ui.import_reference_document(reference, tmp_path)
+        page.ocr_results_by_image[str(photo)] = scan
+        item = ui.QListWidgetItem(photo.name)
+        item.setData(ui.Qt.ItemDataRole.UserRole, str(photo))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentItem(item)
+        monkeypatch.setattr(page, "_start_background_task",
+                            lambda task, button, busy, normal, success, failure: success(task()))
+        page.compare_reference()
+        assert page._current_tool == "results"
+        review = results / "Panel 1_qc_review.json"
+        review.write_text("{}")
+        page.compare_reference()
+        assert review.is_file()
+        page.reference_path.write_text("expected_label\nK2\n")
+        with pytest.raises(ValueError, match="changed"):
+            page.compare_reference()
+        assert review.is_file()
+    finally:
+        page.close()
+
+
+def test_startup_checks_before_home_and_reuses_results(monkeypatch, qapp):
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui, startup
+    from desktop.services import hardware_info
+    from desktop.services.runtime_check import RuntimeCheck
+
+    hardware = hardware_info.HardwareReport(
+        "Windows", "AMD64", 16, 8, ["Example GPU"], "Dedicated", True, True, "CPU", []
+    )
+    calls = []
+
+    def check(callback):
+        calls.append(1)
+        results = []
+        for name in startup.StartupDialog.names[1:]:
+            ready = name != "Grounding DINO"
+            result = RuntimeCheck(name, ready, ready, "READY" if ready else "NOT READY", [])
+            callback(result)
+            results.append(result)
+        return results
+
+    monkeypatch.setattr(startup, "get_hardware_report", lambda: hardware)
+    monkeypatch.setattr(startup, "run_ai_runtime_checks", check)
+    monkeypatch.setattr(ui, "initialize_database", lambda: None)
+    monkeypatch.setattr(ui, "list_inspections", lambda limit=100: [])
+    monkeypatch.setattr(ui.HardwareDiagnosticsPage, "refresh", lambda self: pytest.fail("Repeated checks"))
+    dialog = startup.StartupDialog()
+    dialog.show()
+    for attempt in range(2):
+        if attempt:
+            dialog.retry.click()
+        assert not dialog.start.isEnabled()
+        for _ in range(200):
+            if dialog.worker is None:
+                break
+            QTest.qWait(10)
+        assert dialog.start.isEnabled()
+        assert dialog.pages.currentIndex() == 1
+        dialog.details.click()
+        assert dialog.pages.currentIndex() == 0
+        assert dialog.states["Graphics"].text() == "Example GPU"
+        assert dialog.states["Grounding DINO"].text() == "Needs setup"
+        assert dialog.progress.value() == dialog.progress.maximum()
+    dialog.start.click()
+    assert dialog.result() == dialog.DialogCode.Accepted
+    window = ui.MainWindow(startup_report=dialog.report)
+    try:
+        assert window.pages.currentIndex() == 0
+        assert len(calls) == 2
+        page = window.new_inspection_page
+        assert page.runtime_available == {"Tesseract OCR", "OpenCV", "Qwen3-VL 2B"}
+        assert all(not action.icon().isNull() for action in page.tool_actions.values())
+        for key, button in window.dashboard_page.shortcuts_by_tool.items():
+            window.navigate_to(0)
+            button.click()
+            assert page._current_tool == key
+            assert window.pages.currentIndex() == 1
+    finally:
+        window.close()
+
+
+def test_drag_import_zoom_pan_and_sidebar(monkeypatch, qapp, tmp_path):
+    from PIL import Image
+    from PySide6.QtCore import QMimeData, QPoint, QPointF, QUrl, Qt
+    from PySide6.QtGui import QDropEvent, QWheelEvent
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui
+
+    window = _build_window(monkeypatch, ui)
+    try:
+        window.resize(1000, 660)
+        window.show()
+        window.start_new_inspection()
+        page = window.new_inspection_page
+        page.inspection_folder = tmp_path
+        (tmp_path / "originals").mkdir()
+        monkeypatch.setattr(ui, "add_inspection_photo", lambda *_: None)
+        photo = tmp_path / "panel.png"
+        Image.new("RGB", (1200, 800), "white").save(photo)
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(photo)), QUrl("https://example.org/photo.jpg")])
+        event = QDropEvent(QPointF(30, 30), Qt.DropAction.CopyAction, mime,
+                           Qt.MouseButton.LeftButton, Qt.KeyboardModifier.NoModifier)
+        page.dropEvent(event)
+        QTest.qWait(100)
+        assert event.isAccepted()
+        assert page.file_list.count() == 1
+        assert page._current_tool == "preview"
+        assert page._drop_paths(event) == []
+        wheel = QWheelEvent(QPointF(10, 10), QPointF(10, 10), QPoint(), QPoint(0, 120),
+                            Qt.MouseButton.NoButton, Qt.KeyboardModifier.ControlModifier,
+                            Qt.ScrollPhase.ScrollUpdate, False)
+        qapp.sendEvent(page.preview_scroll.viewport(), wheel)
+        assert page.preview_zoom == 1.2
+        assert page.zoom_slider.value() == 120
+        page.zoom_slider.setValue(220)
+        assert page.preview_zoom == 2.2
+        assert page.preview_zoom_label.text() == "220%"
+        QTest.qWait(100)
+        bar = page.preview_scroll.verticalScrollBar()
+        bar.setValue(0)
+        QTest.mousePress(page.preview, Qt.MouseButton.LeftButton, pos=QPoint(60, 90))
+        QTest.mouseMove(page.preview, QPoint(60, 30))
+        QTest.mouseRelease(page.preview, Qt.MouseButton.LeftButton, pos=QPoint(60, 30))
+        assert bar.value() > 0
+        QTest.mouseDClick(page.preview, Qt.MouseButton.LeftButton)
+        assert page.preview_zoom == 1.0
+        assert page.zoom_slider.value() == 100
+        window.menu_button.click()
+        assert all(label.isHidden() for label in window.rail_labels)
+    finally:
+        window.close()
+        qapp.processEvents()
+
+
+def test_feature_artwork_keeps_multiple_colours_at_both_scales(qapp):
+    from desktop.app.main_window import illustration
+
+    for name in ("photos", "phone", "inspect", "compare", "report", "archive", "home",
+                 "settings", "components", "vision", "wires", "values", "results"):
+        art = illustration(name, 40)
+        for size in (40, 80):
+            image = art.pixmap(size, size).toImage()
+            assert image.width() == size
+            colours = {image.pixel(x, y) for x in range(size) for y in range(size)
+                       if image.pixelColor(x, y).alpha() == 255}
+            assert len(colours) >= 2, name
+
+
+def test_phone_queue_continues_after_failed_scan(monkeypatch, qapp, tmp_path):
+    import json
+    from PIL import Image
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui
+
+    page = ui.NewInspectionPage()
+    page.inspection_folder = tmp_path
+    page.active_inspection_id = "test"
+    output = tmp_path / "results"
+    output.mkdir()
+    receiver = ui.MobileTransferServer("test", tmp_path)
+    page._mobile_receiver = receiver
+    scans = []
+
+    def fake_scan(path, directory):
+        scans.append(path)
+        if len(scans) == 1:
+            raise RuntimeError("Failed OCR")
+        word = {"text": "K1", "confidence": 98, "box": {"x": 10, "y": 10, "width": 35, "height": 20}}
+        result = {"words": [word], "word_count": 1, "scan_mode": "panel-labels-v1", "text": "K1"}
+        saved = directory / "second_ocr.json"
+        saved.write_text(json.dumps(result))
+        return dict(result, json_path=saved, annotated_path=path)
+
+    monkeypatch.setattr(ui, "run_tesseract_ocr", fake_scan)
+    jobs = []
+    try:
+        for name in ("first.png", "second.png"):
+            photo = tmp_path / name
+            Image.new("RGB", (180, 90), "white").save(photo)
+            jobs.append(receiver._register(photo))
+            page._register_mobile_photo(str(photo), "test")
+        for _ in range(300):
+            if page._worker is None:
+                break
+            QTest.qWait(10)
+        assert len(scans) == 2
+        assert receiver._jobs[jobs[0]]["state"] == "failed"
+        assert receiver._jobs[jobs[1]]["state"] == "ready"
+        assert page._current_tool == "labels"
+        assert page.label_table.item(0, 1).text() == "K1"
+        assert page.file_list.currentRow() == 1
+    finally:
+        page.stop_phone()
+        page.close()
+
+
+def test_label_locator_filter_copy_and_cache(qapp, tmp_path):
+    import json
+    from PIL import Image
+    from PySide6.QtCore import QPoint, Qt
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui
+
+    page = ui.NewInspectionPage()
+    photo = tmp_path / "panel.png"
+    Image.new("RGB", (400, 200), "white").save(photo)
+    try:
+        payload = {
+            "scan_mode": "panel-labels-v1",
+            "words": [
+                {"text": "W101", "confidence": 96, "box": {"x": 40, "y": 20, "width": 80, "height": 30}},
+                {"text": "W102", "confidence": 82, "box": {"x": 240, "y": 100, "width": 80, "height": 30}},
+            ],
+        }
+        scan = tmp_path / "scan.json"
+        scan.write_text(json.dumps(payload))
+        page.ocr_results_by_image[str(photo)] = str(scan)
+        page._display_scanned_labels(str(photo))
+        locator = page.label_locator
+        assert locator.region == pytest.approx((.1, .1, .2, .15))
+        locator.resize(400, 400)
+        QTest.mouseClick(locator, Qt.MouseButton.LeftButton, pos=QPoint(280, 215))
+        assert page.label_table.currentRow() == 1
+        page.label_table.setCurrentCell(0, 1)
+        page.label_confidence.setCurrentIndex(1)
+        assert page.label_table.currentRow() == 1
+        page.copy_labels.click()
+        assert qapp.clipboard().text() == "W102"
+        page.label_search.setText("absent")
+        assert locator.region is None
+        assert not page.copy_labels.isEnabled()
+        first = page._photo_image(photo)
+        assert page._photo_image(photo) is first
+        Image.new("RGB", (320, 100), "white").save(photo)
+        assert page._photo_image(photo).width() == 320
+        photo.unlink()
+        assert page._photo_image(photo).isNull()
+    finally:
+        page.close()
+
+
+def test_detector_controls_run_and_show_wire_results(qapp, monkeypatch, tmp_path):
+    from PIL import Image
+    from desktop.app import main_window as ui
+    from desktop.services import component_pipeline
+
+    path = tmp_path / "panel.png"
+    Image.new("RGB", (240, 200)).save(path)
+    monkeypatch.setenv("PANEL_GUARD_YOLO_MODEL", str(tmp_path / "missing.pt"))
+    monkeypatch.setattr(component_pipeline, "run_model", lambda *_: [
+        ["burn mark", 0.72, [10, 10, 90, 90]],
+        ["contactor", 0.81, [110, 10, 150, 90]],
+    ])
+    page = ui.NewInspectionPage()
+    try:
+        page.inspection_folder = tmp_path
+        item = ui.QListWidgetItem(path.name)
+        item.setData(ui.Qt.ItemDataRole.UserRole, str(path))
+        page.file_list.addItem(item)
+        page.file_list.setCurrentRow(0)
+        page.runtime_available = {"Grounding DINO"}
+        page._update_photo_state()
+        page.detector_choice.setCurrentIndex(1)
+        assert not page.wire_scan_button.isEnabled()
+        assert "Defect checkpoint unavailable" in page.wire_scan_button.toolTip()
+        page.detector_choice.setCurrentIndex(0)
+        assert not page.component_button.isEnabled()
+        assert not page.wire_scan_button.isEnabled()
+        page.detector_choice.setCurrentIndex(1)
+        assert page.component_button.isEnabled()
+        monkeypatch.setattr(page, "_start_background_task",
+                            lambda task, button, busy, normal, success, failure: success(task()))
+        page.component_button.click()
+        assert page._current_tool == "defects"
+        assert page.component_results.isVisibleTo(page._blueprint_sections["defects"])
+        assert "Contactor" in page.component_results.toPlainText()
+        assert page.marked_dialog.isVisible()
+        assert page.marked_dialog.choice.currentData() == "components"
+        page.marked_dialog.close()
+        assert (tmp_path / "results/panel_component_suggestions.json").is_file()
+        page._update_wire_findings([])
+        assert "Damage may still be present" in page.wire_findings_text.toPlainText()
     finally:
         page.close()

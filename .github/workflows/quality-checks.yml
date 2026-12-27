@@ -2,7 +2,7 @@ name: quality checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, development/showcase-ready]
   pull_request:
   workflow_dispatch:
 

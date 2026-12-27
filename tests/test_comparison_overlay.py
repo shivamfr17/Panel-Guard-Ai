@@ -43,3 +43,69 @@ def test_comparison_overlay_rejects_missing_source_or_ocr(tmp_path):
         assert "missing" in str(exc).lower()
     else:
         raise AssertionError("Expected missing inputs to be rejected")
+
+
+def test_mixed_line_keeps_distinct_labels_and_boxes(tmp_path):
+    from desktop.services.reference_compare import compare_ocr_to_reference, save_comparison_report
+
+    photo = tmp_path / "Panel É 1.png"
+    Image.new("RGB", (320, 180), "white").save(photo)
+    scan = tmp_path / "Panel É 1_ocr.json"
+    scan.write_text(json.dumps({"words": [
+        {"text": label, "line": line, "confidence": 96,
+         "box": {"x": x, "y": 50 * line, "width": 45, "height": 16}}
+        for label, line, x in [("TB-1", 1, 10), ("TB+1", 1, 155), ("TB-1", 2, 10)]
+    ]}))
+    ref = tmp_path / "reference.csv"
+    ref.write_text("expected_label\nTB-1\nTB\n1\nTB-10\n")
+    report = compare_ocr_to_reference(scan, ref)
+    assert report["summary"]["matched_count"] == 1
+    assert report["extra_readings"] == ["TB+1"]
+    assert [d["box"]["width"] for d in report["results"][0]["ocr_line_details"]] == [45, 45]
+    assert save_comparison_report(report, tmp_path).name == "Panel É 1_ocr_reference_comparison.json"
+    path = create_comparison_overlay(photo, scan, report, tmp_path / "overlay.png")
+    with Image.open(path) as image:
+        assert image.getpixel((10, 50)) == GREEN
+        assert image.getpixel((155, 50)) == RED
+
+
+def test_unread_labels_only_box_explicit_reference_positions(tmp_path):
+    from desktop.services.reference_compare import compare_ocr_to_reference
+    from desktop.services.marked_image import EXPECTED
+    from desktop.app.marked_preview import comparison_note
+
+    photo = tmp_path / "photo.jpg"
+    Image.new("RGB", (640, 400), "white").save(photo)
+    original = photo.read_bytes()
+    scan = tmp_path / "photo_ocr.json"
+    scan.write_text(json.dumps({"words": []}))
+    reference = tmp_path / "wires.csv"
+    reference.write_text("expected_label,left_pct,top_pct,right_pct,bottom_pct\nW12,25,50,50,75\nW13,,,,\n")
+    report = compare_ocr_to_reference(scan, reference)
+    output = create_comparison_overlay(photo, scan, report, tmp_path / "overlay.png")
+    with Image.open(output) as marked:
+        assert marked.size == (640, 400)
+        assert marked.getpixel((160, 200)) == EXPECTED
+        assert marked.getpixel((320, 300)) == EXPECTED
+        assert marked.getpixel((0, 0)) == (255, 255, 255)
+    assert "W13" in comparison_note(report)
+    assert "W12" not in comparison_note(report)
+    assert photo.read_bytes() == original
+
+
+def test_excel_locations_and_invalid_reference_regions(tmp_path):
+    import pytest
+    from openpyxl import Workbook
+    from desktop.services.reference_compare import load_reference_labels
+
+    book = Workbook()
+    sheet = book.active
+    sheet.append(["label", "left_pct", "top_pct", "right_pct", "bottom_pct"])
+    sheet.append(["Q1", 0, 3.5, 15, 100])
+    path = tmp_path / "ref.xlsx"
+    book.save(path)
+    assert load_reference_labels(path)[0]["expected_region_pct"] == [0, 3.5, 15, 100]
+    sheet.append(["Q2", 70, 0, 35, 20])
+    book.save(path)
+    with pytest.raises(ValueError, match="Invalid expected location"):
+        load_reference_labels(path)

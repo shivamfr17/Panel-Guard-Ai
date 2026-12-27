@@ -22,4 +22,6 @@ def test_review_sensitive_classes_are_in_catalog():
 
 
 def test_default_model_path_is_local():
-    assert configured_model_path().as_posix() == "models/panel_components.pt"
+    model_path = configured_model_path()
+    assert model_path.name == "panel_components.pt"
+    assert model_path.as_posix().endswith("models/panel_components.pt")

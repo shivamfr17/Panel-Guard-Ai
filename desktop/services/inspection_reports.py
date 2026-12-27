@@ -163,6 +163,11 @@ def build_inspection_report(inspection_id: str) -> dict[str, Any]:
         for batch_photo in batch_manifest.get("photos", []):
             if not isinstance(batch_photo, dict):
                 continue
+            if batch_photo.get("previous_scan_kept"):
+                warnings.append(
+                    f"{batch_photo.get('image_name')}: the last batch scan failed. "
+                    "An earlier scan was retained. Verify the scan before using these findings."
+                )
             stage_errors = batch_photo.get("stage_errors") or []
             batch_photo_status[str(batch_photo.get("image_name") or "")] = {
                 "ocr_completed": bool(batch_photo.get("ocr_completed")),

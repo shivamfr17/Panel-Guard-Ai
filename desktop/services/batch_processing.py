@@ -114,11 +114,8 @@ def run_batch_inspection(
         overlay_path = destination / f"{stem}_comparison_overlay.png"
         qc_path = qc_review_file_path(image_path, destination)
         vision_path = vision_review_file_path(image_path, destination)
-        # Old derived files must not be mistaken for results of this run, even if OCR fails.
-        for stale_path in (
-            ocr_json_path, ocr_annotated_path, comparison_path, overlay_path, qc_path, vision_path
-        ):
-            stale_path.unlink(missing_ok=True)
+        derived = (comparison_path, overlay_path, qc_path, vision_path)
+        previous_scan = ocr_json_path.is_file()
         if progress_callback:
             progress_callback("OCR", index, len(paths), image_path.name)
         try:
@@ -129,12 +126,20 @@ def run_batch_inspection(
             item["ocr"] = ocr_result
             ocr_count += 1
         except Exception as exc:
-            error = {"stage": "OCR", "error": f"{type(exc).__name__}: {exc}"}
+            item["previous_scan_kept"] = previous_scan
+            if not previous_scan:
+                # Orphaned overlays cannot be attributed to a usable scan.
+                for path in (*derived, ocr_annotated_path):
+                    path.unlink(missing_ok=True)
+            suffix = " Previous scan retained." if previous_scan else ""
+            error = {"stage": "OCR", "error": f"{type(exc).__name__}: {exc}{suffix}"}
             item["stage_errors"].append(error)
             errors.append({"image_path": str(image_path), **error})
             results.append(item)
             continue
 
+        for stale_path in derived:
+            stale_path.unlink(missing_ok=True)
         if reference is not None:
             try:
                 if progress_callback:
@@ -199,6 +204,7 @@ def run_batch_inspection(
             {
                 "image_name": row["image_name"],
                 "ocr_completed": row["ocr"] is not None,
+                "previous_scan_kept": row.get("previous_scan_kept", False),
                 "reference_completed": row["comparison"] is not None,
                 "qc_completed": row["qc"] is not None,
                 "stage_errors": row["stage_errors"],
@@ -207,7 +213,7 @@ def run_batch_inspection(
         ],
         "limitations": [
             "Batch completion does not certify electrical safety or prove that a component is present or absent.",
-            "Reference comparison uses exact normalized full-line OCR matches; review every non-match on the original photograph.",
+            "Reference comparison uses exact normalized label matches; review every non-match on the original photograph.",
             "QC results are prompts for qualified human review, not confirmed defects.",
         ],
     }

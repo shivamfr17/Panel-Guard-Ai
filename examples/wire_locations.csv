@@ -1,0 +1,4 @@
+expected_label,left_pct,top_pct,right_pct,bottom_pct
+W101,10,20,24,34
+W102,32,20,46,34
+W103,,,,
