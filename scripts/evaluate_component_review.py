@@ -97,6 +97,12 @@ def predict(row, directory, scratch, weights):
     return target, detections
 
 
+def miss_reason(target, proposals):
+    """Attribute a single-target miss to the first overlapping prediction, if any."""
+    return next((b.class_name for b in proposals if _intersection_over_union(b, target) >= 0.50),
+                "poor_overlap" if proposals else "no_prediction")
+
+
 def summarize(samples, active):
     counts = {key: dict(tp=0, fp=0, fn=0) for key in sorted(active)}
     misses = defaultdict(Counter)
@@ -113,11 +119,7 @@ def summarize(samples, active):
         for label, event in score(proposals, [target]):
             counts[label][event] += 1
             if event == "fn":
-                # Attribute a miss once, even if several wrong boxes overlap it.
-                reason = next((b.class_name for b in proposals
-                               if _intersection_over_union(b, target) >= 0.50),
-                              "poor_overlap" if proposals else "no_prediction")
-                misses[label][reason] += 1
+                misses[label][miss_reason(target, proposals)] += 1
     if not controls or not positives:
         raise ValueError("Both test photos and controls are required")
     return dict(

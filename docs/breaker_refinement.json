@@ -1,0 +1,497 @@
+{
+  "checkpoint": "9476e7c7f86564ff066f827e2287e7e53275e803419c4e3274997f38b8a760fb",
+  "train_photos": 130,
+  "train_boxes": {
+    "mcb": 29,
+    "mccb": 26,
+    "rcbo": 51,
+    "rcd": 28
+  },
+  "feature_layers": [
+    4,
+    6,
+    8,
+    10
+  ],
+  "crop_size": 288,
+  "validation": [
+    {
+      "margin": null,
+      "pair_only": false,
+      "photos": 46,
+      "counts": {
+        "tp": 25,
+        "fp": 11,
+        "fn": 21
+      },
+      "breakers": {
+        "mcb": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 2
+        },
+        "mccb": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "rcbo": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "rcd": {
+          "tp": 3,
+          "fp": 1,
+          "fn": 0
+        }
+      },
+      "changes": [],
+      "controls_with_alerts": 0
+    },
+    {
+      "margin": 0.0,
+      "pair_only": true,
+      "photos": 46,
+      "counts": {
+        "tp": 26,
+        "fp": 10,
+        "fn": 20
+      },
+      "breakers": {
+        "mcb": {
+          "tp": 2,
+          "fp": 0,
+          "fn": 1
+        },
+        "mccb": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "rcbo": {
+          "tp": 2,
+          "fp": 2,
+          "fn": 0
+        },
+        "rcd": {
+          "tp": 3,
+          "fp": 1,
+          "fn": 0
+        }
+      },
+      "changes": [
+        {
+          "sha256": "d9177365026a50db4b82e66e0fdff2a177e2e708a1b3b229a846ba8baef92a65",
+          "original": "rcbo",
+          "proposed": "mcb",
+          "target": "mcb",
+          "margin": 0.017368651727695625
+        }
+      ],
+      "controls_with_alerts": 0
+    },
+    {
+      "margin": 0.2,
+      "pair_only": false,
+      "photos": 46,
+      "counts": {
+        "tp": 24,
+        "fp": 12,
+        "fn": 22
+      },
+      "breakers": {
+        "mcb": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 2
+        },
+        "mccb": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "rcbo": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "rcd": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 1
+        }
+      },
+      "changes": [
+        {
+          "sha256": "3708df1087874b2a7130318a1e4d7aa83460ea26527b2f04ee351904e242ca54",
+          "original": "rcd",
+          "proposed": "mcb",
+          "target": "rcd",
+          "margin": 0.3304185863981532
+        }
+      ],
+      "controls_with_alerts": 0
+    },
+    {
+      "margin": 0.1,
+      "pair_only": false,
+      "photos": 46,
+      "counts": {
+        "tp": 24,
+        "fp": 12,
+        "fn": 22
+      },
+      "breakers": {
+        "mcb": {
+          "tp": 1,
+          "fp": 1,
+          "fn": 2
+        },
+        "mccb": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "rcbo": {
+          "tp": 2,
+          "fp": 3,
+          "fn": 0
+        },
+        "rcd": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 1
+        }
+      },
+      "changes": [
+        {
+          "sha256": "3708df1087874b2a7130318a1e4d7aa83460ea26527b2f04ee351904e242ca54",
+          "original": "rcd",
+          "proposed": "mcb",
+          "target": "rcd",
+          "margin": 0.3304185863981532
+        }
+      ],
+      "controls_with_alerts": 0
+    },
+    {
+      "margin": 0.0,
+      "pair_only": false,
+      "photos": 46,
+      "counts": {
+        "tp": 25,
+        "fp": 11,
+        "fn": 21
+      },
+      "breakers": {
+        "mcb": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 1
+        },
+        "mccb": {
+          "tp": 1,
+          "fp": 0,
+          "fn": 1
+        },
+        "rcbo": {
+          "tp": 2,
+          "fp": 2,
+          "fn": 0
+        },
+        "rcd": {
+          "tp": 2,
+          "fp": 1,
+          "fn": 1
+        }
+      },
+      "changes": [
+        {
+          "sha256": "d9177365026a50db4b82e66e0fdff2a177e2e708a1b3b229a846ba8baef92a65",
+          "original": "rcbo",
+          "proposed": "mcb",
+          "target": "mcb",
+          "margin": 0.017368651727695625
+        },
+        {
+          "sha256": "3708df1087874b2a7130318a1e4d7aa83460ea26527b2f04ee351904e242ca54",
+          "original": "rcd",
+          "proposed": "mcb",
+          "target": "rcd",
+          "margin": 0.3304185863981532
+        }
+      ],
+      "controls_with_alerts": 0
+    }
+  ],
+  "selected": {
+    "margin": 0.0,
+    "pair_only": true
+  },
+  "evaluation": {
+    "test": {
+      "baseline": {
+        "photos": 46,
+        "counts": {
+          "tp": 25,
+          "fp": 13,
+          "fn": 21
+        },
+        "breakers": {
+          "mcb": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 1
+          },
+          "mccb": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "rcbo": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 2
+          },
+          "rcd": {
+            "tp": 3,
+            "fp": 2,
+            "fn": 0
+          }
+        },
+        "changes": [],
+        "controls_with_alerts": 0
+      },
+      "candidate": {
+        "photos": 46,
+        "counts": {
+          "tp": 25,
+          "fp": 13,
+          "fn": 21
+        },
+        "breakers": {
+          "mcb": {
+            "tp": 2,
+            "fp": 1,
+            "fn": 1
+          },
+          "mccb": {
+            "tp": 2,
+            "fp": 0,
+            "fn": 0
+          },
+          "rcbo": {
+            "tp": 0,
+            "fp": 1,
+            "fn": 2
+          },
+          "rcd": {
+            "tp": 3,
+            "fp": 2,
+            "fn": 0
+          }
+        },
+        "changes": [],
+        "controls_with_alerts": 0
+      },
+      "baseline_missed_targets": {
+        "busbar": {
+          "no_prediction": 2
+        },
+        "cable_connector": {
+          "fuse": 1
+        },
+        "cable_gland": {
+          "poor_overlap": 1,
+          "selector_switch": 1
+        },
+        "contactor": {
+          "no_prediction": 1
+        },
+        "current_transformer": {
+          "no_prediction": 2
+        },
+        "fuse": {
+          "no_prediction": 1
+        },
+        "hmi": {
+          "no_prediction": 1
+        },
+        "mcb": {
+          "rcd": 1
+        },
+        "plc": {
+          "poor_overlap": 1
+        },
+        "push_button": {
+          "cable_gland": 1,
+          "fuse": 1
+        },
+        "rcbo": {
+          "no_prediction": 1,
+          "rcd": 1
+        },
+        "selector_switch": {
+          "push_button": 1
+        },
+        "switch_mode_power_supply": {
+          "no_prediction": 1
+        },
+        "terminal_block": {
+          "no_prediction": 1
+        },
+        "variable_frequency_drive": {
+          "no_prediction": 2
+        }
+      }
+    },
+    "breakers": {
+      "baseline": {
+        "photos": 16,
+        "counts": {
+          "tp": 8,
+          "fp": 4,
+          "fn": 8
+        },
+        "breakers": {
+          "mcb": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1
+          },
+          "mccb": {
+            "tp": 1,
+            "fp": 2,
+            "fn": 3
+          },
+          "rcbo": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 4
+          },
+          "rcd": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "changes": [],
+        "controls_with_alerts": 0
+      },
+      "candidate": {
+        "photos": 16,
+        "counts": {
+          "tp": 8,
+          "fp": 4,
+          "fn": 8
+        },
+        "breakers": {
+          "mcb": {
+            "tp": 3,
+            "fp": 1,
+            "fn": 1
+          },
+          "mccb": {
+            "tp": 1,
+            "fp": 2,
+            "fn": 3
+          },
+          "rcbo": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 4
+          },
+          "rcd": {
+            "tp": 4,
+            "fp": 1,
+            "fn": 0
+          }
+        },
+        "changes": [],
+        "controls_with_alerts": 0
+      },
+      "baseline_missed_targets": {
+        "mcb": {
+          "mccb": 1
+        },
+        "mccb": {
+          "no_prediction": 3
+        },
+        "rcbo": {
+          "mccb": 1,
+          "rcd": 1,
+          "mcb": 1,
+          "no_prediction": 1
+        }
+      }
+    },
+    "controls": {
+      "baseline": {
+        "photos": 48,
+        "counts": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "breakers": {
+          "mcb": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "mccb": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "rcbo": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "rcd": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "changes": [],
+        "controls_with_alerts": 0
+      },
+      "candidate": {
+        "photos": 48,
+        "counts": {
+          "tp": 0,
+          "fp": 0,
+          "fn": 0
+        },
+        "breakers": {
+          "mcb": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "mccb": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "rcbo": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          },
+          "rcd": {
+            "tp": 0,
+            "fp": 0,
+            "fn": 0
+          }
+        },
+        "changes": [],
+        "controls_with_alerts": 0
+      },
+      "baseline_missed_targets": {}
+    }
+  }
+}

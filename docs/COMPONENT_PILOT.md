@@ -74,3 +74,27 @@ Panel YOLO now shows one amber **Check breaker type** region when different MCB,
 This display rule runs after trained-class filtering and same-class suppression. Every pair in a group must have intersection over union of at least 0.80, a conservative heuristic for near-identical boxes. Partial overlaps, other component families and cable defect scans are unaffected. The rule cannot catch a single wrong prediction. Always verify the markings on the original photograph.
 
 The separate breaker replay records `photos_with_conflicts` and per-photo `breaker_conflicts`. It scores all underlying detections before grouping. A correct RCBO and an incorrect RCD on the same target still count as one match and one extra detection. Compare those counts with earlier runs independently of the number of displayed regions.
+
+## Second classifier for breaker crops
+
+[Recorded results](breaker_refinement.json) show a gain of one match on validation and no change on either test set. Leave this experiment out of the desktop app and installer.
+
+The experiment uses the frozen YOLO11n checkpoint from [run 52230201455](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52230201455). It fits a class-balanced ridge classifier on 134 labeled training crops from 130 photos (29 MCB, 26 MCCB, 51 RCBO and 28 RCD). Each crop is padded to 288 pixels square. The classifier uses pooled features from layers 4, 6, 8 and 10. Its margin is the difference between the two highest classifier scores. It is not a probability.
+
+The detector still runs at 352 pixels and 35% confidence. The classifier can only relabel existing breaker boxes. It skips overlapping candidates already flagged for review. On 46 validation photos, allowing all four classes to change at zero margin corrected an MCB but lost an RCD. We then added a rule restricted to MCB and RCBO. It increased validation matches from 25 to 26. The selection uses the most validation matches, keeping the baseline on a tie. These validation results reflect rule selection.
+
+| Evaluation | Baseline matches | Candidate matches | Extra detections in both | Misses in both |
+| --- | ---: | ---: | ---: | ---: |
+| Original test set | 25/46 | 25/46 | 13 | 21 |
+| Separate breaker set | 8/16 | 8/16 | 4 | 8 |
+
+Both versions flagged zero of 48 negative cable controls. On the original test set, 12 misses had no prediction, two had poor overlap and seven had an overlapping wrong label. On the separate set, three MCCBs and one RCBO had no prediction. The remaining four misses had wrong labels. The next detector experiment should address missing boxes, particularly on MCCBs. These previously inspected product images cannot establish field performance.
+
+To reproduce, use the trusted checkpoint and its paired provenance file, the pilot dependencies above and a fresh output directory. Use `--fetch` only to prepare missing, permitted inputs. A verified local cache works offline.
+
+```sh
+python -m scripts.train_breaker_refiner path/to/panel_components.pt --inputs .datasets/breaker-refiner --output runs/breaker-refiner --fetch
+python -m pytest -q tests/test_breaker_refiner.py tests/test_component_review.py
+```
+
+The script writes local research coefficients to `breaker_ridge.npz` and the comparison to `breaker_refinement.json`. The report includes counts before and after relabeling, validation alternatives and baseline miss reasons. Each wrong-label miss is attributed once to the highest-scoring overlapping box at IoU 0.50 or above. No images or trained coefficients are included in the repository.
