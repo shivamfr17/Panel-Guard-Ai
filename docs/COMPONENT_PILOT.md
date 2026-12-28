@@ -98,3 +98,28 @@ python -m pytest -q tests/test_breaker_refiner.py tests/test_component_review.py
 ```
 
 The script writes local research coefficients to `breaker_ridge.npz` and the comparison to `breaker_refinement.json`. The report includes counts before and after relabeling, validation alternatives and baseline miss reasons. Each wrong-label miss is attributed once to the highest-scoring overlapping box at IoU 0.50 or above. No images or trained coefficients are included in the repository.
+
+## Retrying an empty close-up scan
+
+[Comparison report](empty_retry.json) for the frozen [research checkpoint](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52230201455). The regular desktop app and installer do not run this retry.
+
+The first pass uses 352 pixels, a 35% threshold and the trained class list. If any proposal remains after filtering, leave the entire result alone. Otherwise try a different size, or add a white border of one eighth of the image dimensions on each side at 352 pixels. Keep at most the highest-scoring eligible proposal. This limit is specific to the single-target close-up benchmark. It would be inappropriate for a full cabinet.
+
+On the 46 validation photos, compare no retry with 320, 448, 512, 640 and padded views at 35% and 55%. Choose the highest micro F1, breaking ties by fewer extra detections and then preferring no retry. The 448-pixel retry at 35% increased validation matches from 25 to 28 while extra detections stayed at 11. Only that choice ran on the regression sets.
+
+| Check | Empty first scans | Second-pass matches | Second-pass extras | Final matches | Final extras |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 46 component photos | 12 | 1 | 3 | 26 | 16 |
+| 16 additional breaker photos | 4 | 1 | 1 | 9 | 5 |
+| 48 negative cable controls | 48 | 0 | 0 | 0 | 0 |
+
+The extra matches were an HMI and an MCCB. The incorrect suggestions were a thermal overload relay for a contactor, MCB for an RCBO, PLC for a drive and power supply for an MCCB. Four of the six new suggestions were wrong. Keep the retry experimental. These small, previously inspected checks cannot establish field performance.
+
+To repeat the experiment with the checkpoint and paired provenance file, use the pilot dependencies and run the following commands from the project root. Omit `--fetch` when the verified inputs are cached. Use fresh output paths.
+
+```sh
+python -m pytest -q tests/test_empty_retry.py
+python -m scripts.evaluate_empty_retry path/to/panel_components.pt --inputs .datasets/component-review/inputs --fetch --out runs/empty_retry.json --review-dir runs/private-retry
+```
+
+The optional review directory contains local side-by-side PNGs for added suggestions. The left panel shows the reference in purple or an unmarked negative. The right panel shows the retry in amber. Keep those images private and out of source control. Omit `--review-dir` to write only the JSON report.
