@@ -20,6 +20,13 @@ from desktop.services.image_store import ALLOWED_SUFFIXES, MAX_IMAGE_BYTES, impo
 from desktop.services.sqlite_store import add_inspection_photo
 
 
+SCAN_LABELS = {
+    "ocr": "Read labels (OCR)",
+    "grounding": "Components · Grounding DINO",
+    "yolo": "Components · Panel YOLO",
+    "defects": "Cable damage · YOLO",
+}
+
 _UPLOAD_PAGE = """<!doctype html>
 <html lang="en">
 <head>
@@ -45,6 +52,8 @@ p{color:#bac8d0;line-height:1.55;margin:0 0 20px}
 .picker span:last-child{color:#b6c8d1;font-size:.88rem;line-height:1.4}
 #photos{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #photos:focus-visible + #pick-photos{outline:3px solid #8bd5e8;outline-offset:3px}
+#scan-mode{display:block;width:100%;margin:6px 0 0;min-height:48px;padding:10px;border:1px solid #6d8797;border-radius:9px;background:#14212b;color:#fff;font:inherit}
+#scan-help{margin:8px 0 18px;color:#c3d7e2}
 #file-list{margin:14px 0 0;padding:0;list-style:none}
 #file-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:7px;border-radius:8px;background:#1c2933;color:#e8f0f3;font-size:.88rem;overflow-wrap:anywhere}
 #file-list .size{flex:none;color:#91a8b4}
@@ -81,8 +90,11 @@ body{grid-template-columns:minmax(0,1fr)}
 <body><main>
 <div class="brand"><span class="brand-mark">PG</span> Panel Guard AI</div>
 <section id="upload-view">
-<h1>Scan panel labels</h1>
+<h1>Scan a panel photo</h1>
 <p>Take a photo or choose one from your gallery. The PC scans it and sends the results here.</p>
+<label for="scan-mode">Scan on PC</label>
+<select id="scan-mode" aria-describedby="scan-help"><!--SCAN_OPTIONS--></select>
+<small id="scan-help"></small>
 <div class="sources">
 <input id="camera" type="file" accept="image/*" capture="environment" hidden>
 <button id="take" class="picker" type="button">
@@ -117,6 +129,21 @@ const pickerHelp = document.getElementById("picker-help");
 const camera = document.getElementById("camera");
 const take = document.getElementById("take");
 const results = document.getElementById("results");
+const mode = document.getElementById("scan-mode");
+function explainScan() {
+  const notes = {
+    ocr: "Read printed labels and wire numbers.",
+    grounding: "General component suggestions. Review each marked area.",
+    yolo: "Uses the PC's trained classes. The bundled pilot covers fuses only.",
+    defects: "Review possible cable damage. A photo can miss defects."
+  };
+  const missing = mode.querySelector('option[value="defects"]:disabled');
+  document.getElementById("scan-help").textContent =
+    (notes[mode.value] || "No scan engines available. Reconnect after checking PC Settings.") +
+    (missing && mode.value ? " Cable scanning needs a separate model on the PC." : "");
+}
+mode.onchange = explainScan;
+explainScan();
 const recent = document.getElementById("recent");
 const more = document.getElementById("more");
 function showResults(show) {
@@ -153,7 +180,7 @@ function selectFiles(input) {
   fileList.replaceChildren();
   statusBox.hidden = true;
   pickerHelp.textContent = "JPG, PNG, WEBP or BMP · Up to 40 MB each";
-  button.disabled = !selected.length;
+  button.disabled = !selected.length || !mode.value;
   button.textContent = selected.length > 1 ? "Scan " + selected.length + " photos" : "Send and scan";
   for (const [index, file] of selected.entries()) {
     const item = element(fileList, "li", "");
@@ -195,7 +222,15 @@ async function watchScan(id, number = ++photoNumber) {
       if (data.photo) heading.textContent = "Photo " + data.photo;
       if (data.state === "failed") { state.textContent = data.message; return; }
       if (data.state === "ready") {
-        state.textContent = data.readings.length ? "Scan complete" : "No clear labels. Try a closer photo.";
+        const detected = Boolean(data.detector);
+        if (detected) {
+          heading.textContent += " · " + data.detector;
+          state.textContent = data.readings.length
+            ? "Review each suggestion against the original photo."
+            : "No suggestions. The model may miss components or damage.";
+        } else {
+          state.textContent = data.readings.length ? "Scan complete" : "No clear labels. Try a closer photo.";
+        }
         let marker;
         if (data.preview) {
           const frame = element(card, "div", "");
@@ -209,16 +244,18 @@ async function watchScan(id, number = ++photoNumber) {
         }
         const interactive = marker && data.readings.some(word => word.region);
         if (data.readings.length) {
-          element(card, "small", interactive ? "Tap a reading to locate it in the photo · OCR confidence"
-                                              : "Verify the readings and confidence scores against the photo.");
+          element(card, "small", detected
+            ? (interactive ? "Tap a suggestion to locate it. " : "") + "Percentages are model scores."
+            : interactive ? "Tap a reading to locate it in the photo · OCR confidence"
+                          : "Verify the readings and confidence scores against the photo.");
         }
         for (const word of data.readings) {
           const locate = marker && word.region;
           const row = element(card, locate ? "button" : "div", "");
           row.className = "reading";
           element(row, "strong", word.text);
-          element(row, "span", Math.round(word.confidence) + "%").className =
-            word.confidence < 90 ? "score low" : "score";
+          const score = word.confidence == null ? "Review" : Math.round(word.confidence) + "%";
+          element(row, "span", score).className = detected || word.confidence < 90 ? "score low" : "score";
           if (locate) {
             row.setAttribute("aria-pressed", "false");
             row.onclick = () => {
@@ -252,6 +289,8 @@ async function watchScan(id, number = ++photoNumber) {
 
 button.addEventListener("click", async () => {
   const files = selected;
+  const scanMode = mode.value;
+  if (!scanMode) return;
   statusBox.hidden = false;
   if (!files.length) return;
   const oversized = files.filter(file => file.size > maxBytes);
@@ -260,6 +299,7 @@ button.addEventListener("click", async () => {
     return;
   }
   button.disabled = true;
+  mode.disabled = true;
   pickButton.disabled = true;
   picker.disabled = true;
   take.disabled = true;
@@ -275,6 +315,7 @@ button.addEventListener("click", async () => {
           method: "POST",
           headers: {
             "X-Panel-Token": token,
+            "X-Panel-Scan": scanMode,
             "X-File-Name": encodeURIComponent(file.name),
             "Content-Type": "application/octet-stream"
           },
@@ -291,6 +332,7 @@ button.addEventListener("click", async () => {
     }
   } finally {
     button.disabled = false;
+    mode.disabled = false;
     pickButton.disabled = false;
     picker.disabled = false;
     take.disabled = false;
@@ -384,12 +426,14 @@ class MobileTransferServer:
         inspection_folder: Path,
         on_photo=None,
         *,
+        scan_modes=("ocr",),
         bind_host: str = "0.0.0.0",
         advertise_host: str | None = None,
     ) -> None:
         self.inspection_id = inspection_id
         self.inspection_folder = Path(inspection_folder).resolve()
         self.on_photo = on_photo
+        self.scan_modes = tuple(key for key in SCAN_LABELS if key in scan_modes)
         self.bind_host = bind_host
         self.advertise_host = advertise_host
         self.token = secrets.token_urlsafe(32)
@@ -400,12 +444,19 @@ class MobileTransferServer:
         self._jobs = {}
         self._paths = {}
 
-    def _register(self, path: Path) -> str:
+    def _register(self, path: Path, mode="ocr") -> str:
         job = secrets.token_urlsafe(20)
         with self._lock:
             self._paths[str(path)] = job
             self._jobs[job] = {"state": "queued"}
+            if mode != "ocr":
+                self._jobs[job]["mode"] = mode
         return job
+
+    def scan_mode(self, path):
+        with self._lock:
+            job = self._paths.get(str(path))
+            return self._jobs[job].get("mode", "ocr") if job else None
 
     def update_scan(self, path, state: str, **data):
         """Publish only scans registered by this specific receiver."""
@@ -424,15 +475,37 @@ class MobileTransferServer:
     def publish_scan(self, path, result):
         readings = [{"text": word["text"], "confidence": word["confidence"]}
                     for word in result["words"]]
+        boxes = [word.get("box") or {} for word in result["words"]]
+        self._publish_preview(path, result["annotated_path"], readings, boxes)
+
+    def publish_detections(self, path, proposals, overlay, detector):
+        """Send only the marked preview, review labels and image-relative coordinates."""
+        readings, boxes = [], []
+        for index, item in enumerate(proposals, 1):
+            title = item.display_name
+            if getattr(item, "breaker_candidates", None):
+                title += " · " + item.predicted_phrase
+            readings.append({
+                "text": f"#{index} {title}",
+                "confidence": None if item.confidence is None else round(item.confidence * 100, 1),
+            })
+            boxes.append(dict(x=item.x1, y=item.y1, width=item.x2 - item.x1, height=item.y2 - item.y1))
+        self._publish_preview(path, overlay, readings, boxes, detector=detector)
+
+    def _publish_preview(self, path, overlay, readings, boxes, **details):
         preview = ""
         try:
-            with Image.open(result["annotated_path"]) as image:
-                for reading, word in zip(readings, result["words"]):
-                    box = word.get("box") or {}
-                    if all(isinstance(box.get(k), int) for k in ("x", "y", "width", "height")):
+            with Image.open(overlay) as image:
+                for reading, box in zip(readings, boxes):
+                    if not all(isinstance(box.get(k), (int, float)) for k in ("x", "y", "width", "height")):
+                        continue
+                    x, y = max(0, box["x"]), max(0, box["y"])
+                    right = min(image.width, box["x"] + box["width"])
+                    bottom = min(image.height, box["y"] + box["height"])
+                    if right > x and bottom > y:
                         reading["region"] = [
-                            100 * box["x"] / image.width, 100 * box["y"] / image.height,
-                            100 * box["width"] / image.width, 100 * box["height"] / image.height,
+                            100 * x / image.width, 100 * y / image.height,
+                            100 * (right - x) / image.width, 100 * (bottom - y) / image.height,
                         ]
                 image.thumbnail((1024, 1024))
                 buffer = io.BytesIO()
@@ -440,7 +513,7 @@ class MobileTransferServer:
                 preview = base64.b64encode(buffer.getvalue()).decode("ascii")
         except (OSError, ValueError):
             pass
-        self.update_scan(path, "ready", readings=readings, preview=preview)
+        self.update_scan(path, "ready", readings=readings, preview=preview, **details)
 
     def start(self) -> str:
         if self.httpd is not None:
@@ -476,6 +549,7 @@ class MobileTransferServer:
                         "ok": True,
                         "application": "Panel Guard AI",
                         "inspection_id": owner.inspection_id,
+                        "scan_modes": owner.scan_modes,
                     })
                     return
                 if urlsplit(self.path).path == "/result":
@@ -499,7 +573,12 @@ class MobileTransferServer:
                 if not supplied.isascii() or not hmac.compare_digest(supplied, owner.token):
                     self._send_json(403, {"error": "Invalid or expired connection link"})
                     return
-                body = _UPLOAD_PAGE.encode("utf-8")
+                options = "".join(
+                    f'<option value="{key}">{label}</option>' if key in owner.scan_modes
+                    else f'<option value="{key}" disabled>{label} (unavailable)</option>'
+                    for key, label in SCAN_LABELS.items()
+                )
+                body = _UPLOAD_PAGE.replace("<!--SCAN_OPTIONS-->", options).encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
@@ -517,6 +596,9 @@ class MobileTransferServer:
                     self._send_json(403, {"error": "Invalid or expired connection"})
                     return
                 try:
+                    mode = self.headers.get("X-Panel-Scan", "ocr")
+                    if mode not in owner.scan_modes:
+                        raise ValueError("This scan is unavailable on the PC. Check Settings and reconnect.")
                     length = int(self.headers.get("Content-Length", "0"))
                     if length <= 0:
                         raise ValueError("The selected file is empty.")
@@ -553,7 +635,7 @@ class MobileTransferServer:
                     except Exception:
                         saved.unlink(missing_ok=True)
                         raise
-                    job = owner._register(saved) if callable(owner.on_photo) else None
+                    job = owner._register(saved, mode) if callable(owner.on_photo) else None
                     if job:
                         owner.on_photo(saved)
                     self._send_json(200, {"ok": True, "job": job})

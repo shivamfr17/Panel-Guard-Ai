@@ -255,3 +255,60 @@ def test_alternative_pairing_url_uses_same_session(tmp_path):
             receiver.pairing_url("8.8.8.8")
     finally:
         receiver.stop()
+
+
+def test_phone_negotiates_scan_modes_and_rejects_unavailable_uploads(tmp_path, monkeypatch):
+    import pytest
+
+    photos = []
+    monkeypatch.setattr(mobile_transfer, "add_inspection_photo", lambda *_: None)
+    server = mobile_transfer.MobileTransferServer(
+        "inspection", tmp_path, photos.append, scan_modes=["ocr", "grounding", "bogus"],
+        bind_host="127.0.0.1", advertise_host="127.0.0.1",
+    )
+    try:
+        url = server.start()
+        base = url.split("/?")[0]
+        headers = {"X-Panel-Token": server.token}
+        with urllib.request.urlopen(urllib.request.Request(base + "/v1/health", headers=headers), timeout=5) as response:
+            assert json.load(response)["scan_modes"] == ["ocr", "grounding"]
+        with urllib.request.urlopen(url, timeout=5) as response:
+            page = response.read()
+            assert b'<option value="grounding">' in page
+            assert b'<option value="defects" disabled>' in page
+            assert b'"X-Panel-Scan": scanMode' in page
+        for mode in ["defects", "unknown", "yolo"]:
+            request = urllib.request.Request(base + "/upload", data=_jpeg_bytes(),
+                                             headers={**headers, "X-Panel-Scan": mode})
+            with pytest.raises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(request, timeout=5)
+            assert error.value.code == 400
+        assert not photos and not server._jobs
+        assert not (tmp_path / "originals").exists()
+    finally:
+        server.stop()
+
+
+def test_breaker_conflict_returns_review_label_without_combined_score(tmp_path):
+    from desktop.services.component_pipeline import _group_breaker_conflicts
+    from desktop.services.open_vocabulary_detector import OpenVocabularyProposal
+
+    server = mobile_transfer.MobileTransferServer("inspection", tmp_path, scan_modes=("yolo",))
+    image = tmp_path / "private-name.jpg"
+    image.write_bytes(_jpeg_bytes())
+    job = server._register(image, "yolo")
+    proposals = _group_breaker_conflicts([
+        OpenVocabularyProposal("MCB", "mcb", "MCB", 0.84, 2, 3, 18, 15),
+        OpenVocabularyProposal("RCBO", "rcbo", "RCBO", 0.79, 2, 3, 18, 15),
+    ])
+    server.publish_detections(image, proposals, image, "Panel YOLO")
+    result = server._jobs[job]
+    assert result["state"] == "ready" and result["preview"]
+    assert result["readings"] == [{
+        "text": "#1 Check breaker type · MCB 84% / RCBO 79%",
+        "confidence": None, "region": [6.25, 12.5, 50, 50],
+    }]
+    assert image.name not in json.dumps(result)
+    assert server.scan_mode(image) is None
+    server.publish_detections(image, [], image, "Other detector")
+    assert server._jobs[job] == result

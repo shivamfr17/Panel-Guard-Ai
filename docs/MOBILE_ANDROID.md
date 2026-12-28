@@ -9,8 +9,11 @@ The app does not run component, defect or OCR models on the phone.
 2. Add or create an inspection.
 3. Select **Upload from phone** / **Scan with phone**.
 4. Connect the phone and PC to the same trusted private Wi-Fi network.
-5. Open the Companion app and scan the displayed QR code.
-6. Take a photo or choose an image from the gallery.
+5. Scan the displayed QR code in Companion or open it in a phone browser.
+6. Choose **Scan on PC**, then take a photo or choose one from the gallery.
+7. Keep the session open while the PC processes the photo. Review the marked image on both devices.
+
+For an installed PC with the update feature, use **Settings → Check for updates → Install update** and restart the app before pairing. The browser gets its controls from the PC. Android Companion 0.2 adds the scan menu in the APK. Older companion or desktop builds use OCR only.
 
 The QR link contains a short-lived random session token. Requests require the
 same token in the `X-Panel-Token` header. Stop the phone session in the desktop
@@ -20,9 +23,16 @@ temporary receiver to the public internet.
 ## Processing and synchronization
 
 Photos are uploaded over local HTTP, validated and copied into the inspection.
-OCR runs in a desktop background worker. The Android app polls the desktop
-for the OCR job status and displays returned text readings and confidence
-scores. Desktop results remain the saved source of truth.
+The Windows app advertises available scans at pairing time. Reconnect after changing the installed models or finishing startup diagnostics.
+
+- **Read labels (OCR)** uses Tesseract.
+- **Components · Grounding DINO** returns general visual suggestions for review.
+- **Components · Panel YOLO** uses the installed checkpoint. The bundled pilot covers fuses only.
+- **Cable damage · YOLO** requires a separate cable checkpoint. The default installer omits it.
+
+The desktop queues scans per photo and saves the source and results locally. The phone receives a reduced marked preview, labels and scores. In the browser, tap a suggestion to highlight its region. Conflicting breaker labels retain their individual scores. A scan with no suggestions can still miss components or damage.
+
+The Android artifact is a test build using debug signing. The browser option also works if Android cannot upgrade a differently signed test build.
 
 ## Camera and gallery diagnostics
 

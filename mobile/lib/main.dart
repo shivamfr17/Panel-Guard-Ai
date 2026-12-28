@@ -25,6 +25,24 @@ class PanelGuardApp extends StatelessWidget {
   }
 }
 
+const scanLabels = <String, String>{
+  'ocr': 'Read labels (OCR)',
+  'grounding': 'Components · Grounding DINO',
+  'yolo': 'Components · Panel YOLO',
+  'defects': 'Cable damage · YOLO',
+};
+
+// Legacy PC builds have no scan_modes field and always run OCR.
+List<String> supportedScans(Map<dynamic, dynamic> health) {
+  final modes = health['scan_modes'];
+  if (modes == null) return ['ocr'];
+  if (modes is! List) return [];
+  return scanLabels.keys.where((key) => modes.contains(key)).toList();
+}
+
+String formatReading(String text, double? score) =>
+    score == null ? '$text · Review' : '$text  (${score.toStringAsFixed(0)}%)';
+
 class CompanionPage extends StatefulWidget {
   const CompanionPage({super.key});
 
@@ -40,6 +58,14 @@ class _CompanionPageState extends State<CompanionPage> {
   String _status = 'Scan the QR code shown on the Windows PC.';
   bool _busy = false;
   final List<_ScanResult> _results = [];
+  List<String> _modes = [];
+  String? _mode;
+
+  @override
+  void dispose() {
+    _addressController.dispose();
+    super.dispose();
+  }
 
   Future<void> _connect(Uri uri) async {
     final token = uri.queryParameters['token'];
@@ -57,7 +83,10 @@ class _CompanionPageState extends State<CompanionPage> {
       host: uri.host,
       port: uri.hasPort ? uri.port : null,
     );
-    setState(() => _status = 'Checking the PC connection...');
+    setState(() {
+      _busy = true;
+      _status = 'Checking the PC connection...';
+    });
     try {
       final response = await http.get(
         baseUrl.resolve('/v1/health'),
@@ -71,15 +100,24 @@ class _CompanionPageState extends State<CompanionPage> {
       setState(() {
         _baseUrl = baseUrl;
         _token = token;
-        _status = 'Connected to the PC. Choose a photo.';
+        _modes = supportedScans(payload);
+        _mode = _modes.isEmpty ? null : _modes.first;
+        _results.clear();
+        _status = _mode == null
+            ? 'No scan engines available. Check PC Settings and reconnect.'
+            : 'Connected. Choose a scan and take or select a photo.';
       });
     } catch (error) {
       if (!mounted) return;
       setState(() {
         _baseUrl = null;
         _token = '';
+        _modes = [];
+        _mode = null;
         _status = 'Could not reach the PC. Check the same Wi-Fi network and try again. ($error)';
       });
+    } finally {
+      if (mounted) setState(() => _busy = false);
     }
   }
 
@@ -101,21 +139,22 @@ class _CompanionPageState extends State<CompanionPage> {
     final uri = await Navigator.of(context).push<Uri>(
       MaterialPageRoute(builder: (_) => const _QrScannerPage()),
     );
-    if (uri != null) await _connect(uri);
+    if (mounted && uri != null) await _connect(uri);
   }
 
   Future<void> _pickAndSend(ImageSource source) async {
     if (_baseUrl == null) {
       await _openScanner();
-      if (_baseUrl == null) return;
+      return;
     }
+    if (_mode == null) return;
     final file = await _picker.pickImage(
       source: source,
       imageQuality: 90,
       maxWidth: 4096,
       maxHeight: 4096,
     );
-    if (file == null) return;
+    if (!mounted || file == null) return;
     await _send(file);
   }
 
@@ -135,6 +174,7 @@ class _CompanionPageState extends State<CompanionPage> {
         headers: {
           'Content-Type': 'application/octet-stream',
           'X-Panel-Token': _token,
+          'X-Panel-Scan': _mode!,
           'X-File-Name': Uri.encodeComponent(file.name),
         },
         body: bytes,
@@ -145,17 +185,20 @@ class _CompanionPageState extends State<CompanionPage> {
       }
       final job = payload['job'] as String?;
       if (job == null) throw Exception('The PC did not return a scan job.');
+      if (!mounted) return;
       setState(() => _status = 'Uploaded. Processing on the PC...');
       await _watch(job);
     } catch (error) {
-      setState(() => _status = 'Error: $error');
+      if (mounted) setState(() => _status = 'Error: $error');
     } finally {
-      setState(() => _busy = false);
+      if (mounted) setState(() => _busy = false);
     }
   }
 
   Future<void> _watch(String job) async {
-    for (var attempt = 0; attempt < 180; attempt++) {
+    // Some offline inference jobs can take up to ten minutes on a CPU.
+    final deadline = DateTime.now().add(const Duration(minutes: 12));
+    while (mounted && DateTime.now().isBefore(deadline)) {
       try {
         final response = await http.get(
           _baseUrl!.resolve('/result'),
@@ -164,6 +207,11 @@ class _CompanionPageState extends State<CompanionPage> {
             'X-Panel-Job': job,
           },
         ).timeout(const Duration(seconds: 10));
+        if (!mounted) return;
+        if (response.statusCode == 403 || response.statusCode == 404) {
+          setState(() => _status = 'Session expired. Check this scan on the PC.');
+          return;
+        }
         if (response.statusCode == 200) {
           final data = jsonDecode(response.body) as Map<String, dynamic>;
           final state = data['state'];
@@ -176,16 +224,23 @@ class _CompanionPageState extends State<CompanionPage> {
                 .map((item) => item as Map<String, dynamic>)
                 .map((item) => _Reading(
                       item['text']?.toString() ?? '',
-                      (item['confidence'] as num?)?.toDouble() ?? 0,
+                      (item['confidence'] as num?)?.toDouble(),
                     ))
                 .toList();
             final previewText = data['preview']?.toString() ?? '';
             final preview = previewText.isEmpty ? null : base64Decode(previewText);
+            final detector = data['detector']?.toString();
+            if (_mode != 'ocr' && detector == null) {
+              setState(() => _status = 'Unexpected scan type. Update the PC and reconnect.');
+              return;
+            }
             setState(() {
-              _status = readings.isEmpty
-                  ? 'Scan complete: no clear text was detected.'
-                  : 'Scan complete: ${readings.length} readings received.';
-              _results.insert(0, _ScanResult(readings, preview));
+              _status = detector != null
+                  ? '$detector complete. Review the marked photo.'
+                  : readings.isEmpty
+                      ? 'Scan complete: no clear text was detected.'
+                      : 'Scan complete: ${readings.length} readings received.';
+              _results.insert(0, _ScanResult(readings, preview, detector));
             });
             return;
           }
@@ -193,11 +248,12 @@ class _CompanionPageState extends State<CompanionPage> {
       } catch (_) {}
       await Future<void>.delayed(const Duration(seconds: 1));
     }
-    setState(() => _status = 'The PC did not return a result before timeout.');
+    if (mounted) setState(() => _status = 'Scan timed out. Check the photo on the PC.');
   }
 
   @override
   Widget build(BuildContext context) {
+    final canSend = !_busy && (_baseUrl == null || _mode != null);
     return Scaffold(
       appBar: AppBar(title: const Text('Panel Guard Companion')),
       body: ListView(
@@ -233,11 +289,36 @@ class _CompanionPageState extends State<CompanionPage> {
             label: const Text('Connect manually'),
           ),
           const SizedBox(height: 12),
+          if (_mode != null) ...[
+            InputDecorator(
+              decoration: const InputDecoration(
+                labelText: 'Scan on PC',
+                border: OutlineInputBorder(),
+              ),
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: _mode,
+                  isExpanded: true,
+                  isDense: true,
+                  items: [
+                    for (final mode in _modes)
+                      DropdownMenuItem(value: mode, child: Text(scanLabels[mode]!)),
+                  ],
+                  onChanged: _busy ? null : (value) => setState(() => _mode = value),
+                ),
+              ),
+            ),
+            if (_mode == 'yolo')
+              const Text('Uses the trained PC model. The bundled pilot covers fuses only.'),
+            if (!_modes.contains('defects'))
+              const Text('Cable scanning needs a separate model on the PC.'),
+            const SizedBox(height: 12),
+          ],
           Row(
             children: [
               Expanded(
                 child: FilledButton.icon(
-                  onPressed: _busy ? null : () => _pickAndSend(ImageSource.camera),
+                  onPressed: canSend ? () => _pickAndSend(ImageSource.camera) : null,
                   icon: const Icon(Icons.photo_camera),
                   label: const Text('Camera'),
                 ),
@@ -245,7 +326,7 @@ class _CompanionPageState extends State<CompanionPage> {
               const SizedBox(width: 12),
               Expanded(
                 child: OutlinedButton.icon(
-                  onPressed: _busy ? null : () => _pickAndSend(ImageSource.gallery),
+                  onPressed: canSend ? () => _pickAndSend(ImageSource.gallery) : null,
                   icon: const Icon(Icons.photo_library),
                   label: const Text('Gallery'),
                 ),
@@ -259,6 +340,11 @@ class _CompanionPageState extends State<CompanionPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Text(result.detector ?? 'Label readings',
+                          style: Theme.of(context).textTheme.titleMedium),
+                      if (result.detector != null)
+                        const Text('Review each suggestion. Percentages are model scores.'),
+                      const SizedBox(height: 8),
                       if (result.preview != null) ...[
                         ClipRRect(
                           borderRadius: BorderRadius.circular(8),
@@ -274,12 +360,14 @@ class _CompanionPageState extends State<CompanionPage> {
                         const SizedBox(height: 12),
                       ],
                       if (result.readings.isEmpty)
-                        const Text('No clear text detected.')
+                        Text(result.detector == null
+                            ? 'No clear text detected.'
+                            : 'No suggestions. Components or damage can be missed.')
                       else
                         ...result.readings.map((reading) => Padding(
                               padding: const EdgeInsets.symmetric(vertical: 3),
                               child: Text(
-                                '${reading.text}  (${reading.confidence.toStringAsFixed(0)}%)',
+                                formatReading(reading.text, reading.confidence),
                               ),
                             )),
                     ],
@@ -318,12 +406,13 @@ class _QrScannerPage extends StatelessWidget {
 
 class _Reading {
   final String text;
-  final double confidence;
+  final double? confidence;
   const _Reading(this.text, this.confidence);
 }
 
 class _ScanResult {
   final List<_Reading> readings;
   final Uint8List? preview;
-  const _ScanResult(this.readings, this.preview);
+  final String? detector;
+  const _ScanResult(this.readings, this.preview, this.detector);
 }

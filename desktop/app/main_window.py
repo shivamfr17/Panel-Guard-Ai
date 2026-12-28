@@ -3272,10 +3272,19 @@ class NewInspectionPage(QWidget):
     def _next_mobile_scan(self):
         if self._worker is not None or not self._mobile_queue:
             return
-        item, receiver = self._mobile_queue.pop(0)
+        while self._mobile_queue:
+            item, receiver = self._mobile_queue.pop(0)
+            mode = receiver.scan_mode(item.data(Qt.ItemDataRole.UserRole)) if receiver else None
+            if mode:
+                break
+        else:
+            return
         self.file_list.setCurrentItem(item)
         self._focus_blueprint_section("preview")
-        self.run_ocr(mobile=receiver)
+        if mode == "ocr":
+            self.run_ocr(mobile=receiver)
+        else:
+            self.run_component_scan(mobile=receiver, engine=mode, wire_review=mode == "defects")
         self.info_label.setText(f"Scanning photo {self.file_list.currentRow() + 1} from your phone…")
 
     def stop_phone(self):
@@ -3288,6 +3297,19 @@ class NewInspectionPage(QWidget):
             dialog.hide()
             dialog.deleteLater()
         self.stop_phone_button.hide()
+
+    def _phone_scan_modes(self):
+        available = getattr(self, "runtime_available", {"Tesseract OCR"})
+        modes = []
+        if "Tesseract OCR" in available:
+            modes.append("ocr")
+        if "Grounding DINO" in available:
+            modes.append("grounding")
+        if panel_weights().is_file():
+            modes.append("yolo")
+        if configured_defect_model_path().is_file():
+            modes.append("defects")
+        return modes
 
     def connect_phone(self) -> None:
         if self._phone_dialog is not None:
@@ -3304,6 +3326,7 @@ class NewInspectionPage(QWidget):
             receiver = MobileTransferServer(
                 self.active_inspection_id or self.inspection_folder.name,
                 self.inspection_folder,
+                scan_modes=self._phone_scan_modes(),
                 on_photo=lambda path: self.mobile_photo_received.emit(
                     str(path), receiver.inspection_id
                 ),
@@ -4225,46 +4248,46 @@ class NewInspectionPage(QWidget):
             self.ocr_button, "Reading…", "Scan labels", on_success, on_failure,
         )
 
-    def run_component_scan(self, *, wire_review=False) -> None:
+    def run_component_scan(self, *, wire_review=False, mobile=None, engine=None) -> None:
         item = self.file_list.currentItem()
         if item is None or self.inspection_folder is None:
             return
         image_key = item.data(Qt.ItemDataRole.UserRole)
         output_dir = self.inspection_folder / "results"
 
-        engine = self.detector_choice.currentData()
+        engine = engine or self.detector_choice.currentData()
         confidence = self.component_confidence.value() / 100
+        photo_number = self.file_list.currentRow() + 1
 
         def task():
+            if mobile:
+                mobile.update_scan(image_key, "scanning", photo=photo_number)
             if wire_review:
-                return scan_defects(
-                    image_key,
-                    output_dir,
+                result = scan_defects(image_key, output_dir, confidence_threshold=confidence)
+            else:
+                result = scan_components(
+                    image_key, output_dir, engine=engine, wire_review=False,
                     confidence_threshold=confidence,
                 )
-            return scan_components(
-                image_key,
-                output_dir,
-                engine=engine,
-                wire_review=wire_review,
-                confidence_threshold=confidence,
-            )
+            if mobile:
+                mobile.publish_detections(image_key, *result)
+            return result
 
         def on_success(result):
             proposals, overlay_path, detector_name = result
             self.proposals_by_image[image_key] = proposals
             if self._current_image_key() == image_key:
                 self._update_wire_findings(proposals)
+            save_warning = ""
             try:
                 save_component_suggestions(
                     image_key, proposals, output_dir, overlay_path,
                     detector_name=detector_name,
                 )
             except (OSError, TypeError, ValueError) as exc:
-                QMessageBox.warning(
-                    self, "Could not save component suggestions",
-                    f"The visual suggestions are available for this session, but could not be added to future reports.\n\n{exc}",
-                )
+                save_warning = " These suggestions could not be saved for future reports."
+                if not mobile:
+                    QMessageBox.warning(self, "Could not save component suggestions", f"{save_warning.strip()}\n\n{exc}")
             output_text = render_component_result_html(proposals, overlay_path, detector_name)
             self.component_output_by_image[image_key] = output_text
             self.component_overlay_by_image[image_key] = str(overlay_path)
@@ -4275,14 +4298,19 @@ class NewInspectionPage(QWidget):
                 self.show_preview(item)
                 self.component_results.setHtml(output_text)
                 self._focus_blueprint_section("defect_details" if wire_review else "defects")
-                self._open_marks("components")
+                if not mobile:
+                    self._open_marks("components")
             self.info_label.setText(
-                f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
+                f"{detector_name} suggested {len(proposals)} region(s). Review the original photo.{save_warning}"
             )
 
         def on_failure(message):
             self.component_results.setPlainText(message)
-            QMessageBox.warning(self, "Component suggestions unavailable", message)
+            if mobile:
+                mobile.update_scan(image_key, "failed", message="Scan failed. Check the detector on the PC.")
+                self.info_label.setText("Phone scan failed. Check the detector in Settings.")
+            else:
+                QMessageBox.warning(self, "Component suggestions unavailable", message)
 
         self._start_background_task(
             task, self.wire_scan_button if wire_review else self.component_button, "Scanning…",

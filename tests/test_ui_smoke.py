@@ -1480,3 +1480,88 @@ def test_settings_opens_desktop_updates(monkeypatch, qapp):
     finally:
         window.close()
         qapp.processEvents()
+
+
+def test_phone_upload_routes_per_photo_and_returns_marked_results(monkeypatch, qapp, tmp_path):
+    import base64
+    import io
+    import json
+    import urllib.request
+    from PIL import Image
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui
+    from desktop.services import component_pipeline, mobile_transfer
+
+    page = ui.NewInspectionPage()
+    page.inspection_folder = tmp_path
+    page.active_inspection_id = "session"
+    page.runtime_available = {"Tesseract OCR", "Grounding DINO"}
+    weights = tmp_path / "pilot.pt"
+    defect = tmp_path / "cable.pt"
+    monkeypatch.setattr(ui, "panel_weights", lambda: weights)
+    monkeypatch.setattr(ui, "configured_defect_model_path", lambda: defect)
+    monkeypatch.setattr(component_pipeline, "panel_weights", lambda: weights)
+    monkeypatch.setattr(component_pipeline, "configured_defect_model_path", lambda: defect)
+    assert page._phone_scan_modes() == ["ocr", "grounding"]
+    weights.touch()
+    defect.touch()
+    assert page._phone_scan_modes() == ["ocr", "grounding", "yolo", "defects"]
+    monkeypatch.setattr(mobile_transfer, "add_inspection_photo", lambda *_: None)
+    calls = []
+
+    def model(engine, request):
+        calls.append(engine)
+        if engine == "grounding":
+            raise RuntimeError("private model path")
+        if engine == "yolo":
+            return [("mccb", 0.82, (80, 60, 240, 180))]
+        return [("cut_outer_insulation", 0.73, (80, 60, 240, 180))]
+
+    monkeypatch.setattr(component_pipeline, "run_model", model)
+    receiver = ui.MobileTransferServer(
+        "session", tmp_path, on_photo=lambda path: page.mobile_photo_received.emit(str(path), "session"),
+        scan_modes=page._phone_scan_modes(), bind_host="127.0.0.1", advertise_host="127.0.0.1",
+    )
+    page._mobile_receiver = receiver
+    image = io.BytesIO()
+    Image.new("RGB", (320, 240), "white").save(image, format="JPEG")
+    try:
+        base = receiver.start().split("/?")[0]
+        headers = {"X-Panel-Token": receiver.token}
+        jobs = []
+        for mode in ("grounding", "yolo", "defects"):
+            upload = urllib.request.Request(base + "/upload", data=image.getvalue(),
+                                            headers={**headers, "X-Panel-Scan": mode})
+            with urllib.request.urlopen(upload, timeout=5) as response:
+                jobs.append(json.load(response)["job"])
+        for _ in range(600):
+            QTest.qWait(10)
+            if page.file_list.count() == 3 and page._worker is None:
+                break
+        assert calls == ["grounding", "yolo", "defects"]
+        assert page._worker is None
+        results = []
+        for job in jobs:
+            poll = urllib.request.Request(base + "/result", headers={**headers, "X-Panel-Job": job})
+            with urllib.request.urlopen(poll, timeout=5) as response:
+                results.append(json.load(response))
+        assert results[0]["state"] == "failed"
+        assert "private" not in json.dumps(results[0])
+        for index, (mode, score) in enumerate([("yolo", 82), ("defects", 73)], 1):
+            result = results[index]
+            assert result["photo"] == index + 1
+            assert result["mode"] == mode and result["state"] == "ready"
+            assert result["readings"][0]["confidence"] == score
+            assert result["readings"][0]["region"] == [25, 25, 50, 50]
+            with Image.open(io.BytesIO(base64.b64decode(result["preview"]))) as marked:
+                assert marked.size == (320, 240)
+                assert marked.getpixel((80, 100)) != (255, 255, 255)
+        assert "MCCB" in results[1]["readings"][0]["text"]
+        assert results[2]["detector"] == "Cable Defect YOLO"
+        assert page._current_tool == "defect_details"
+        assert len(page.component_overlay_by_image) == 2
+        assert len(list((tmp_path / "results").glob("*_component_suggestions.json"))) == 2
+        assert not getattr(page, "marked_dialog", None)
+    finally:
+        page.stop_phone()
+        page.close()
