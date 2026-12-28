@@ -92,3 +92,29 @@ def test_include_only_matching_control_results(tmp_path):
         path.write_text(json.dumps({**review, **change}))
         with pytest.raises(ValueError, match="Control results do not match"):
             build(root, archive)
+
+
+def test_breaker_report_must_match_checkpoint_and_reserved_cases(tmp_path):
+    from scripts.component_pilot import BREAKER_CHECK, BREAKER_CHECK_HASH, RCBO_TRAINING
+
+    root, _ = fixture(tmp_path)
+    package = tmp_path/"rcbo.zip"
+    provenance = root/"panel_components.provenance.json"
+    report = json.loads(provenance.read_text())
+    report["rcbo_supplement"] = {"sha256": hashlib.sha256(RCBO_TRAINING.read_text().encode()).hexdigest()}
+    provenance.write_text(json.dumps(report))
+    path = root/"breaker_review.json"
+    extra = dict(weights=report["sha256"], manifest=BREAKER_CHECK_HASH, totals={"tp": 3, "fp": 1},
+                 hits={"rcbo": 1}, cases=json.loads(BREAKER_CHECK.read_text()))
+    path.write_text(json.dumps(extra))
+    build(root, package)
+    with ZipFile(package) as bundle:
+        assert {path.name, BREAKER_CHECK.name, RCBO_TRAINING.name} <= set(bundle.namelist())
+    for change in ({"weights": "wrong"}, {"manifest": "wrong"}, {"cases": extra["cases"][:-1]}):
+        path.write_text(json.dumps({**extra, **change}))
+        with pytest.raises(ValueError, match="Breaker results"):
+            build(root, package)
+    report["rcbo_supplement"]["sha256"] = "wrong"
+    provenance.write_text(json.dumps(report))
+    with pytest.raises(ValueError, match="RCBO training manifest"):
+        build(root, package)

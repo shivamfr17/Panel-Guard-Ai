@@ -52,3 +52,17 @@ The additional manifest, examples/breaker_training.json, is for training only. I
 The normal cable photographs come from the [pinned MVTec AD cable mirror](https://huggingface.co/datasets/MSherbinii/mvtec-ad-cable/tree/040d3642c73f597083a5ee0a9ff78f8c7dc90dac). Credit the MVTec AD authors and observe the dataset's noncommercial research restrictions. These photos and the control photos show similar cables under similar lighting. Lower false alarms on these controls alone cannot establish generalization to field conditions. No source photos are included in the repository or preview.
 
 The training workflow replays the selected checkpoint on the original 46 targets and 48 cable controls. Compare it with run 52155275200 on the same desktop settings. Treat comparisons on these previously inspected examples as regression checks. Reserve a separate, unseen set of cabinet photographs before deciding whether to ship a model.
+
+## RCBO follow-up
+
+Run the following commands in a fresh checkout with the dependencies above.
+
+```sh
+python -m scripts.component_pilot --with-rcbo --epochs 36
+python -m scripts.evaluate_component_review runs/components/panel_components.pt --inputs .datasets/component-pilot/inputs --fetch --save
+python -m scripts.compare_breakers runs/components/panel_components.pt --fetch --out runs/components/breaker_review.json
+```
+
+The RCBO option includes the prior breaker and cable supplement plus 24 additional visually screened, provisionally labeled close-ups from the same source. The training set has 292 labeled photos, 24 backgrounds and 48 layouts. This changes both the training budget and the data, so the comparison cannot isolate the effect of either one. Validation selects the checkpoint. The 46 validation and 46 test photos retain their original assignments.
+
+The last command scores a separate set of 16 breaker photos, four each for MCB, MCCB, RCBO and RCD. These were previously scored against runs 52155275200 and 52230201455. They remain regression checks and must stay outside training and checkpoint selection. The script checks the evaluation manifest digest and rejects reuse by path or content hash. In a populated cache, omit both instances of `--fetch` to repeat the checks offline. Check every prediction manually. Neither these product images nor the cable controls represent a field trial.

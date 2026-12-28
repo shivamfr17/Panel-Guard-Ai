@@ -93,6 +93,23 @@ information. Research only. Check rights before redistribution.
             raise ValueError("Training supplement does not match the model")
         manifests.append(supplement)
         guide += "\nIncludes training on MVTec AD cable backgrounds. Noncommercial research only.\n"
+    if report.get("rcbo_supplement"):
+        rcbo = ROOT/"examples/rcbo_training.json"
+        if sha256(rcbo.read_text(encoding="utf-8").encode()).hexdigest() != report["rcbo_supplement"]["sha256"]:
+            raise ValueError("RCBO training manifest does not match the model")
+        manifests.append(rcbo)
+    breaker_path = folder/"breaker_review.json"
+    if breaker_path.is_file():
+        cases = ROOT/"examples/breaker_check.json"
+        extra = json.loads(breaker_path.read_text())
+        if (extra["weights"] != digest
+                or extra["manifest"] != sha256(cases.read_text(encoding="utf-8").encode()).hexdigest()
+                or [r["sha256"] for r in extra["cases"]] != [r["sha256"] for r in json.loads(cases.read_text())]):
+            raise ValueError("Breaker results do not match this checkpoint or test set")
+        manifests.extend([cases, breaker_path])
+        guide += (f"Separate breaker check matched {extra['totals']['tp']} of 16 targets "
+                  f"with {extra['totals']['fp']} extra detections. RCBO matches were "
+                  f"{extra['hits']['rcbo']} of 4. See breaker_review.json.\n")
     with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
         if review_path.is_file():
             bundle.write(review_path, review_path.name)

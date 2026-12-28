@@ -145,3 +145,21 @@ def test_cable_background_has_empty_label_and_never_becomes_a_crop(tmp_path, mon
     pilot.prepare(records, root)
     assert (root/"train/labels/3.txt").read_bytes() == b""
     assert pilot.augment_training(root, records, count=1) == {"mcb": 4}
+
+
+def test_rcbo_supplement_preserves_prior_splits_and_breaker_checks():
+    from collections import Counter
+    from scripts import component_pilot as pilot
+
+    prior = pilot.add_breaker_training(pilot.load_records(), json.loads(pilot.ADDITIONS.read_text()))
+    additions = json.loads(pilot.RCBO_TRAINING.read_text())
+    assert Counter((r["label"], r["split"]) for r in additions) == {("rcbo", "train"): 24}
+    combined = pilot.add_breaker_training(prior, additions)
+    assert combined[:len(prior)] == prior
+    assert [sum(c.values()) for c in validate(combined).values()] == [292, 46, 46]
+    cases = pilot.breaker_cases(combined)
+    assert Counter(r["label"] for r in cases) == {"mcb": 4, "mccb": 4, "rcbo": 4, "rcd": 4}
+    for key in ("source", "sha256"):
+        changed = dict(additions[0], **{key: cases[0][key]})
+        with pytest.raises(ValueError, match="reserved breaker photos by "+key):
+            pilot.add_breaker_training(prior, [changed])

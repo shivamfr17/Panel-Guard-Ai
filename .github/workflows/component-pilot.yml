@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [training/component-closeups]
-    paths: ['scripts/component_pilot.py', 'examples/component_pilot.json', 'examples/component_expansion.json', 'examples/breaker_training.json', '.github/workflows/component-pilot.yml']
+    paths: ['scripts/component_pilot.py', 'examples/component_pilot.json', 'examples/component_expansion.json', 'examples/breaker_training.json', 'examples/rcbo_training.json', '.github/workflows/component-pilot.yml']
 permissions:
   contents: read
 jobs:
@@ -32,12 +32,16 @@ jobs:
         run: python -m pytest -q tests/test_component_pilot.py tests/test_component_review.py tests/test_cable_scoring.py
       - name: Train the new component model and check desktop inference
         run: |
-          python -u -m scripts.component_pilot --with-breakers
+          python -u -m scripts.component_pilot --with-rcbo --epochs 36
           cat runs/components/panel_components.provenance.json >> "$GITHUB_STEP_SUMMARY"
       - name: Replay unchanged test targets and cable controls
         run: |
           python -m scripts.evaluate_component_review runs/components/panel_components.pt --inputs .datasets/component-pilot/inputs --fetch --save
           cat runs/components/component_review.json >> "$GITHUB_STEP_SUMMARY"
+      - name: Check the 16 reserved breaker photos
+        run: |
+          python -m scripts.compare_breakers runs/components/panel_components.pt --fetch --out runs/components/breaker_review.json
+          cat runs/components/breaker_review.json >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -48,6 +52,7 @@ jobs:
             runs/components/panel_components.pt
             runs/components/panel_components.provenance.json
             runs/components/component_review.json
+            runs/components/breaker_review.json
             runs/components/fit/args.yaml
             runs/components/fit/results.csv
             docs/COMPONENT_PILOT.md

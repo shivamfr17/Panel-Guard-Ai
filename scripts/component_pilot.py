@@ -20,6 +20,22 @@ DATA = "sriom1/electrical-panels-dataset"
 REV = "879cb5726bdb10b8ab6351f55c94dcba3de1d74b"
 SPLITS = ("train", "val", "test")
 ADDITIONS = ROOT/"examples/breaker_training.json"
+RCBO_TRAINING = ROOT/"examples/rcbo_training.json"
+BREAKER_CHECK = ROOT/"examples/breaker_check.json"
+BREAKER_CHECK_HASH = "017ad84c443ce17e4f1d2475e9f57aa2802cf64a1df9648b466a51158a4baed4"
+
+
+def breaker_cases(records):
+    """Keep the 16 previously scored photos out of all pilot splits."""
+    data = BREAKER_CHECK.read_text(encoding="utf-8").encode()
+    if sha256(data).hexdigest() != BREAKER_CHECK_HASH:
+        raise ValueError("Unexpected breaker evaluation manifest")
+    cases = json.loads(data)
+    for field in ("source", "sha256"):
+        seen = {row[field] for row in cases}
+        if len(seen) != len(cases) or seen.intersection(row[field] for row in records):
+            raise ValueError(f"Overlap with reserved breaker photos by {field}")
+    return cases
 
 
 def load_records():
@@ -51,6 +67,7 @@ def add_breaker_training(records, additions):
 
 
 def validate(records):
+    breaker_cases(records)
     groups = {key: Counter() for key in SPLITS}
     digests, paths = set(), set()
     for row in records:
@@ -181,11 +198,12 @@ def desktop_counts(root, weights, trained):
     return tally
 
 
-def run(epochs, with_breakers=False):
+def run(epochs, with_breakers=False, with_rcbo=False):
     from ultralytics import YOLO
     records = load_records()
     supplement = None
-    if with_breakers:
+    rcbo_supplement = None
+    if with_breakers or with_rcbo:
         data = ADDITIONS.read_text(encoding="utf-8").encode()
         additions = json.loads(data)
         records = add_breaker_training(records, additions)
@@ -194,6 +212,14 @@ def run(epochs, with_breakers=False):
                           background_photos=sum(r["label"] is None for r in additions),
                           background_source=MIRRORS[0], use="Noncommercial research only")
         print("Training supplement", supplement, flush=True)
+    if with_rcbo:
+        data = RCBO_TRAINING.read_text(encoding="utf-8").encode()
+        additions = json.loads(data)
+        if not additions or any(r["label"] != "rcbo" for r in additions):
+            raise ValueError("Expected only RCBO training examples")
+        records = add_breaker_training(records, additions)
+        rcbo_supplement = dict(manifest=RCBO_TRAINING.name, sha256=sha256(data).hexdigest(),
+                               photos=len(additions))
     groups = validate(records)
     print("Source counts", groups, flush=True)
     out = Path("runs/components").resolve()
@@ -222,7 +248,7 @@ def run(epochs, with_breakers=False):
         trained_classes=active, all_model_classes=len(COMPONENT_CLASSES),
         checkpoint=weights.name, sha256=sha256(weights.read_bytes()).hexdigest(),
         base_sha256=MODEL_HASH, dataset=DATA, revision=REV,
-        training_supplement=supplement,
+        training_supplement=supplement, rcbo_supplement=rcbo_supplement,
         original_photo_counts=groups, additional_training_layouts=48,
         layout_box_counts=layout_counts,
         original_box_counts={s: Counter(r["label"] for r in records if r["split"] == s
@@ -247,5 +273,7 @@ if __name__ == "__main__":
     parser.add_argument("--epochs", type=int, default=26)
     parser.add_argument("--with-breakers", action="store_true",
                         help="Include the noncommercial training-only breaker and cable set")
+    parser.add_argument("--with-rcbo", action="store_true",
+                        help="Include the breaker supplement and additional RCBO examples")
     args = parser.parse_args()
-    run(args.epochs, args.with_breakers)
+    run(args.epochs, args.with_breakers, args.with_rcbo)
