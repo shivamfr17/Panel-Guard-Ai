@@ -932,6 +932,13 @@ class HardwareDiagnosticsPage(QWidget):
         storage_layout.addLayout(storage_actions)
         layout.addWidget(storage_panel)
 
+        self.update_button = QPushButton("Check for updates")
+        self.update_button.setObjectName("secondary")
+        set_button_icon(self.update_button, "download", 16)
+        self.update_button.setToolTip("Check GitHub for compatible desktop updates")
+        self.update_button.clicked.connect(self.show_updates)
+        layout.addWidget(self.update_button)
+
         self.details_toggle = QPushButton("Show technical diagnostics  ▾")
         self.details_toggle.setObjectName("secondary")
         self.details_toggle.setCheckable(True)
@@ -948,6 +955,12 @@ class HardwareDiagnosticsPage(QWidget):
         self.details_toggle.toggled.connect(self.details.setVisible)
         layout.addWidget(self.details)
         layout.addStretch(1)
+
+    def show_updates(self):
+        from desktop.app.update_dialog import UpdateDialog
+        dialog = UpdateDialog(self, TaskWorker)
+        dialog.exec()
+        dialog.deleteLater()
 
     def refresh(self) -> None:
         if (

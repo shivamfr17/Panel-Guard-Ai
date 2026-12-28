@@ -1,6 +1,6 @@
 # Security and privacy notes
 
-Last reviewed: 2026-12-15
+Last reviewed: 2026-12-28
 
 ## Data handling
 
@@ -23,6 +23,10 @@ The Qwen integration limits source photographs to 40 MB, context files to 4 MB, 
 ## Internet use
 
 The optional source launcher can contact GitHub to fetch updates and can use winget/pip to install Python, Tesseract and project dependencies. Those setup/update operations require internet access. The packaged desktop app's ordinary image import, OCR (with local Tesseract), reference comparison, SQLite history and report generation are local operations. The local Qwen review requires the local Ollama service.
+
+The Windows **Check for updates** button contacts the public GitHub API over HTTPS. Requests include the repository, branch, commit IDs and file IDs. No inspection data, credentials or photos are sent. Normal launches do not check online. The updater checks branch ancestry, the repository's quality workflow and file hashes before staging desktop code under `%LOCALAPPDATA%\PanelGuardAI-Updates`. Stored archives are checked again on launch.
+
+Updates run with your Windows account permissions. This mechanism trusts the GitHub repository, its maintainers and its workflows. Hash checks detect damaged downloads. They do not provide independent publisher signatures or protection against someone who controls that account or repository. Install only changes from a branch you trust.
 
 ## Storage and deletion
 

@@ -23,6 +23,10 @@ jobs:
     steps:
       - name: Check out source
         uses: actions/checkout@v7
+        with:
+          # Package the actual PR branch revision so desktop updates can check ancestry.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
       - name: Set up 64-bit Python
         uses: actions/setup-python@v7

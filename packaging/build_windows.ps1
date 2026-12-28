@@ -167,6 +167,10 @@ if ($defectSource) {
 } else {
     Write-Warning "No validated cable-defect checkpoint supplied; defect scanning remains unavailable."
 }
+Write-Step "Recording the desktop update channel"
+& python -m scripts.write_update_build
+if ($LASTEXITCODE -ne 0) { throw "Update metadata creation failed." }
+
 $packagedExe = (Resolve-Path "dist\PanelGuardAI\PanelGuardAI.exe").Path
 $null = Invoke-StartupSelfCheck -ExecutablePath $packagedExe -Label "Packaged application"
 
@@ -224,6 +228,13 @@ if (-not (Test-Path -LiteralPath $installedExe -PathType Leaf)) {
         }
     }
     throw "Installer returned success but PanelGuardAI.exe is missing from the documented default install location."
+}
+$manifest = "dist\PanelGuardAI\panel-build.json"
+if (Test-Path -LiteralPath $manifest) {
+    $installedManifest = Join-Path $testInstallRoot "panel-build.json"
+    if ((Get-FileHash $installedManifest).Hash -ne (Get-FileHash $manifest).Hash) {
+        throw "Installed desktop update metadata differs from the packaged build."
+    }
 }
 $null = Invoke-StartupSelfCheck -ExecutablePath $installedExe -Label "Installed application"
 $uninstaller = Join-Path $testInstallRoot "unins000.exe"

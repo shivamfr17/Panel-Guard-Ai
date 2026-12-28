@@ -1460,3 +1460,23 @@ def test_detector_controls_run_and_show_wire_results(qapp, monkeypatch, tmp_path
         assert "Damage may still be present" in page.wire_findings_text.toPlainText()
     finally:
         page.close()
+
+
+def test_settings_opens_desktop_updates(monkeypatch, qapp):
+    from desktop.app import main_window, update_dialog
+
+    opened = []
+    monkeypatch.setattr(update_dialog, "installed", lambda: None)
+    monkeypatch.setattr(update_dialog.UpdateDialog, "exec", lambda dialog: opened.append(dialog.windowTitle()))
+    window = _build_window(monkeypatch, main_window)
+    try:
+        window.navigate_to(3)
+        window.show()
+        qapp.processEvents()
+        button = window.hardware_page.update_button
+        assert button.isVisible() and button.isEnabled()
+        button.click()
+        assert opened == ["Software updates"]
+    finally:
+        window.close()
+        qapp.processEvents()
