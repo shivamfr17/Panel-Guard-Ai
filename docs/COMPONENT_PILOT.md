@@ -123,3 +123,30 @@ python -m scripts.evaluate_empty_retry path/to/panel_components.pt --inputs .dat
 ```
 
 The optional review directory contains local side-by-side PNGs for added suggestions. The left panel shows the reference in purple or an unmarked negative. The right panel shows the retry in amber. Keep those images private and out of source control. Omit `--review-dir` to write only the JSON report.
+
+## Checking whether a second view confirms a retry
+
+[Recorded comparison](retry_agreement.json) uses the same frozen checkpoint and 35% confidence threshold. The original 352-pixel scan is unchanged. Only an empty scan can trigger a 448-pixel retry. Only when that retry returns a proposal does the script check another view. The top labels must agree and the boxes must overlap at IoU 0.55 or higher. This measures consistency within the same model. Both predictions can be wrong.
+
+On the 46 validation photos, a 512-pixel view retained all three extra matches and had the best micro F1 among the confirmation options. The script locks this choice before testing. It checks the original scan and single retry against the previous report, including the identities and labels of added suggestions. The frozen settings also run on the original files with the same orientation and RGB conversion as the desktop detector. These repeat observations do not increase the number of independent test photos.
+
+| Prepared photos | Original matches / extras | Retry matches / extras | With confirmation |
+| --- | ---: | ---: | ---: |
+| 46 component photos | 25 / 13 | 26 / 16 | 26 / 16 |
+| 16 separate breakers | 8 / 4 | 9 / 5 | 8 / 4 |
+
+The confirmation kept the HMI match and all three wrong labels on the prepared component photos. It filtered a power supply prediction on an MCCB and also rejected the one extra correct MCCB. The 48 cable controls produced zero alerts with all three settings. The app keeps its existing detector.
+
+| Original files | First scan matches / extras | Retry matches / extras | With confirmation |
+| --- | ---: | ---: | ---: |
+| 46 component photos | 27 / 12 | 28 / 15 | 28 / 14 |
+| 16 separate breakers | 8 / 5 | 8 / 6 | 8 / 5 |
+
+On original files the extra view removed two false suggestions across the two sets. Compared with the first scan, the remaining additions were one correct HMI and two errors. Both sizes mistook a contactor for a thermal overload relay and an RCBO for an MCB. The benefit was too small to recommend automatic retries. These results measure model inference on the original files, without a physical phone or Windows installer test.
+
+To reproduce, use the same research checkpoint and paired report as the empty-scan experiment. Use a new output path and add `--fetch` only if the permitted photos are missing from the verified cache.
+
+```sh
+python -m pytest -q tests/test_retry_agreement.py tests/test_empty_retry.py
+python -m scripts.evaluate_retry_agreement path/to/panel_components.pt --inputs .datasets/component-review/inputs --out runs/retry_agreement.json
+```
