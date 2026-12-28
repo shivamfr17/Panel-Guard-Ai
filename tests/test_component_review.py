@@ -82,3 +82,27 @@ def test_checkpoint_must_match_report_and_control_taxonomy(tmp_path):
     weights.write_bytes(b"changed")
     with pytest.raises(ValueError, match="provenance"):
         review.check_model(weights, [])
+
+
+def test_breaker_review_retains_true_and_false_predictions(tmp_path, monkeypatch):
+    from scripts import compare_breakers
+
+    monkeypatch.setattr(compare_breakers, "check_model", lambda *_: {
+        "sha256": "a"*64, "trained_classes": ["rcbo", "rcd"]})
+    monkeypatch.setattr(compare_breakers, "prepare_inputs", lambda *_: None)
+
+    def simulate(row, *_):
+        truth = proposal(row["label"])
+        raw = [proposal("rcd"), proposal("rcbo", confidence=0.41)] if row["label"] == "rcbo" else []
+        return truth, raw
+
+    monkeypatch.setattr(compare_breakers, "predict", simulate)
+    result = compare_breakers.evaluate(tmp_path/"model.pt", tmp_path)
+    assert result["totals"] == {"tp": 4, "fp": 4, "fn": 12}
+    assert result["photos_with_conflicts"] == 4
+    for case in result["cases"]:
+        if case["target"] == "rcbo":
+            assert case["events"] == [("rcd", "fp"), ("rcbo", "tp")]
+            assert len(case["breaker_conflicts"]) == 1
+        else:
+            assert not case["breaker_conflicts"]

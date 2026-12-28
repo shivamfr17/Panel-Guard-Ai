@@ -1,4 +1,5 @@
 import json
+from dataclasses import asdict, dataclass
 from pathlib import Path
 
 from desktop.services.component_catalog import DISPLAY_NAMES
@@ -56,6 +57,58 @@ def _deduplicate_proposals(proposals: list[OpenVocabularyProposal]) -> list[Open
     return sorted(selected, key=lambda row: row.confidence, reverse=True)
 
 
+@dataclass(frozen=True)
+class BreakerConflict:
+    """A review region, with no single predicted type or combined score."""
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    predicted_phrase: str
+    breaker_candidates: tuple[OpenVocabularyProposal, ...]
+    class_name: str = "unknown_component"
+    display_name: str = "Check breaker type"
+    review_required: bool = True
+    confidence = None
+
+    def to_dict(self):
+        return asdict(self)
+
+
+def _group_breaker_conflicts(proposals):
+    """Group only near-identical YOLO boxes after filtering and same-class NMS."""
+    breaker_types = {"mcb", "mccb", "rcbo", "rcd"}
+    groups = []
+    for item in proposals:
+        if item.class_name in breaker_types:
+            # Require pairwise agreement so a broad box cannot join adjacent devices.
+            for group in groups:
+                if group[0].class_name in breaker_types and all(
+                    item.class_name != other.class_name
+                    and _intersection_over_union(item, other) >= 0.80
+                    for other in group
+                ):
+                    group.append(item)
+                    break
+            else:
+                groups.append([item])
+        else:
+            groups.append([item])
+
+    result = []
+    for group in groups:
+        if len(group) == 1:
+            result.append(group[0])
+            continue
+        scores = " / ".join(f"{p.class_name.upper()} {p.confidence:.0%}" for p in group)
+        result.append(BreakerConflict(
+            min(p.x1 for p in group), min(p.y1 for p in group),
+            max(p.x2 for p in group), max(p.y2 for p in group),
+            scores, tuple(group),
+        ))
+    return result
+
+
 def panel_weights():
     # Never load a checkpoint from the current working directory of an installed app.
     import os
@@ -108,6 +161,8 @@ def scan_components(
             phrase, label, DISPLAY_NAMES.get(label, phrase), score, *box
         ))
     proposals = _deduplicate_proposals(proposals)
+    if engine == "yolo":
+        proposals = _group_breaker_conflicts(proposals)
     overlay = save_proposal_overlay(image, proposals, output_dir, filename_suffix="component_review")
     return proposals, overlay, detector
 

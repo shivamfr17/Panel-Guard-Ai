@@ -193,3 +193,70 @@ def test_cable_review_shows_eight_labels_and_marks_damage(tmp_path, monkeypatch)
     with Image.open(output) as overlay:
         for i in range(8):
             assert overlay.getpixel((10+i*120, 150)) == DAMAGE
+
+
+def test_yolo_conflict_marks_one_region_and_preserves_candidates(tmp_path, monkeypatch):
+    import json
+    from desktop.services.marked_image import BREAKER_REVIEW
+    from desktop.services.result_presentation import render_component_result_html
+
+    photo = tmp_path / "panel.png"
+    Image.new("RGB", (480, 320), "white").save(photo)
+    original = photo.read_bytes()
+    weights = tmp_path / "model.pt"
+    weights.touch()
+    monkeypatch.setenv("PANEL_GUARD_YOLO_MODEL", str(weights))
+    monkeypatch.setattr(component_pipeline, "run_model", lambda *_: [
+        ["rcbo", 0.41, [54, 30, 221, 282]],
+        ["rcd", 0.72, [50, 30, 220, 280]],
+        ["rcd", 0.48, [51, 30, 223, 282]],
+        ["mcb", 0.55, [245, 30, 355, 280]],
+    ])
+    rows, marked, detector = component_pipeline.scan_components(photo, tmp_path, engine="yolo")
+    assert [r.class_name for r in rows] == ["unknown_component", "mcb"]
+    conflict = rows[0]
+    assert conflict.review_required and conflict.confidence is None
+    assert (conflict.x1, conflict.y1, conflict.x2, conflict.y2) == (50, 30, 221, 282)
+    assert photo.read_bytes() == original
+    with Image.open(marked) as im:
+        assert im.getpixel((50, 155)) == BREAKER_REVIEW
+        assert im.getpixel((54, 155)) == (255, 255, 255)
+    saved = json.loads(json.dumps([row.to_dict() for row in rows]))
+    choices = saved[0]["breaker_candidates"]
+    assert [(c["class_name"], c["confidence"], c["x1"]) for c in choices] == [
+        ("rcd", 0.72, 50), ("rcbo", 0.41, 54)]
+    html = render_component_result_html(rows, marked, detector)
+    assert render_component_result_html(saved, marked, detector) == html
+    assert "Conflicting breaker labels" in html and "RCD 72% / RCBO 41%" in html
+    assert "Review required" in html and "Score 55 / 100" in html
+
+
+def test_breaker_review_requires_pairwise_overlap_and_distinct_types():
+    def item(label, left, score):
+        return component_pipeline.OpenVocabularyProposal(
+            label, label, label, score, left, 0, left + 100, 100)
+
+    # The middle box overlaps both neighbors by 82%, but the outer two
+    # overlap by only 67%. Do not form a chain across separate regions.
+    raw = [item("mcb", 10, 0.93), item("mccb", 0, 0.8), item("rcbo", 20, 0.7),
+           item("fuse", 10, 0.65), item("rcd", 100, 0.6)]
+    scored = component_pipeline._deduplicate_proposals(raw)
+    grouped = component_pipeline._group_breaker_conflicts(scored)
+    assert scored == raw
+    assert grouped[0].breaker_candidates == tuple(raw[:2])
+    assert grouped[1:] == raw[2:]
+    triple = component_pipeline._group_breaker_conflicts(raw[:2] + [item("rcbo", 5, 0.7)])
+    assert len(triple) == 1 and len(triple[0].breaker_candidates) == 3
+
+
+def test_untrained_breaker_cannot_trigger_review(tmp_path, monkeypatch):
+    photo = tmp_path / "panel.png"
+    Image.new("RGB", (240, 240)).save(photo)
+    weights = tmp_path / "model.pt"
+    weights.touch()
+    monkeypatch.setenv("PANEL_GUARD_YOLO_MODEL", str(weights))
+    monkeypatch.setattr(component_pipeline, "_trained_yolo_classes", lambda _: {"rcbo"})
+    monkeypatch.setattr(component_pipeline, "run_model", lambda *_: [
+        ["rcd", 0.91, [20, 20, 200, 200]], ["rcbo", 0.74, [20, 20, 200, 200]]])
+    rows, _, _ = component_pipeline.scan_components(photo, tmp_path, engine="yolo")
+    assert [row.class_name for row in rows] == ["rcbo"]

@@ -66,3 +66,11 @@ python -m scripts.compare_breakers runs/components/panel_components.pt --fetch -
 The RCBO option includes the prior breaker and cable supplement plus 24 additional visually screened, provisionally labeled close-ups from the same source. The training set has 292 labeled photos, 24 backgrounds and 48 layouts. This changes both the training budget and the data, so the comparison cannot isolate the effect of either one. Validation selects the checkpoint. The 46 validation and 46 test photos retain their original assignments.
 
 The last command scores a separate set of 16 breaker photos, four each for MCB, MCCB, RCBO and RCD. These were previously scored against runs 52155275200 and 52230201455. They remain regression checks and must stay outside training and checkpoint selection. The script checks the evaluation manifest digest and rejects reuse by path or content hash. In a populated cache, omit both instances of `--fetch` to repeat the checks offline. Check every prediction manually. Neither these product images nor the cable controls represent a field trial.
+
+## Conflicting breaker labels
+
+Panel YOLO now shows one amber **Check breaker type** region when different MCB, MCCB, RCBO or RCD labels cover almost exactly the same area. The details list each label and its own model score. No combined score is assigned. The saved suggestion uses the existing unknown component category and retains the original candidate boxes and scores in `breaker_candidates`.
+
+This display rule runs after trained-class filtering and same-class suppression. Every pair in a group must have intersection over union of at least 0.80, a conservative heuristic for near-identical boxes. Partial overlaps, other component families and cable defect scans are unaffected. The rule cannot catch a single wrong prediction. Always verify the markings on the original photograph.
+
+The separate breaker replay records `photos_with_conflicts` and per-photo `breaker_conflicts`. It scores all underlying detections before grouping. A correct RCBO and an incorrect RCD on the same target still count as one match and one extra detection. Compare those counts with earlier runs independently of the number of displayed regions.

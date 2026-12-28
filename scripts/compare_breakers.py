@@ -5,7 +5,9 @@ import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from desktop.services.component_pipeline import _deduplicate_proposals
+from desktop.services.component_pipeline import (
+    BreakerConflict, _deduplicate_proposals, _group_breaker_conflicts,
+)
 from scripts.component_pilot import (
     ADDITIONS, BREAKER_CHECK_HASH, RCBO_TRAINING, add_breaker_training, breaker_cases, load_records,
 )
@@ -32,11 +34,15 @@ def evaluate(weights, directory, download=False):
                 totals[event] += 1
                 if event == "tp":
                     hits[label] += 1
+            # Score the original detections. A review box must never hide a false positive.
+            conflicts = [region.to_dict() for region in _group_breaker_conflicts(detections)
+                         if isinstance(region, BreakerConflict)]
             cases.append(dict(sha256=row["sha256"], target=truth.class_name,
                               detections=[(b.class_name,round(b.confidence,4)) for b in detections],
-                              events=events))
+                              events=events, breaker_conflicts=conflicts))
     return dict(weights=report["sha256"], manifest=BREAKER_CHECK_HASH,
-                totals=totals, hits=hits, cases=cases)
+                totals=totals, hits=hits, cases=cases,
+                photos_with_conflicts=sum(bool(c["breaker_conflicts"]) for c in cases))
 
 
 if __name__ == "__main__":
@@ -48,4 +54,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     result = evaluate(args.weights, args.inputs, args.fetch)
     print(result["totals"], result["hits"])
+    print("Photos with conflicting breaker labels", result["photos_with_conflicts"])
     args.out.write_text(json.dumps(result, indent=2)+"\n")

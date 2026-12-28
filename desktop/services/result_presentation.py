@@ -297,6 +297,16 @@ def render_component_result_html(
             "small, hidden, blurred or unfamiliar parts in this photograph.</div>"
         )
     else:
+        def has_conflict(item):
+            return bool(item.get("breaker_candidates") if isinstance(item, dict)
+                        else getattr(item, "breaker_candidates", None))
+
+        if any(has_conflict(item) for item in proposals):
+            body += (
+                "<div class='warning'><b>Conflicting breaker labels</b><br>"
+                "Each amber box marks one region with multiple possible types. "
+                "Check the product markings on the original photo before choosing a type.</div>"
+            )
         body += "<table>"
         for index, item in enumerate(proposals, start=1):
             if isinstance(item, dict):
@@ -320,9 +330,11 @@ def render_component_result_html(
                     coordinate_text = "Not available"
             else:
                 coordinate_text = "Not available"
+            score_cell = ("Review required" if has_conflict(item)
+                          else "Score " + escape(score_text))
             body += (
                 "<tr><td><b>" + f"{index:02d}" + "</b></td><td><b>" + escape(str(name))
-                + "</b></td><td>Score " + escape(score_text)
+                + "</b></td><td>" + score_cell
                 + "</td><td>" + escape(str(phrase)) + "</td><td>Box " + escape(coordinate_text)
                 + "</td></tr>"
             )
