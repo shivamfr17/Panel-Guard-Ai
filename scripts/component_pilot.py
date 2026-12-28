@@ -6,6 +6,7 @@ from hashlib import sha256
 import json
 from pathlib import Path
 import random
+import re
 import shutil
 
 from PIL import Image, ImageOps
@@ -13,11 +14,12 @@ import yaml
 
 from desktop.services.component_catalog import COMPONENT_CLASSES
 from desktop.services.component_detector import validate_model_class_map
-from scripts.fetch_cable_pilot import fetch, MODEL, MODEL_HASH
+from scripts.fetch_cable_pilot import fetch, MIRRORS, MODEL, MODEL_HASH, ROOT
 
 DATA = "sriom1/electrical-panels-dataset"
 REV = "879cb5726bdb10b8ab6351f55c94dcba3de1d74b"
 SPLITS = ("train", "val", "test")
+ADDITIONS = ROOT/"examples/breaker_training.json"
 
 
 def load_records():
@@ -27,7 +29,25 @@ def load_records():
 
 
 def boxes(row):
+    if row["label"] is None:
+        return []
     return [row["box"], *row.get("extra_boxes", [])]
+
+
+def add_breaker_training(records, additions):
+    """Append only training rows. Never reuse the cable pilot or its controls."""
+    reserved = {field for line in (ROOT/"examples/cable_pilot.sha256").read_text().splitlines()
+                for field in line.split()}
+    for row in additions:
+        if row["split"] != "train" or row["label"] not in {"mcb", "rcbo", "mccb", "rcd", None}:
+            raise ValueError("Expected a training-only breaker or cable background")
+        if not re.fullmatch("[0-9a-f]{64}", row["sha256"]):
+            raise ValueError("Invalid training digest")
+        if row["source"] in reserved or row["sha256"] in reserved:
+            raise ValueError("Overlap with reserved cable data")
+    combined = records + additions
+    validate(combined)
+    return combined
 
 
 def validate(records):
@@ -35,13 +55,20 @@ def validate(records):
     digests, paths = set(), set()
     for row in records:
         path = row["source"]
-        if not path.startswith("images/train/") or ".." in path or path in paths:
+        if ".." in path or path in paths:
             raise ValueError(f"Unexpected or repeated input path {path}")
         if row["sha256"] in digests:
             raise ValueError(f"Repeated input {path}")
         digests.add(row["sha256"])
         paths.add(path)
         label = row["label"]
+        if label is None:
+            if (row["split"] != "train" or "box" in row or "extra_boxes" in row
+                    or not re.fullmatch(r"cable/train/good/[0-9]+\.png", path)):
+                raise ValueError("Invalid training background")
+            continue
+        if not path.startswith("images/train/"):
+            raise ValueError(f"Unexpected component source {path}")
         if label not in COMPONENT_CLASSES:
             raise ValueError(f"Unknown component {label}")
         for x, y, right, bottom in boxes(row):
@@ -69,8 +96,12 @@ def prepare(records, root):
     def load(row):
         name = row["sha256"]
         tmp = root/"inputs"/name
-        fetch(tmp, name, [f"https://huggingface.co/datasets/{DATA}/resolve/{rev}/{row['source']}"
-                          for rev in (REV, "main")])
+        if row["label"] is None:
+            urls = [base + row["source"] for base in MIRRORS]
+        else:
+            urls = [f"https://huggingface.co/datasets/{DATA}/resolve/{rev}/{row['source']}"
+                    for rev in (REV, "main")]
+        fetch(tmp, name, urls)
         with Image.open(tmp) as im:
             im = ImageOps.exif_transpose(im).convert("RGBA")
             rgb = Image.new("RGB", im.size, "white")
@@ -79,7 +110,7 @@ def prepare(records, root):
         folder = root/row["split"]
         rgb.save(folder/"images"/(name+".jpg"), quality=95)
         lines = [box_line(row["label"], box) for box in boxes(row)]
-        (folder/"labels"/(name+".txt")).write_text("\n".join(lines)+"\n")
+        (folder/"labels"/(name+".txt")).write_text("".join(line+"\n" for line in lines))
         return sha256(rgb.tobytes()).hexdigest()
 
     with ThreadPoolExecutor(max_workers=5) as pool:
@@ -150,9 +181,19 @@ def desktop_counts(root, weights, trained):
     return tally
 
 
-def run(epochs):
+def run(epochs, with_breakers=False):
     from ultralytics import YOLO
     records = load_records()
+    supplement = None
+    if with_breakers:
+        data = ADDITIONS.read_text(encoding="utf-8").encode()
+        additions = json.loads(data)
+        records = add_breaker_training(records, additions)
+        supplement = dict(manifest=ADDITIONS.name, sha256=sha256(data).hexdigest(),
+                          breaker_photos=Counter(r["label"] for r in additions if r["label"]),
+                          background_photos=sum(r["label"] is None for r in additions),
+                          background_source=MIRRORS[0], use="Noncommercial research only")
+        print("Training supplement", supplement, flush=True)
     groups = validate(records)
     print("Source counts", groups, flush=True)
     out = Path("runs/components").resolve()
@@ -181,6 +222,7 @@ def run(epochs):
         trained_classes=active, all_model_classes=len(COMPONENT_CLASSES),
         checkpoint=weights.name, sha256=sha256(weights.read_bytes()).hexdigest(),
         base_sha256=MODEL_HASH, dataset=DATA, revision=REV,
+        training_supplement=supplement,
         original_photo_counts=groups, additional_training_layouts=48,
         layout_box_counts=layout_counts,
         original_box_counts={s: Counter(r["label"] for r in records if r["split"] == s
@@ -203,4 +245,7 @@ def run(epochs):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--epochs", type=int, default=26)
-    run(parser.parse_args().epochs)
+    parser.add_argument("--with-breakers", action="store_true",
+                        help="Include the noncommercial training-only breaker and cable set")
+    args = parser.parse_args()
+    run(args.epochs, args.with_breakers)

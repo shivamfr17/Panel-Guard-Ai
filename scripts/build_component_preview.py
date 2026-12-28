@@ -86,6 +86,13 @@ information. Research only. Check rights before redistribution.
     manifests = [ROOT/"examples/component_pilot.json"]
     if set(scores) - {r["label"] for r in json.loads(manifests[0].read_text())}:
         manifests.append(ROOT/"examples/component_expansion.json")
+    if report.get("training_supplement"):
+        supplement = ROOT/"examples/breaker_training.json"
+        expected = report["training_supplement"]["sha256"]
+        if sha256(supplement.read_text(encoding="utf-8").encode()).hexdigest() != expected:
+            raise ValueError("Training supplement does not match the model")
+        manifests.append(supplement)
+        guide += "\nIncludes training on MVTec AD cable backgrounds. Noncommercial research only.\n"
     with ZipFile(archive, "w", ZIP_DEFLATED) as bundle:
         if review_path.is_file():
             bundle.write(review_path, review_path.name)

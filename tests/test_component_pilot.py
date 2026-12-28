@@ -102,3 +102,46 @@ def test_layout_labels_follow_the_actual_crop_pixels(tmp_path):
                 point = round(float(x)*picture.width), round(float(y)*picture.height)
                 assert abs(picture.getpixel(point)[0] - colors[label]) <= 2
     assert observed == set(colors)
+
+
+def test_training_supplement_preserves_evaluation_and_controls():
+    from scripts import component_pilot as pilot
+
+    base = pilot.load_records()
+    additions = json.loads(pilot.ADDITIONS.read_text())
+    combined = pilot.add_breaker_training(base, additions)
+    assert [r for r in combined if r["split"] != "train"] == [
+        r for r in base if r["split"] != "train"]
+    counts = validate(combined)
+    assert sum(counts["train"].values()) == 268
+    assert len([r for r in combined if r["label"] is None]) == 24
+    assert all(None not in c for c in counts.values())
+    assert [sum(counts[s].values()) for s in ("val", "test")] == [46, 46]
+    control = next(line for line in (pilot.ROOT/"examples/cable_pilot.sha256").read_text().splitlines()
+                   if "cable/train/good/" in line)
+    digest, source = control.split()
+    background = next(r for r in additions if r["label"] is None)
+    for change in ({"sha256": digest}, {"source": source}, {"split": "test"},
+                   {"box": [0, 0, 1, 1]}, {"source": "cable/train/damaged/000.png"}):
+        with pytest.raises(ValueError):
+            pilot.add_breaker_training(base, [dict(background, **change)])
+
+
+def test_cable_background_has_empty_label_and_never_becomes_a_crop(tmp_path, monkeypatch):
+    from PIL import Image
+    from scripts import component_pilot as pilot
+
+    records = [dict(source=f"images/train/test_{i}.jpg", split=s, sha256=str(i),
+                    box=[0, 0, 1, 1], label="mcb") for i, s in enumerate(pilot.SPLITS)]
+    records.append(dict(source="cable/train/good/001.png", split="train", sha256="3", label=None))
+
+    def stub(path, digest, urls):
+        assert ("mvtec-ad-cable" in urls[0]) == (digest == "3")
+        path.parent.mkdir(exist_ok=True, parents=True)
+        Image.new("RGB", (32, 32), (int(digest)*60, 0, 0)).save(path, format="PNG")
+
+    monkeypatch.setattr(pilot, "fetch", stub)
+    root = tmp_path/"data"
+    pilot.prepare(records, root)
+    assert (root/"train/labels/3.txt").read_bytes() == b""
+    assert pilot.augment_training(root, records, count=1) == {"mcb": 4}
