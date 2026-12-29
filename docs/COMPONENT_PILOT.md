@@ -172,3 +172,60 @@ For a replay, use the Python environment described above and the frozen checkpoi
 python -m scripts.evaluate_cabinet_holdout runs/components/panel_components.pt --fetch --out runs/cabinet-check.json
 python -m pytest tests/test_cabinet_holdout.py
 ```
+
+## Training on rows of adjacent breakers
+
+The row experiment fine-tunes YOLO11n from the frozen [component research checkpoint](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52230201455). It preserves the 51 output indices and evaluates only MCB, MCCB, RCBO and RCD suggestions. The other component classes could regress during this focused training. Keep the specialist private and outside the installed model directory.
+
+The input list contains 130 existing breaker training photos, 24 existing training-only cable backgrounds and 96 generated layouts. Each layout places a mix of individual devices and repeated groups in one to three rows. Every device gets its own bounding box. This produces 1,187 additional training boxes from existing crops. The layouts are synthetic and count as no new real-world photos. None of the seven cabinet photos contributes pixels to training.
+
+The run uses seed 4429, 352-pixel inputs, batch size eight, ten epochs of AdamW and a frozen first ten layers. YOLO selects the checkpoint against the ten breaker photos in the original validation split. Those ten are also part of the 46-image validation review. Neither the test images nor the separate cabinet evaluation select the checkpoint.
+
+Use the same Python environment as the other pilot experiments. Keep the baseline checkpoint and its adjacent provenance JSON together. Start from a new private trial folder. Add `--fetch` only when first preparing missing inputs, subject to the source terms. By default both commands work from the local caches.
+
+```sh
+python -m scripts.train_breaker_rows runs/components/panel_components.pt --out runs/rows
+python -m scripts.evaluate_breaker_rows runs/components/panel_components.pt runs/rows --out runs/rows-comparison.json
+python -m pytest tests/test_breaker_rows.py tests/test_cabinet_holdout.py
+```
+
+The training cache and output folder can contain third-party photos, model data and local paths. Exclude them from version control and installer staging. The cable backgrounds are limited to noncommercial research. Use the separate evaluation report to compare scores without redistributing those files.
+
+### Reading the comparison
+
+The close-up test counts predictions for the four breaker labels only. Photos of other equipment act as negatives for these four labels. A wrong breaker type counts as both an extra detection and a miss. Original files and prepared JPEGs cover the same subjects, so keep their results separate. The cabinet comparison retains the original three-class scope, four negative views, fixed grid and overlap rule. It uses the previously recorded baseline. This is a regression check after the earlier evaluation.
+
+### Including the other component classes
+
+The [four-class run](breaker_rows_results.json) improved the prepared component set from seven to nine matched breaker targets out of ten. It also produced 12 extra breaker boxes, compared with four before. Eight of 36 non-breaker test photos received a breaker suggestion. On the separate 16-photo set, the specialist matched seven with eight extras. The frozen model matched eight with four extras. Both installed MCCBs matched during the single scan, but none of the 36 devices on the two crowded panels matched. Tiling the specialist added eight extra target-class boxes.
+
+A second experiment starts again from the same frozen checkpoint. It includes the 162 original training photos of the other 16 component classes to test whether that reduces confusion with other equipment. It uses the same 96 layouts and 24 backgrounds, with 292 real component training photos in total. Checkpoint selection uses all 46 original validation photos in this variant, so the two training curves cover different populations. Compare the models on the same regression sets. The 20-class results are under `all_components` in the comparison report.
+
+```sh
+python -m scripts.train_breaker_rows runs/components/panel_components.pt --with-components --out runs/rows-mixed
+python -m scripts.evaluate_breaker_rows runs/components/panel_components.pt runs/rows-mixed --out runs/rows-mixed-comparison.json
+```
+
+The [20-class comparison](breaker_mixed_results.json) uses the epoch 4 validation checkpoint. All 96 synthetic images and labels were byte-identical between the two training runs. Counting breaker suggestions on other equipment, the mixed model alerted on zero of the 36 prepared non-breaker test photos. The four-class version alerted on eight. This improvement did not carry over to the separate 16-breaker set.
+
+| Evaluation at 0.35 confidence | Frozen pilot matches / extras | Mixed model matches / extras |
+| --- | ---: | ---: |
+| 46 prepared test photos, all classes | 25 / 13 | 28 / 18 |
+| Original files for the same 46 | 27 / 12 | 29 / 19 |
+| 16 additional breakers, all classes | 8 / 4 | 5 / 9 |
+| Original files for the same 16 | 8 / 5 | 5 / 8 |
+| 38 installed devices, single scan, three classes | 1 / 1 | 1 / 1 |
+| 38 installed devices, with tiles, three classes | 1 / 2 | 1 / 2 |
+| 48 cable controls, all classes | 0 / 0 | 0 / 0 |
+
+### Validation threshold check
+
+Both 20-class models are compared on the same 46 prepared validation photos. For each model, choose the confidence cutoff with the highest micro F1 from 0.35 through 0.80 in increments of 0.05. Ties favour more matches and then a lower cutoff. Freeze both choices before scoring the evaluation images. The sweep filters saved predictions for each photo, which avoids running the model ten times. The original regression sets have already been examined, so this check does not estimate independent field accuracy.
+
+```sh
+python -m scripts.calibrate_breaker_rows runs/components/panel_components.pt runs/rows-mixed --out runs/thresholds.json
+```
+
+The [confidence sweep](breaker_thresholds.json) chose 0.60 for the frozen checkpoint and retained 0.35 for the mixed model. With the higher cutoff, the frozen model produced six extra boxes instead of 13 on the 46 prepared test photos but lost five matches (25 down to 20). On the 16 additional breaker photos it produced one extra box instead of four and lost two matches (eight down to six). The installed-device results stayed at one of 38. A higher confidence cutoff alone cannot recover missing boxes.
+
+**Decision.** Retain the existing default installation and do not promote either experiment. The next training dataset should include separately labeled real rows of adjacent devices, with single-pole breakers and RCBO markings visible. Keep entire cabinets, including related crops and camera angles, in one split. Reserve new cabinets for an independent final check. The current cabinet photos remain evaluation-only.
