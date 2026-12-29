@@ -140,6 +140,25 @@ def parse_label_text(text: str, class_count: int, label_path: Path) -> list[int]
     return classes
 
 
+def per_class_ap50(result: Any, class_names: list[str]) -> dict[str, float]:
+    box_metrics = getattr(result, "box", None)
+    ap50 = getattr(box_metrics, "ap50", None)
+    class_ids = getattr(box_metrics, "ap_class_index", None)
+    if ap50 is None:
+        return {}
+    values = ap50.tolist() if hasattr(ap50, "tolist") else ap50
+    if isinstance(values, (int, float)):
+        values = [values]
+    ids = class_ids.tolist() if hasattr(class_ids, "tolist") else class_ids
+    if ids is None:
+        ids = range(len(values))
+    return {
+        class_names[int(class_id)]: float(value)
+        for class_id, value in zip(ids, values)
+        if 0 <= int(class_id) < len(class_names)
+    }
+
+
 def _find_layout(root: Path) -> tuple[Path, Path, Path]:
     for images in root.rglob("images"):
         if not images.is_dir() or not all((images / split).is_dir() for split in SPLITS.values()):
@@ -335,22 +354,6 @@ def main() -> int:
                 continue
         return values
 
-    def per_class_ap50(result: Any) -> dict[str, float]:
-        box_metrics = getattr(result, "box", None)
-        ap50 = getattr(box_metrics, "ap50", None)
-        class_ids = getattr(box_metrics, "ap_class_index", None)
-        if ap50 is None:
-            return {}
-        values = ap50.tolist() if hasattr(ap50, "tolist") else list(ap50)
-        ids = class_ids.tolist() if hasattr(class_ids, "tolist") else class_ids
-        if ids is None:
-            ids = range(len(values))
-        return {
-            audit["class_names"][int(class_id)]: float(value)
-            for class_id, value in zip(ids, values)
-            if 0 <= int(class_id) < len(audit["class_names"])
-        }
-
     report = {
         **audit,
         "base_checkpoint_sha256": sha256_file(base_checkpoint),
@@ -362,9 +365,9 @@ def main() -> int:
         "batch_size": args.batch,
         "device": args.device,
         "validation_metrics": metric_values(validation),
-        "validation_ap50_by_class": per_class_ap50(validation),
+        "validation_ap50_by_class": per_class_ap50(validation, audit["class_names"]),
         "held_out_test_metrics": metric_values(test),
-        "held_out_test_ap50_by_class": per_class_ap50(test),
+        "held_out_test_ap50_by_class": per_class_ap50(test, audit["class_names"]),
         "limitations": [
             "The source contains one desktop-computer wiring setup, not electrical cabinets or distribution panels.",
             "Its supplied test split is not an independent cabinet or site evaluation.",

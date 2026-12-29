@@ -2,6 +2,13 @@ name: Public wiring-fault YOLO research pilot
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - research/cc-by-wiring-fault-pilot
+    paths:
+      - "scripts/train_public_wiring_faults.py"
+      - "tests/test_public_wiring_fault_pilot.py"
+      - ".github/workflows/public-wiring-fault-pilot.yml"
 
 permissions:
   contents: read

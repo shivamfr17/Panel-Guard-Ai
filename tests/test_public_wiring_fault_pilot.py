@@ -3,8 +3,14 @@ import tempfile
 import unittest
 import zipfile
 from pathlib import Path
+from types import SimpleNamespace
 
-from scripts.train_public_wiring_faults import extract_archive, ordered_names, parse_label_text
+from scripts.train_public_wiring_faults import (
+    extract_archive,
+    ordered_names,
+    parse_label_text,
+    per_class_ap50,
+)
 
 
 class PublicWiringFaultPilotTests(unittest.TestCase):
@@ -23,6 +29,12 @@ class PublicWiringFaultPilotTests(unittest.TestCase):
             parse_label_text("2 0.5 0.5 0.2 0.4\n", 2, Path("label.txt"))
         with self.assertRaisesRegex(ValueError, "bounds"):
             parse_label_text("0 0.1 0.5 0.4 0.2\n", 2, Path("label.txt"))
+
+    def test_maps_per_class_metrics_to_source_class_order(self):
+        metrics = SimpleNamespace(
+            box=SimpleNamespace(ap50=[0.6, 0.8], ap_class_index=[1, 0])
+        )
+        self.assertEqual(per_class_ap50(metrics, ["wire", "plug"]), {"plug": 0.6, "wire": 0.8})
 
     def test_rejects_archive_path_traversal(self):
         with tempfile.TemporaryDirectory() as temporary:
