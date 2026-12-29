@@ -90,6 +90,7 @@ test("lists only installer assets from the latest dated stable project release",
     release("v1.1.0", "2026-01-02T00:00:00Z", [
       asset("PanelGuardAI-Setup-1.1.0.exe", "https://github.com/shivamfr17/Panel-Guard-Ai/releases/download/v1.1.0/PanelGuardAI-Setup-1.1.0.exe"),
       asset("PanelGuardAI-Setup-1.1.0-1.bin", "https://github.com/shivamfr17/Panel-Guard-Ai/releases/download/v1.1.0/PanelGuardAI-Setup-1.1.0-1.bin"),
+      asset("PanelGuardAI-Setup-1.1.0.exe.sha256", "https://github.com/shivamfr17/Panel-Guard-Ai/releases/download/v1.1.0/PanelGuardAI-Setup-1.1.0.exe.sha256"),
       asset("app-release.apk", "https://github.com/shivamfr17/Panel-Guard-Ai/releases/download/v1.1.0/app-release.apk"),
       asset("PanelGuardAI-Setup-other.exe", "https://github.com/other/project/releases/download/v1.1.0/PanelGuardAI-Setup-other.exe"),
       asset("PanelGuardAI-Setup-remote.exe", "https://example.com/PanelGuardAI-Setup-remote.exe"),
@@ -100,7 +101,7 @@ test("lists only installer assets from the latest dated stable project release",
   assert.match(result.status.textContent, /Latest public release: v1\.1\.0/);
   assert.deepEqual(
     linksUnder(result.details).map((link) => link.textContent),
-    ["PanelGuardAI-Setup-1.1.0.exe", "PanelGuardAI-Setup-1.1.0-1.bin"],
+    ["PanelGuardAI-Setup-1.1.0.exe", "PanelGuardAI-Setup-1.1.0-1.bin", "PanelGuardAI-Setup-1.1.0.exe.sha256"],
   );
   assert.equal(result.details.hidden, false);
 });
@@ -125,4 +126,75 @@ test("reports a failed Releases API response without rendering downloads", async
   assert.equal(result.status.dataset.state, "error");
   assert.match(result.status.textContent, /Could not check GitHub Releases/);
   assert.equal(result.details.hidden, true);
+});
+
+function windowsRelease(version, day, disks = [1]) {
+  const tag = "v" + version;
+  const prefix = "PanelGuardAI-Setup-" + version;
+  const url = "https://github.com/shivamfr17/Panel-Guard-Ai/releases/download/" + tag + "/";
+  const names = [prefix + ".exe.sha256", ...disks.map(n => prefix + "-" + n + ".bin"), prefix + ".exe"];
+  return release(tag, day, names.map(name => asset(name, url + name)));
+}
+
+test("keeps older versions separate, newest first, and sorts numbered disks numerically", async () => {
+  const older = windowsRelease("1.0.0", "2026-01-01");
+  const newer = windowsRelease("1.1.0", "2026-01-02", [10, 4, 2, 3, 1, 5, 6, 9, 7, 8]);
+  const { details } = await renderReleases([older, newer]);
+  assert.equal(details.children.length, 2);
+  const [first, second] = details.children;
+  assert.equal(first.tagName, "details");
+  assert.equal(first.open, true);
+  assert.equal(second.open, false);
+  assert.match(first.children[0].textContent, /v1\.1\.0.*12 files.*12\.0 KiB/);
+  assert.match(second.children[0].textContent, /v1\.0\.0/);
+  const links = linksUnder(first);
+  assert.equal(links.length, 12);
+  assert.ok(links.every(link => link.href.includes("/v1.1.0/")));
+  assert.match(links[2].textContent, /-2\.bin$/);
+  assert.match(links[10].textContent, /-10\.bin$/);
+  assert.match(links[11].textContent, /\.exe\.sha256$/);
+});
+
+test("latest release with a missing disk does not hide a previous installer", async () => {
+  const { status, details } = await renderReleases([
+    windowsRelease("2.0.0", "2026-01-02", [1, 3]),
+    windowsRelease("1.0.0", "2026-01-01"),
+  ]);
+  assert.match(status.textContent, /v2\.0\.0.*missing.*Earlier versions/);
+  assert.equal(details.children.length, 1);
+  assert.equal(details.children[0].open, true);
+  assert.equal(linksUnder(details).length, 3);
+  assert.ok(linksUnder(details).every(link => link.href.includes("/v1.0.0/")));
+});
+
+test("never offers orphaned parts, missing checksums, duplicate or empty assets", async () => {
+  for (const change of [
+    files => files.pop(), files => files.shift(), files => files.splice(1, 1),
+    files => files.push(files[1]), files => { files[1].size = 0; },
+    files => { files[1].state = "starter"; },
+  ]) {
+    const entry = windowsRelease("1.0.0", "2026-01-01");
+    change(entry.assets);
+    const { status, details } = await renderReleases([entry]);
+    assert.match(status.textContent, /missing or inconsistent/);
+    assert.equal(details.hidden, true);
+    assert.equal(linksUnder(details).length, 0);
+  }
+});
+
+test("validates tag, project, filename and HTTPS route for the advertised executable", async () => {
+  for (const change of [
+    url => url.replace("v1.0.0", "v2.0.0"),
+    url => url.replace("https:", "http:"),
+    url => url.replace("shivamfr17", "other"),
+    url => url.replace(".exe", ".zip"),
+    url => url + "?target=other",
+    url => url.replace(".exe", "%2Ffile.exe"),
+  ]) {
+    const entry = windowsRelease("1.0.0", "2026-01-01");
+    const exe = entry.assets.at(-1);
+    exe.browser_download_url = change(exe.browser_download_url);
+    const { details } = await renderReleases([entry]);
+    assert.equal(linksUnder(details).length, 0);
+  }
 });

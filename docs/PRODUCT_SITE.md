@@ -2,9 +2,11 @@
 
 The static website is in `site/`. It is independent of the browser-only interface mock in `preview/`. The deployment workflow publishes the `site/` directory to GitHub Pages when it changes on `main`; the repository's Pages source must be set to **GitHub Actions**. The expected project-site URL is `https://shivamfr17.github.io/Panel-Guard-Ai/` after Pages is enabled and a deployment succeeds.
 
-The download panel checks the public GitHub Releases API for the latest published release. If no release exists, it says so and does not present an Actions artifact as a stable download. Release asset links are built only from attached GitHub release assets. The page does not accept uploads, require an account, or send inspection data anywhere.
+The download panel checks the public GitHub Releases API for the 100 most recent release entries. It sorts stable releases by publication date and shows each Windows version separately. If the newest entry lacks installer files, it identifies the problem and keeps older eligible downloads available. If no release exists, it says so and does not present an Actions artifact as a stable download. Release asset links are built only from attached GitHub release assets. The page does not accept uploads, require an account, or send inspection data anywhere.
 
-The site validates release dates and only renders installer links whose HTTPS URLs point to this repository's release-download route. Run the dependency-free website checks with `node --test tests/test_product_site.cjs`; the quality workflow runs them on Linux and Windows.
+The site checks the release tag and asset filename against this repository’s HTTPS download links. It expects the current disk-spanning layout with one setup executable, its matching checksum, and consecutive numbered parts beginning at 1. File listings alone cannot detect an omitted final part. Before publishing, compare the uploaded set with the original build output and test the installer. The checksum file covers the executable only.
+
+Run the dependency-free website checks with `node --test tests/test_product_site.cjs`; the quality workflow runs them on Linux and Windows.
 
 ## Publishing an installer
 

@@ -32,7 +32,8 @@ a {
   text-underline-offset: 3px;
 }
 
-a:focus-visible {
+a:focus-visible,
+summary:focus-visible {
   outline: 3px solid #78a9dc;
   outline-offset: 3px;
   border-radius: 3px;
@@ -307,16 +308,31 @@ h2 {
   margin-top: 14px;
 }
 
-.release-title {
-  margin-bottom: 9px;
+.release-version + .release-version {
+  margin-top: 10px;
+}
+
+.release-version summary {
+  cursor: pointer;
+  padding: 12px;
+  border-radius: 6px;
+  background: #edf4fb;
+  font-weight: 650;
+  overflow-wrap: anywhere;
   color: var(--navy);
   font-size: 15px;
+}
+
+.release-status,
+.asset-list a {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .asset-list {
   display: grid;
   gap: 8px;
-  margin: 0;
+  margin: 8px 0 0;
   padding: 0;
   list-style: none;
 }
