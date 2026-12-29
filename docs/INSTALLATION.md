@@ -11,6 +11,8 @@
 
 The build includes Qt, Python, Tesseract with English language data and both local models. See [AI startup checks](AI_MODEL_SETUP.md).
 
+Select **Start** as soon as the welcome window appears. Import photos or open saved inspections while the checks run. The status bar shows progress. OCR, Grounding DINO and Qwen become available individually as their checks pass. Check **Settings** for failures or use **Refresh system check** after the current check finishes. If a phone was paired early, reload its page or reconnect to see newly available scan modes.
+
 ### Update an installed copy
 
 Install a build that includes **Settings → Check for updates** once. Older builds need that initial upgrade. In the Windows app:

@@ -964,10 +964,45 @@ class HardwareDiagnosticsPage(QWidget):
 
     def refresh(self) -> None:
         if (
-            (self._worker is not None and self._worker.isRunning())
+            self._worker is not None
             or (self._backup_restore_worker is not None and self._backup_restore_worker.isRunning())
         ):
             return
+        self._show_checking()
+        worker = TaskWorker(
+            lambda: (get_hardware_report(), run_ai_runtime_checks(self.engine_checked.emit)), self
+        )
+        self._worker = worker
+        worker.succeeded.connect(self._show_report)
+        worker.failed.connect(self._show_failure)
+        worker.finished.connect(self._finish_refresh)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def follow_startup(self, scan):
+        """Take ownership before the bootstrap deletes the welcome dialog."""
+        scan.setParent(self)
+        self._startup = scan
+        self._worker = scan.worker
+        self._show_checking()
+        scan.progress.connect(self.engine_checked)
+        scan.completed.connect(self._startup_finished)
+        for check in scan.results:
+            self.engine_checked.emit(check)
+        if scan.worker is None:
+            self._startup_finished()
+
+    @Slot()
+    def _startup_finished(self):
+        scan, self._startup = self._startup, None
+        if scan.report is not None:
+            self._show_report(scan.report)
+        else:
+            self._show_failure(scan.error or "The system check did not complete.")
+        self._finish_refresh()
+        scan.deleteLater()
+
+    def _show_checking(self):
         self.refresh_button.setEnabled(False)
         self.backup_button.setEnabled(False)
         self.restore_button.setEnabled(False)
@@ -981,15 +1016,6 @@ class HardwareDiagnosticsPage(QWidget):
         self.details.setPlainText(
             "Checking CPU, memory, graphics adapter, Tesseract and required AI runtimes…"
         )
-        worker = TaskWorker(
-            lambda: (get_hardware_report(), run_ai_runtime_checks(self.engine_checked.emit)), self
-        )
-        self._worker = worker
-        worker.succeeded.connect(self._show_report)
-        worker.failed.connect(self._show_failure)
-        worker.finished.connect(self._finish_refresh)
-        worker.finished.connect(worker.deleteLater)
-        worker.start()
 
     @Slot(object)
     def _show_report(self, result) -> None:
@@ -5027,8 +5053,6 @@ class MainWindow(QMainWindow):
 
         self._application = QApplication.instance()
         self._wheel_zoom_guard = PreventControlWheelZoom(self)
-        if self._application is not None:
-            self._application.installEventFilter(self._wheel_zoom_guard)
 
         root = QWidget()
         root.setObjectName("root")
@@ -5226,8 +5250,16 @@ class MainWindow(QMainWindow):
         self.navigate_to(0, record_history=False)
         if startup_report is None:
             self.hardware_page.refresh()
-        else:
+        elif isinstance(startup_report, tuple):
             self.hardware_page._show_report(startup_report)
+        else:
+            self.telemetry_engine.setText("ENGINE  ·  CHECKING")
+            self.new_inspection_page._update_photo_state()
+            self.hardware_page.follow_startup(startup_report)
+
+        # Avoid routing widget construction and reparenting through Python.
+        if self._application is not None:
+            self._application.installEventFilter(self._wheel_zoom_guard)
 
     def _open_tool(self, key):
         self.navigate_to(1)
@@ -5357,6 +5389,13 @@ class MainWindow(QMainWindow):
                         if workspace._blueprint_sections[key] is page), "PROCESSING")
         self.topbar_title.setText("WORKSPACE  /  INSPECTION  /  " + feature)
 
+    def _refresh_runtime_controls(self):
+        page = self.new_inspection_page
+        if page._mobile_receiver is not None:
+            page._mobile_receiver.scan_modes = tuple(page._phone_scan_modes())
+        if page._worker is None:
+            page._update_photo_state()
+
     @Slot(object)
     def _engine_checked(self, check):
         page = self.new_inspection_page
@@ -5364,16 +5403,14 @@ class MainWindow(QMainWindow):
             page.runtime_available.add(check.name)
         else:
             page.runtime_available.discard(check.name)
-        if page._worker is None:
-            page._update_photo_state()
+        self._refresh_runtime_controls()
         self.telemetry_engine.setText(f"ENGINE  ·  {len(page.runtime_available)}/4 READY · CHECKING")
 
     def _diagnostics_failed(self, message):
         self.telemetry_engine.setText("ENGINE  ·  CHECK FAILED")
         self.telemetry_engine.setToolTip(message)
         self.new_inspection_page.runtime_available = set()
-        if self.new_inspection_page._worker is None:
-            self.new_inspection_page._update_photo_state()
+        self._refresh_runtime_controls()
 
     def _update_telemetry(self, report, checks) -> None:
         required = {"OpenCV", "Tesseract OCR", "Grounding DINO", "Qwen3-VL 2B"}
@@ -5382,8 +5419,7 @@ class MainWindow(QMainWindow):
         self.telemetry_engine.setText("ENGINE  ·  SETUP READY" if setup_ready else "ENGINE  ·  SETUP REQUIRED")
         self.telemetry_engine.setToolTip("Startup checks verify local inference. They cannot certify electrical safety.")
         self.new_inspection_page.runtime_available = available
-        if self.new_inspection_page._worker is None:
-            self.new_inspection_page._update_photo_state()
+        self._refresh_runtime_controls()
         missing = sorted(required - available)
         if missing:
             self.telemetry_engine.setToolTip("Open Settings to check " + ", ".join(missing))

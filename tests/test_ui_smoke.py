@@ -1195,7 +1195,109 @@ def test_saved_comparison_preserves_unchanged_review(monkeypatch, qapp, tmp_path
         page.close()
 
 
-def test_startup_checks_before_home_and_reuses_results(monkeypatch, qapp):
+
+@pytest.mark.parametrize("outcome", ["success", "failure", "finished_before_attach"])
+def test_open_workspace_during_one_required_scan(monkeypatch, qapp, outcome):
+    from threading import Event
+    from types import SimpleNamespace
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui, startup
+    from desktop.services.hardware_info import HardwareReport
+    from desktop.services.runtime_check import RuntimeCheck
+
+    release = Event()
+    calls = []
+    hardware = HardwareReport("Windows", "AMD64", 16, 8, ["Example GPU"], "Dedicated", True, True, "CPU", [])
+
+    def run(callback):
+        calls.append(1)
+        results = []
+        for name in startup.StartupDialog.names[1:]:
+            if name == "Grounding DINO":
+                if not release.wait(15):
+                    raise RuntimeError("Test timed out")
+                if outcome == "failure":
+                    raise RuntimeError("Model check interrupted")
+            item = RuntimeCheck(name, True, True, "READY", [])
+            results.append(item)
+            callback(item)
+        return results
+
+    def until(predicate):
+        for _ in range(500):
+            if predicate():
+                return
+            QTest.qWait(10)
+        pytest.fail("Missing startup notification")
+
+    monkeypatch.setattr(startup, "get_hardware_report", lambda: hardware)
+    monkeypatch.setattr(startup, "run_ai_runtime_checks", run)
+    monkeypatch.setattr(ui, "initialize_database", lambda: None)
+    monkeypatch.setattr(ui, "list_inspections", lambda limit=100: [])
+    monkeypatch.setattr(ui, "run_ai_runtime_checks", lambda *a: pytest.fail("Duplicate scan"))
+    welcome = startup.StartupDialog()
+    window = None
+    try:
+        welcome.show()
+        until(lambda: len(welcome.scan.results) == 2)
+        assert welcome.start.isEnabled() and welcome.worker.isRunning()
+        welcome.start.click()
+        session = welcome.report
+        assert session is welcome.scan
+        if outcome == "finished_before_attach":
+            release.set()
+            until(lambda: session.worker is None)
+        window = ui.MainWindow(startup_report=session)
+        welcome.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        window.show()
+        window.navigate_to(1)
+        page = window.new_inspection_page
+        diagnostics = window.hardware_page
+        if outcome != "finished_before_attach":
+            assert not diagnostics.refresh_button.isEnabled()
+            assert not diagnostics.restore_button.isEnabled()
+            diagnostics.refresh()
+            assert page.runtime_available == {"OpenCV", "Tesseract OCR"}
+            assert "grounding" not in page._phone_scan_modes()
+            assert "CHECKING" in window.telemetry_engine.text()
+            page._mobile_receiver = SimpleNamespace(scan_modes=tuple(page._phone_scan_modes()))
+        release.set()
+        until(lambda: diagnostics._worker is None)
+        assert diagnostics.refresh_button.isEnabled() and diagnostics.restore_button.isEnabled()
+        assert calls == [1]
+        if outcome == "failure":
+            assert not page.runtime_available
+            assert "CHECK FAILED" in window.telemetry_engine.text()
+            assert "Model check interrupted" in diagnostics.details.toPlainText()
+            assert "ocr" not in page._mobile_receiver.scan_modes
+        else:
+            assert page.runtime_available == set(startup.StartupDialog.names[1:])
+            assert "SETUP READY" in window.telemetry_engine.text()
+            if outcome == "success":
+                assert "grounding" in page._mobile_receiver.scan_modes
+    finally:
+        release.set()
+        if window is not None:
+            window.new_inspection_page._mobile_receiver = None
+            until(lambda: window.hardware_page._worker is None)
+            window.close()
+        else:
+            until(lambda: welcome.worker is None)
+            welcome.close()
+
+
+def test_importing_ocr_service_does_not_load_ocr_stack():
+    import subprocess
+    import sys
+
+    subprocess.run([sys.executable, "-c",
+                    "import sys; from desktop.app import startup; "
+                    "assert 'pytesseract' not in sys.modules"], check=True, timeout=60)
+
+
+def test_startup_can_finish_at_welcome_and_reuse_results(monkeypatch, qapp):
     from PySide6.QtTest import QTest
     from desktop.app import main_window as ui, startup
     from desktop.services import hardware_info
@@ -1226,7 +1328,8 @@ def test_startup_checks_before_home_and_reuses_results(monkeypatch, qapp):
     for attempt in range(2):
         if attempt:
             dialog.retry.click()
-        assert not dialog.start.isEnabled()
+        assert dialog.start.isEnabled()
+        assert not dialog.retry.isEnabled()
         for _ in range(200):
             if dialog.worker is None:
                 break
