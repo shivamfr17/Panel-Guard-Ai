@@ -23,7 +23,7 @@ temporary receiver to the public internet.
 ## Processing and synchronization
 
 Photos are uploaded over local HTTP, validated and copied into the inspection.
-The Windows app advertises available scans at pairing time. Reconnect after changing the installed models or finishing startup diagnostics.
+The Windows app advertises available scans at pairing time. The QR browser checks again during startup and when you return to the page. Tap **Refresh scans** to update the list without losing selected photos. If a detector becomes unavailable, choose a scan again. Reconnect the Android app after changing models or finishing diagnostics.
 
 - **Read labels (OCR)** uses Tesseract.
 - **Components · Grounding DINO** returns general visual suggestions for review.

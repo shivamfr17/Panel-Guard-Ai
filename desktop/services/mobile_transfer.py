@@ -53,7 +53,9 @@ p{color:#bac8d0;line-height:1.55;margin:0 0 20px}
 #photos{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 #photos:focus-visible + #pick-photos{outline:3px solid #8bd5e8;outline-offset:3px}
 #scan-mode{display:block;width:100%;margin:6px 0 0;min-height:48px;padding:10px;border:1px solid #6d8797;border-radius:9px;background:#14212b;color:#fff;font:inherit}
-#scan-help{margin:8px 0 18px;color:#c3d7e2}
+#scan-help{display:block;margin:8px 0 18px;color:#c3d7e2}
+.scan-heading{display:flex;align-items:center;justify-content:space-between}
+#refresh-modes{width:auto;margin:0;min-height:44px;padding:8px;background:transparent;color:#8bd5e8}
 #file-list{margin:14px 0 0;padding:0;list-style:none}
 #file-list li{display:flex;justify-content:space-between;gap:12px;padding:9px 11px;margin-top:7px;border-radius:8px;background:#1c2933;color:#e8f0f3;font-size:.88rem;overflow-wrap:anywhere}
 #file-list .size{flex:none;color:#91a8b4}
@@ -92,9 +94,10 @@ body{grid-template-columns:minmax(0,1fr)}
 <section id="upload-view">
 <h1>Scan a panel photo</h1>
 <p>Take a photo or choose one from your gallery. The PC scans it and sends the results here.</p>
-<label for="scan-mode">Scan on PC</label>
+<div class="scan-heading"><label for="scan-mode">Scan on PC</label>
+<button id="refresh-modes" type="button">Refresh scans</button></div>
 <select id="scan-mode" aria-describedby="scan-help"><!--SCAN_OPTIONS--></select>
-<small id="scan-help"></small>
+<small id="scan-help" role="status"></small>
 <div class="sources">
 <input id="camera" type="file" accept="image/*" capture="environment" hidden>
 <button id="take" class="picker" type="button">
@@ -139,11 +142,64 @@ function explainScan() {
   };
   const missing = mode.querySelector('option[value="defects"]:disabled');
   document.getElementById("scan-help").textContent =
-    (notes[mode.value] || "No scan engines available. Reconnect after checking PC Settings.") +
+    (notes[mode.value] || (mode.querySelector("option:enabled")
+      ? "Choose a scan to continue."
+      : "No scans ready. Refresh scans after the PC finishes checking tools.")) +
     (missing && mode.value ? " Cable scanning needs a separate model on the PC." : "");
 }
-mode.onchange = explainScan;
-explainScan();
+const refreshModes = document.getElementById("refresh-modes");
+const labels = Array.from(mode.options, option => option.textContent.replace(/ [(]unavailable[)]$/, ""));
+let needsChoice = false;
+mode.onchange = () => {
+  needsChoice = false;
+  button.disabled = !selected.length || !mode.value;
+  explainScan();
+};
+function applyModes(available) {
+  const previous = mode.value;
+  if (previous && !available.includes(previous)) needsChoice = true;
+  for (const [i, option] of Array.from(mode.options).entries()) {
+    const disabled = !available.includes(option.value);
+    if (option.disabled !== disabled) {
+      option.disabled = disabled;
+      option.textContent = labels[i] + (disabled ? " (unavailable)" : "");
+    }
+  }
+  // Never silently replace an explicitly selected detector with another.
+  const first = mode.querySelector("option:enabled");
+  mode.value = needsChoice || !first ? "" : previous || first.value;
+  button.disabled = !selected.length || !mode.value;
+  explainScan();
+}
+async function checkModes(manual = false) {
+  if (refreshModes.disabled || mode.disabled || document.hidden) return;
+  refreshModes.disabled = true;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch("/v1/health", {
+      headers: {"X-Panel-Token": token}, signal: controller.signal, cache: "no-store"
+    });
+    if (!response.ok) throw new Error();
+    const data = await response.json();
+    if (!Array.isArray(data.scan_modes)) throw new Error();
+    if (!mode.disabled) {
+      applyModes(data.scan_modes);
+      if (manual) document.getElementById("scan-help").textContent =
+        "Scans refreshed. " + document.getElementById("scan-help").textContent;
+    }
+  } catch {
+    if (manual) document.getElementById("scan-help").textContent =
+      "Cannot reach the PC. Check Wi-Fi and the QR session, then refresh scans.";
+  } finally {
+    clearTimeout(timeout);
+    refreshModes.disabled = false;
+  }
+}
+refreshModes.onclick = () => checkModes(true);
+document.addEventListener("visibilitychange", () => checkModes());
+// Cover startup checks without permanently polling the local network.
+for (const delay of [2000, 5000, 10000, 20000, 40000]) setTimeout(() => checkModes(), delay);
 const recent = document.getElementById("recent");
 const more = document.getElementById("more");
 function showResults(show) {
@@ -159,6 +215,7 @@ more.onclick = () => {
   showResults(false);
 };
 let selected = [];
+explainScan();
 take.addEventListener("click", () => { camera.value = ""; camera.click(); });
 camera.addEventListener("change", () => selectFiles(camera.files));
 const maxBytes = 40 * 1024 * 1024;
@@ -598,7 +655,7 @@ class MobileTransferServer:
                 try:
                     mode = self.headers.get("X-Panel-Scan", "ocr")
                     if mode not in owner.scan_modes:
-                        raise ValueError("This scan is unavailable on the PC. Check Settings and reconnect.")
+                        raise ValueError("This scan is unavailable on the PC. Refresh scans or reconnect.")
                     length = int(self.headers.get("Content-Length", "0"))
                     if length <= 0:
                         raise ValueError("The selected file is empty.")

@@ -312,3 +312,77 @@ def test_breaker_conflict_returns_review_label_without_combined_score(tmp_path):
     assert server.scan_mode(image) is None
     server.publish_detections(image, [], image, "Other detector")
     assert server._jobs[job] == result
+
+
+def test_browser_refreshes_scans_without_losing_photos_or_switching_detectors(tmp_path):
+    import shutil
+    import subprocess
+
+    import pytest
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is needed to execute the phone page script")
+    receiver = mobile_transfer.MobileTransferServer(
+        "inspection", tmp_path, scan_modes=(), bind_host="127.0.0.1", advertise_host="127.0.0.1",
+    )
+    try:
+        url = receiver.start()
+        with urllib.request.urlopen(url, timeout=5) as response:
+            page = response.read().decode()
+        assert 'id="refresh-modes"' in page
+        script = page.split("<script>", 1)[1].split("</script>", 1)[0]
+        receiver.scan_modes = ("ocr", "yolo")
+        # Run the served script against the live receiver, with only the DOM
+        # and timer scheduler stubbed. No photo should leave the page.
+        harness = r"""
+(function () {
+const assert = require("node:assert/strict");
+const location = new URL(process.argv[2]);
+const nodes = new Map();
+const document = {
+  addEventListener() {},
+  getElementById(id) {
+    if (!nodes.has(id)) nodes.set(id, {addEventListener() {}});
+    return nodes.get(id);
+  }
+};
+const select = document.getElementById("scan-mode");
+select.options = ["ocr", "yolo", "defects"].map(value =>
+  ({value, textContent: value + " (unavailable)", disabled: true}));
+select.value = "";
+select.querySelector = selector => selector === "option:enabled"
+  ? select.options.find(o => !o.disabled) : select.options[2];
+const timers = [];
+const setTimeout = (fn, delay) => timers.push({fn, delay});
+const clearTimeout = () => {};
+const fetch = (path, init) => globalThis.fetch(new URL(path, location), init);
+"""
+        checks = r"""
+(async () => {
+  const photo = {name:"cabinet.jpg"};
+  selected = [photo];
+  await timers[0].fn();
+  assert.equal(mode.value, "ocr");
+  assert.equal(button.disabled, false);
+  assert.equal(mode.options[1].textContent, "yolo");
+  mode.value = "yolo";
+  mode.onchange();
+  await refreshModes.onclick();
+  assert.equal(mode.value, "yolo");
+  applyModes(["ocr"]);
+  assert.equal(button.disabled, true);
+  assert.equal(mode.value, "");
+  await refreshModes.onclick();
+  assert.equal(button.disabled, true);
+  mode.value = "ocr";
+  mode.onchange();
+  assert.equal(button.disabled, false);
+  assert.equal(selected[0], photo);
+})().catch(error => {console.error(error); process.exitCode = 1});
+})();
+"""
+        subprocess.run([node, "-", url], input=harness + script + checks,
+                       encoding="utf-8", check=True, timeout=15)
+    finally:
+        receiver.stop()
