@@ -2,16 +2,21 @@ const releaseStatus = document.querySelector("#release-status");
 const releaseDetails = document.querySelector("#release-details");
 const releasesUrl = "https://api.github.com/repos/shivamfr17/Panel-Guard-Ai/releases?per_page=100";
 const releaseHistoryUrl = "https://github.com/shivamfr17/Panel-Guard-Ai/releases";
+const releasePagePattern = /^\/shivamfr17\/Panel-Guard-Ai\/releases\/tag\/[^/]+$/;
+const releaseAssetPattern = /^\/shivamfr17\/Panel-Guard-Ai\/releases\/download\/[^/]+\/[^/]+$/;
 
 function setStatus(message, state = "info") {
   releaseStatus.textContent = message;
   releaseStatus.dataset.state = state;
 }
 
-function isGitHubReleaseUrl(value) {
+function isGitHubReleaseUrl(value, pathPattern) {
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && url.hostname === "github.com";
+    return url.origin === "https://github.com"
+      && !url.username
+      && !url.password
+      && pathPattern.test(url.pathname);
   } catch {
     return false;
   }
@@ -31,7 +36,7 @@ function isWindowsInstallerAsset(asset) {
 }
 
 function createAssetLink(asset) {
-  if (!isWindowsInstallerAsset(asset) || !isGitHubReleaseUrl(asset.browser_download_url)) {
+  if (!isWindowsInstallerAsset(asset) || !isGitHubReleaseUrl(asset.browser_download_url, releaseAssetPattern)) {
     return null;
   }
 
@@ -64,12 +69,14 @@ async function loadLatestRelease() {
     }
     const release = releases
       .filter((entry) => entry && entry.draft !== true && entry.prerelease !== true)
-      .sort((left, right) => Date.parse(right.published_at) - Date.parse(left.published_at))[0];
+      .map((entry) => ({ entry, publishedAt: Date.parse(entry.published_at) }))
+      .filter(({ publishedAt }) => Number.isFinite(publishedAt))
+      .sort((left, right) => right.publishedAt - left.publishedAt)[0]?.entry;
     if (!release) {
       setStatus("No public release has been published yet. Installer artifacts from Actions are temporary testing downloads, not stable product releases.");
       return;
     }
-    if (typeof release.tag_name !== "string" || !isGitHubReleaseUrl(release.html_url)) {
+    if (typeof release.tag_name !== "string" || !isGitHubReleaseUrl(release.html_url, releasePagePattern)) {
       throw new Error("The latest release response did not contain valid release details.");
     }
 

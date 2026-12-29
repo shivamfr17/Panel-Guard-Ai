@@ -4,6 +4,8 @@ The static website is in `site/`. It is independent of the browser-only interfac
 
 The download panel checks the public GitHub Releases API for the latest published release. If no release exists, it says so and does not present an Actions artifact as a stable download. Release asset links are built only from attached GitHub release assets. The page does not accept uploads, require an account, or send inspection data anywhere.
 
+The site validates release dates and only renders installer links whose HTTPS URLs point to this repository's release-download route. Run the dependency-free website checks with `node --test tests/test_product_site.cjs`; the quality workflow runs them on Linux and Windows.
+
 ## Publishing an installer
 
 1. Build and verify the Windows installer with the repository's Windows installer workflow.

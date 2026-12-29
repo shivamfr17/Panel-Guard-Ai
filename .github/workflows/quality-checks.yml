@@ -40,6 +40,8 @@ jobs:
           python -m pip install -r requirements.txt pytest
       - name: Compile Python sources
         run: python -m compileall -q desktop tests scripts
+      - name: Run product website tests
+        run: node --test tests/test_product_site.cjs
       - name: Validate PowerShell scripts (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
