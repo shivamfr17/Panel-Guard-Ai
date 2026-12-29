@@ -150,3 +150,25 @@ To reproduce, use the same research checkpoint and paired report as the empty-sc
 python -m pytest -q tests/test_retry_agreement.py tests/test_empty_retry.py
 python -m scripts.evaluate_retry_agreement path/to/panel_components.pt --inputs .datasets/component-review/inputs --out runs/retry_agreement.json
 ```
+
+## Installed breaker evaluation
+
+The [cabinet manifest](../examples/cabinet_holdout.json) reserves seven Wikimedia Commons photos for evaluation only. Each entry records the original page, author, license, download URL and SHA-256. The repository contains annotations and numerical results only. All boxes and view regions are in EXIF-oriented original image pixels, in left, top, right, bottom order. Device labels are provisional visual readings. They have not been verified by an independent inspector.
+
+There are four positive views and four negative views for MCB, RCBO and MCCB only. One source photo contributes two disjoint views. Its two breaker rows supply 29 of 38 targets. Repeated devices on a single rail are correlated examples. The [Schneider DPN N Vigi range](https://www.se.com/in/en/product-range/1082-dpn-n-vigi-rcbo/) supports the RCBO interpretation of the upper row. The lower row includes two partly obscured units. The other three positives show an ABB and Schneider rail and two individual installed MCCBs. The controls show automation modules, switches and indicators, wiring and a meter. Other model classes are reported separately without scoring.
+
+The frozen experimental checkpoint from [run 52230201455](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52230201455) uses the existing 352-pixel input and 0.35 confidence threshold. For each view, compare its single scan with the same predictions plus overlapping square tiles whose side is one quarter of the longer image edge. Tile positions cover both edges with roughly 50% overlap. Drop boxes touching internal tile edges, restore view coordinates, then suppress same-class duplicates at 0.55 IoU. Each prediction can match one unused target of the same class at a minimum IoU of 0.50. The reported best overlap is diagnostic. Scoring uses the original floating-point coordinates.
+
+| Method | MCB | RCBO | MCCB | Extra target-class boxes | Misses | Control views with target-class alerts |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Single scan | 0/25 | 0/11 | 1/2 | 1 | 37 | 0/4 |
+| Single scan plus 294 tiles | 0/25 | 0/11 | 1/2 | 2 | 37 | 0/4 |
+
+The [recorded results](cabinet_holdout_results.json) show that the Fuji MCCB label was correct but the box was oversized (0.4981 IoU). The additional MCB box spanned adjacent breakers and overlapped its best individual target by only 0.2076. The extra processing found no additional individual devices. Keep tiling disabled in the app. Treat these images as regression checks after this first evaluation. Do not train on them or choose thresholds from their results.
+
+For a replay, use the Python environment described above and the frozen checkpoint with its matching provenance JSON. The first command fetches the original photos into a private cache. Omit `--fetch` to use an existing cache offline. If a source limits downloads, wait and reuse the verified files already present. Each cache filename is the original file's SHA-256 without an extension. Use a new report filename for each run.
+
+```sh
+python -m scripts.evaluate_cabinet_holdout runs/components/panel_components.pt --fetch --out runs/cabinet-check.json
+python -m pytest tests/test_cabinet_holdout.py
+```
