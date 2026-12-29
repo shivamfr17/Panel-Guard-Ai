@@ -1,0 +1,755 @@
+{
+  "additional": {
+    "calls": {
+      "primary": 108,
+      "secondary": 10
+    },
+    "combined": {
+      "confirmed": {
+        "by_label": {
+          "mcb": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 0
+          },
+          "mccb": {
+            "fn": 0,
+            "fp": 4,
+            "tp": 0
+          },
+          "rcbo": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "counts": {
+          "fn": 4,
+          "fp": 4,
+          "tp": 0
+        },
+        "negatives": 2,
+        "negatives_with_alerts": 2,
+        "targets": 4
+      },
+      "original": {
+        "by_label": {
+          "mcb": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 0
+          },
+          "mccb": {
+            "fn": 0,
+            "fp": 6,
+            "tp": 0
+          },
+          "rcbo": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "counts": {
+          "fn": 4,
+          "fp": 6,
+          "tp": 0
+        },
+        "negatives": 2,
+        "negatives_with_alerts": 2,
+        "targets": 4
+      }
+    },
+    "decisions": {
+      "doors": {
+        "combined": [
+          {
+            "keep": true,
+            "support_iou": 0.933953
+          },
+          {
+            "keep": true,
+            "support_iou": 0.919783
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ],
+        "single": []
+      },
+      "fuse_board": {
+        "combined": [
+          {
+            "keep": true,
+            "support_iou": 0.836693
+          }
+        ],
+        "single": [
+          {
+            "keep": true,
+            "support_iou": 0.836693
+          }
+        ]
+      },
+      "meter_four": {
+        "combined": [
+          {
+            "keep": true,
+            "support_iou": 0.873422
+          },
+          {
+            "keep": false,
+            "support_iou": 0.4499
+          }
+        ],
+        "single": [
+          {
+            "keep": true,
+            "support_iou": 0.873422
+          },
+          {
+            "keep": false,
+            "support_iou": 0.4499
+          }
+        ]
+      }
+    },
+    "single": {
+      "confirmed": {
+        "by_label": {
+          "mcb": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 0
+          },
+          "mccb": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 0
+          },
+          "rcbo": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "counts": {
+          "fn": 4,
+          "fp": 2,
+          "tp": 0
+        },
+        "negatives": 2,
+        "negatives_with_alerts": 1,
+        "targets": 4
+      },
+      "original": {
+        "by_label": {
+          "mcb": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 0
+          },
+          "mccb": {
+            "fn": 0,
+            "fp": 3,
+            "tp": 0
+          },
+          "rcbo": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "counts": {
+          "fn": 4,
+          "fp": 3,
+          "tp": 0
+        },
+        "negatives": 2,
+        "negatives_with_alerts": 1,
+        "targets": 4
+      }
+    }
+  },
+  "breakers": {
+    "calls": {
+      "primary": 16,
+      "secondary": 14
+    },
+    "confirmed": {
+      "by_label": {
+        "mcb": {
+          "fn": 2,
+          "fp": 1,
+          "tp": 2
+        },
+        "mccb": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 3
+        },
+        "rcbo": {
+          "fn": 3,
+          "fp": 2,
+          "tp": 1
+        },
+        "rcd": {
+          "fn": 2,
+          "fp": 0,
+          "tp": 2
+        }
+      },
+      "counts": {
+        "fn": 8,
+        "fp": 3,
+        "tp": 8
+      },
+      "negatives": 0,
+      "negatives_with_alerts": 0,
+      "targets": 16
+    },
+    "original": {
+      "by_label": {
+        "mcb": {
+          "fn": 2,
+          "fp": 1,
+          "tp": 2
+        },
+        "mccb": {
+          "fn": 1,
+          "fp": 1,
+          "tp": 3
+        },
+        "rcbo": {
+          "fn": 2,
+          "fp": 4,
+          "tp": 2
+        },
+        "rcd": {
+          "fn": 2,
+          "fp": 0,
+          "tp": 2
+        }
+      },
+      "counts": {
+        "fn": 7,
+        "fp": 6,
+        "tp": 9
+      },
+      "negatives": 0,
+      "negatives_with_alerts": 0,
+      "targets": 16
+    }
+  },
+  "cabinet": {
+    "calls": {
+      "primary": 302,
+      "secondary": 37
+    },
+    "combined": {
+      "confirmed": {
+        "by_label": {
+          "mcb": {
+            "fn": 24,
+            "fp": 2,
+            "tp": 1
+          },
+          "mccb": {
+            "fn": 1,
+            "fp": 2,
+            "tp": 1
+          },
+          "rcbo": {
+            "fn": 11,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "counts": {
+          "fn": 36,
+          "fp": 4,
+          "tp": 2
+        },
+        "negatives": 4,
+        "negatives_with_alerts": 1,
+        "targets": 38
+      },
+      "original": {
+        "by_label": {
+          "mcb": {
+            "fn": 22,
+            "fp": 13,
+            "tp": 3
+          },
+          "mccb": {
+            "fn": 0,
+            "fp": 5,
+            "tp": 2
+          },
+          "rcbo": {
+            "fn": 11,
+            "fp": 1,
+            "tp": 0
+          }
+        },
+        "counts": {
+          "fn": 33,
+          "fp": 19,
+          "tp": 5
+        },
+        "negatives": 4,
+        "negatives_with_alerts": 3,
+        "targets": 38
+      }
+    },
+    "decisions": {
+      "abb": {
+        "combined": [
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ],
+        "single": [
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ]
+      },
+      "automation": {
+        "combined": [
+          {
+            "keep": true,
+            "support_iou": 0.706824
+          },
+          {
+            "keep": true,
+            "support_iou": 0.681777
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ],
+        "single": [
+          {
+            "keep": true,
+            "support_iou": 0.706824
+          },
+          {
+            "keep": true,
+            "support_iou": 0.681777
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ]
+      },
+      "controls": {
+        "combined": [
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ],
+        "single": []
+      },
+      "fuji": {
+        "combined": [
+          {
+            "keep": true,
+            "support_iou": 0.71343
+          }
+        ],
+        "single": [
+          {
+            "keep": true,
+            "support_iou": 0.71343
+          }
+        ]
+      },
+      "meter": {
+        "combined": [
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ],
+        "single": [
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ]
+      },
+      "rail": {
+        "combined": [
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ],
+        "single": []
+      },
+      "two_rows": {
+        "combined": [
+          {
+            "keep": true,
+            "support_iou": 0.772674
+          },
+          {
+            "keep": false,
+            "support_iou": 0.101936
+          },
+          {
+            "keep": true,
+            "support_iou": 0.650998
+          },
+          {
+            "keep": false,
+            "support_iou": 0.090883
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.366249
+          },
+          {
+            "keep": true,
+            "support_iou": 0.590637
+          },
+          {
+            "keep": false,
+            "support_iou": 0.456289
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ],
+        "single": [
+          {
+            "keep": false,
+            "support_iou": 0.0
+          },
+          {
+            "keep": false,
+            "support_iou": 0.0
+          }
+        ]
+      },
+      "wiring": {
+        "combined": [],
+        "single": []
+      }
+    },
+    "single": {
+      "confirmed": {
+        "by_label": {
+          "mcb": {
+            "fn": 25,
+            "fp": 0,
+            "tp": 0
+          },
+          "mccb": {
+            "fn": 1,
+            "fp": 2,
+            "tp": 1
+          },
+          "rcbo": {
+            "fn": 11,
+            "fp": 0,
+            "tp": 0
+          }
+        },
+        "counts": {
+          "fn": 37,
+          "fp": 2,
+          "tp": 1
+        },
+        "negatives": 4,
+        "negatives_with_alerts": 1,
+        "targets": 38
+      },
+      "original": {
+        "by_label": {
+          "mcb": {
+            "fn": 25,
+            "fp": 2,
+            "tp": 0
+          },
+          "mccb": {
+            "fn": 0,
+            "fp": 3,
+            "tp": 2
+          },
+          "rcbo": {
+            "fn": 11,
+            "fp": 1,
+            "tp": 0
+          }
+        },
+        "counts": {
+          "fn": 36,
+          "fp": 6,
+          "tp": 2
+        },
+        "negatives": 4,
+        "negatives_with_alerts": 2,
+        "targets": 38
+      }
+    }
+  },
+  "cabinet_manifest": "ef1a70612766c22946c3874c9aa3f67c20a8ca52a12be6c74897094972ec8f51",
+  "checkpoint": "278a136b30bee36b427980f68ec4c49a9d68b19dd41ba48d8504d1e0c5178c55",
+  "confidence": 0.35,
+  "confirmation_iou": 0.55,
+  "controls": {
+    "calls": {
+      "primary": 48,
+      "secondary": 0
+    },
+    "confirmed": {
+      "by_label": {
+        "mcb": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "mccb": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "rcbo": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "rcd": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "negatives": 48,
+      "negatives_with_alerts": 0,
+      "targets": 0
+    },
+    "original": {
+      "by_label": {
+        "mcb": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "mccb": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "rcbo": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "rcd": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "counts": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "negatives": 48,
+      "negatives_with_alerts": 0,
+      "targets": 0
+    }
+  },
+  "input_size": 352,
+  "match_iou": 0.5,
+  "mounted_manifest": "067b39af2b154086469802b1b79eb9d787d1b24331c6bf6548b5fb512ac7eca1",
+  "second_size": 448,
+  "test": {
+    "calls": {
+      "primary": 46,
+      "secondary": 17
+    },
+    "confirmed": {
+      "by_label": {
+        "mcb": {
+          "fn": 2,
+          "fp": 2,
+          "tp": 1
+        },
+        "mccb": {
+          "fn": 1,
+          "fp": 4,
+          "tp": 1
+        },
+        "rcbo": {
+          "fn": 1,
+          "fp": 2,
+          "tp": 1
+        },
+        "rcd": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 3
+        }
+      },
+      "counts": {
+        "fn": 4,
+        "fp": 8,
+        "tp": 6
+      },
+      "negatives": 36,
+      "negatives_with_alerts": 6,
+      "targets": 10
+    },
+    "original": {
+      "by_label": {
+        "mcb": {
+          "fn": 1,
+          "fp": 3,
+          "tp": 2
+        },
+        "mccb": {
+          "fn": 0,
+          "fp": 4,
+          "tp": 2
+        },
+        "rcbo": {
+          "fn": 1,
+          "fp": 5,
+          "tp": 1
+        },
+        "rcd": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 3
+        }
+      },
+      "counts": {
+        "fn": 2,
+        "fp": 12,
+        "tp": 8
+      },
+      "negatives": 36,
+      "negatives_with_alerts": 8,
+      "targets": 10
+    }
+  },
+  "validation": {
+    "calls": {
+      "primary": 46,
+      "secondary": 18
+    },
+    "confirmed": {
+      "by_label": {
+        "mcb": {
+          "fn": 2,
+          "fp": 1,
+          "tp": 1
+        },
+        "mccb": {
+          "fn": 0,
+          "fp": 2,
+          "tp": 2
+        },
+        "rcbo": {
+          "fn": 0,
+          "fp": 2,
+          "tp": 2
+        },
+        "rcd": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 2
+        }
+      },
+      "counts": {
+        "fn": 3,
+        "fp": 5,
+        "tp": 7
+      },
+      "negatives": 36,
+      "negatives_with_alerts": 2,
+      "targets": 10
+    },
+    "original": {
+      "by_label": {
+        "mcb": {
+          "fn": 2,
+          "fp": 2,
+          "tp": 1
+        },
+        "mccb": {
+          "fn": 0,
+          "fp": 5,
+          "tp": 2
+        },
+        "rcbo": {
+          "fn": 0,
+          "fp": 6,
+          "tp": 2
+        },
+        "rcd": {
+          "fn": 1,
+          "fp": 0,
+          "tp": 2
+        }
+      },
+      "counts": {
+        "fn": 3,
+        "fp": 13,
+        "tp": 7
+      },
+      "negatives": 36,
+      "negatives_with_alerts": 8,
+      "targets": 10
+    }
+  }
+}

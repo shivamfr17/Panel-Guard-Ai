@@ -263,3 +263,29 @@ python -m scripts.evaluate_breaker_rows runs/components/panel_components.pt runs
 Every model missed all four breakers on the new meter box. The new specialist found both MCCBs in a single scan. The three additional MCB matches with tiles were all on the same crowded panel. All 11 installed RCBOs were missed. On the original four negative regions the new specialist alerted on two in a single scan and three with tiles. It also flagged eight of 36 prepared non-breaker photos and none of the 48 cable controls. A higher count of matches on the 16-breaker set does not establish a field improvement.
 
 **Keep this checkpoint private and tiling disabled in the app.** Prioritize independently sourced rows of marked RCBOs, varied single-pole devices and hard negatives such as meters, automation equipment and closed cabinets. Reserve fresh physical cabinets for evaluation. Do not move the new test crops into training or tune thresholds on them.
+
+### Checking a second image size on mounted breakers
+
+[Confirmation results](mounted_confirmation.json) compare the frozen mounted specialist with a second pass on the same crop. The checkpoint, 0.35 confidence and test splits are unchanged. This reuses the 448-pixel pass and 0.55 overlap rule from the earlier retry experiment. Here the second pass runs only when the 352-pixel scan finds a candidate. Each higher-resolution box may support one box of the same class, in descending first-pass confidence order. Confirmations keep the original coordinates. Tile duplicates are suppressed before filtering. Matching against reference labels still requires 0.50 IoU.
+
+| Test | First pass matches / extras | Supported matches / extras |
+| --- | ---: | ---: |
+| 10 breaker targets in 46 validation photos | 7 / 13 | 7 / 5 |
+| 10 breaker targets in 46 test photos | 8 / 12 | 6 / 8 |
+| 16 additional breakers | 9 / 6 | 8 / 3 |
+| 48 cable controls | 0 / 0 | 0 / 0 |
+| 38 installed targets, single scan | 2 / 6 | 1 / 2 |
+| Same 38 with tiles | 5 / 19 | 2 / 4 |
+| Additional meter box and controls, single scan | 0 / 3 | 0 / 2 |
+| Same additional views with tiles | 0 / 6 | 0 / 4 |
+
+The original cabinet comparison needed 37 additional inferences for 302 full views and tiles. The filter lost two MCBs and one MCCB. It retained false detections on both additional negative views with tiling. Agreement across sizes is insufficient to identify a breaker. Leave this filter out of the app and use the overlays to review failures. These previously examined images are regression cases.
+
+With the existing caches, reproduce the comparison using the private mounted checkpoint. To review the saved decisions without loading a model, run only the second command. Use a new output folder and keep generated images private.
+
+```sh
+python -m scripts.evaluate_mounted_confirmation runs/rows-mounted/fit/weights/best.pt --out runs/confirmation.json
+python -m scripts.review_mounted_confirmation --out runs/confirmation-review
+```
+
+Each view gets three aligned images. Purple marks in `reference.png` show provisional labels. Blue marks in `supported.png` and amber marks in `rejected.png` share prediction numbers from [the original comparison](mounted_breaker_results.json). The decision arrays follow that file's prediction order. Use `--mode single` to inspect full-view predictions alone. Do not train on these views.
