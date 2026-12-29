@@ -16,6 +16,7 @@ Snapshot recovered on 2026-12-29. This is the current handover record; use the l
 - The Windows installer and in-app updater are implemented. CI installer lifecycle checks do not replace acceptance on a clean physical Windows 10/11 machine.
 - The installed component detector remains separate from the optional research preview. Cable defects use a separate checkpoint. Do not package experimental component or cable weights or claim field accuracy based on the current research sets.
 - The latest component research notes report weak results on installed breakers and explicitly keep automatic tiling and experimental checkpoints out of the installed app. Preserve those limits and the existing evaluation holdouts.
+- `preview/index.html` is an existing browser-only interface mock, not the inspection application or a product download site. Preserve it; it does not provide a real download or durable release.
 
 ## Latest verified checks
 
@@ -31,11 +32,11 @@ For PR #44 at feature tip `596933bb7fc21de9819445ef8e32087eababb110`:
 1. Finish and inspect PR #44's active Windows installer build and artifact; keep the PR draft unless its owner changes that state.
 2. Complete real-device acceptance for clean Windows install/update/uninstall and Android-to-PC QR/LAN transfer. This needs physical devices and is not replaceable by CI.
 3. Before further component-model claims or promotion, obtain permission-cleared, independently sourced cabinet photos with legibly marked RCBO and single-pole breaker rows plus hard negatives (for example meters and automation equipment). Group every view/crop of a physical cabinet together and reserve fresh cabinets for final evaluation. No such new dataset was recovered in this session.
-4. No permanent public release/download site was confirmed in the recovered release records. Current Windows installer outputs are Actions artifacts, not a permanent public release.
+4. The product download website is not complete. The repository has an interface-only preview, but GitHub Pages is not configured and there are no published GitHub Releases. Current Windows installer outputs are temporary Actions artifacts, not a durable public download.
 
 ## Exact next development task
 
-First settle the active Windows installer workflow for PR #44. After that, the next model-development task is to acquire and validate the independent cabinet dataset described above before training or changing inference behavior. That task is blocked until suitable licensed/permission-cleared images are available; do not reuse the existing holdouts or invent labels.
+First settle the active Windows installer workflow for PR #44. Then implement the missing free product-download site against durable GitHub Releases, preserving the existing interface preview and never presenting temporary Actions artifacts as stable downloads. Separately, the next model-development task is to acquire and validate the independent cabinet dataset described above; that task is blocked until suitable licensed/permission-cleared images are available. Do not reuse the existing holdouts or invent labels.
 
 ## Copilot handover changes
 
