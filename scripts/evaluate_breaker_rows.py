@@ -54,13 +54,37 @@ def training_curve(folder, epochs):
                  map50_95=float(row["metrics/mAP50-95(B)"])) for row in rows]
 
 
-def evaluate(weights, folder, inputs, cabinets, download=False):
+def comparison_set(training, reference):
+    """Only open the new test set for a completed, matching experiment."""
+    if "mounted" not in training:
+        if reference is not None:
+            raise ValueError("A row reference requires a mounted trial")
+        return [], None
+    from scripts import mounted_breakers
+    if (training["mounted"]["manifest"] != mounted_breakers.DIGEST
+            or tuple(training["labels"]) != LABELS):
+        raise ValueError("Incompatible mounted breaker trial")
+    test = mounted_breakers.load()["test"]
+    if reference is None:
+        return test, None
+    weights, previous = verify_training(reference)
+    for key in ("base_sha256", "epochs", "seed", "labels", "layouts", "synthetic_boxes",
+                "train_photos", "val_photos", "backgrounds"):
+        if previous[key] != training[key]:
+            raise ValueError("Incompatible row reference")
+    if "mounted" in previous:
+        raise ValueError("Reference must exclude mounted training photos")
+    return test, (weights, previous["checkpoint_sha256"])
+
+
+def evaluate(weights, folder, inputs, cabinets, download=False, reference=None):
     from ultralytics import YOLO
     import torch
 
     if check_model(weights, load_records())["sha256"] != BASELINE:
         raise ValueError("Unexpected baseline")
     candidate, training = verify_training(folder)
+    additional, prior = comparison_set(training, reference)
     _, val, held = partitions()
     cases = {"validation": val, **held}
     for rows in cases.values():
@@ -78,10 +102,22 @@ def evaluate(weights, folder, inputs, cabinets, download=False):
     mixed = active != set(LABELS)
     if mixed:
         result["all_components"] = {}
-    for method, checkpoint in [("baseline", weights), ("mixed" if mixed else "specialist", candidate)]:
+    checkpoints = [("baseline", weights), ("mixed" if mixed else "specialist", candidate)]
+    if prior:
+        checkpoints.append(("reference", prior[0]))
+        result["reference_sha256"] = prior[1]
+    for method, checkpoint in checkpoints:
         model = YOLO(str(checkpoint))
         validate_model_class_map(model.names)
         model.add_callback("on_predict_start", lambda predictor: torch.set_num_threads(2))
+        if additional:
+            check = cabinet.evaluate(additional, lambda p: cabinet.load_image(p, inputs, download),
+                                     lambda image: predict(model, image, active, BASE_SIZE))
+            result.setdefault("additional_test", {})[method] = check
+            print(method, "additional", check["summary"]["single"]["counts"], flush=True)
+        if method == "reference":
+            # Do not repeat the original evaluation of this existing checkpoint.
+            continue
         result[method] = {}
         if mixed:
             result["all_components"][method] = {}
@@ -116,11 +152,13 @@ if __name__ == "__main__":
     parser.add_argument("--inputs", type=Path, default=Path(".datasets/component-review/inputs"))
     parser.add_argument("--cabinets", type=Path, default=Path(".datasets/cabinet-holdout"))
     parser.add_argument("--fetch", action="store_true")
+    parser.add_argument("--row-reference", type=Path,
+                        help="Also score the original four-class trial on the new cabinet test")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     if args.out.exists():
         parser.error("Use a new output file")
-    report = evaluate(args.weights, args.trial, args.inputs, args.cabinets, args.fetch)
+    report = evaluate(args.weights, args.trial, args.inputs, args.cabinets, args.fetch, args.row_reference)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     with args.out.open("x", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2, sort_keys=True)

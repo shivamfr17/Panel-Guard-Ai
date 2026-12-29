@@ -229,3 +229,37 @@ python -m scripts.calibrate_breaker_rows runs/components/panel_components.pt run
 The [confidence sweep](breaker_thresholds.json) chose 0.60 for the frozen checkpoint and retained 0.35 for the mixed model. With the higher cutoff, the frozen model produced six extra boxes instead of 13 on the 46 prepared test photos but lost five matches (25 down to 20). On the 16 additional breaker photos it produced one extra box instead of four and lost two matches (eight down to six). The installed-device results stayed at one of 38. A higher confidence cutoff alone cannot recover missing boxes.
 
 **Decision.** Retain the existing default installation and do not promote either experiment. The next training dataset should include separately labeled real rows of adjacent devices, with single-pole breakers and RCBO markings visible. Keep entire cabinets, including related crops and camera angles, in one split. Reserve new cabinets for an independent final check. The current cabinet photos remain evaluation-only.
+
+### Adding real mounted breaker rows
+
+The [mounted breaker manifest](../examples/mounted_breakers.json) attributes eight more Wikimedia Commons photos and records the oriented pixel coordinates, SHA-256 digests, physical cabinet groups and splits. The original cabinet manifest, pilot splits and checkpoints stay fixed. Only the coordinates and source metadata are included. Follow each source license. Keep the research cache, derived images and weights private.
+
+The four-class experiment adds five training photos to the original specialist run. Four show groups of breakers. The fifth contributes a negative region with copper bars and wiring. Seven non-overlapping regions contain **39 provisional labels** across the five photos. There are 35 MCBs, three MCCBs and one RCCB labeled `rcd`. A common handle linking three poles counts as one device. No new mounted RCBO is labeled in this training set.
+
+Each region contributes the original crop and seven deterministic variations of brightness, contrast and surrounding context. The 56 training inputs share five source photographs. The remaining 250 training inputs and ten validation photos follow the first specialist run. The comparison uses the original 10 epochs, validation checkpoint selection, 352-pixel inference, 0.35 confidence and 0.50 match IoU. The extra inputs increase the number of optimization steps per epoch.
+
+The three new test images stay separate from the 38-device regression set. They show one meter box with four MCBs, a fuse board with residual-current switches and closed metal doors. Only MCB, RCBO and MCCB detections count in these cabinet comparisons. An RCD suggestion on the fuse board is outside that scope. These photos cannot establish field accuracy. Check each new cabinet and its alternate views manually before extending the manifest. The loader rejects existing file digests, cross-split group IDs, reused source pages and two known alternate views of the original holdout.
+
+Run from the project root after preparing the frozen checkpoint and the first four-class experiment described above. The optional `--row-reference` comparison loads the earlier four-class run for the three new test photos only. Use `--fetch` for initial caching and omit it to run offline.
+
+```sh
+python -m scripts.train_breaker_rows runs/components/panel_components.pt --mounted --fetch --out runs/rows-mounted
+python -m scripts.evaluate_breaker_rows runs/components/panel_components.pt runs/rows-mounted --row-reference runs/rows --fetch --out runs/mounted-comparison.json
+```
+
+#### Measured results with real rows
+
+[Recorded scores and cabinet coordinates](mounted_breaker_results.json) use the epoch 4 validation checkpoint. The table counts matching boxes followed by extra boxes. Only the four breaker classes are scored on close-ups. Cabinet rows use the three-class scope described above. Each column uses the same photos.
+
+| Evaluation | Frozen pilot | Specialist with synthetic rows | Specialist with real and synthetic rows |
+| --- | ---: | ---: | ---: |
+| 10 breaker targets among 46 prepared photos | 7 / 4 | 9 / 12 | 8 / 12 |
+| 16 additional breaker photos | 8 / 4 | 7 / 8 | 9 / 6 |
+| 38 installed devices, single scan | 1 / 1 | 2 / 0 | 2 / 6 |
+| 38 installed devices, with tiles | 1 / 2 | 2 / 8 | 5 / 19 |
+| 4 new meter-box devices and two negative views, single scan | 0 / 1 | 0 / 2 | 0 / 3 |
+| Same new views with tiles | 0 / 1 | 0 / 3 | 0 / 6 |
+
+Every model missed all four breakers on the new meter box. The new specialist found both MCCBs in a single scan. The three additional MCB matches with tiles were all on the same crowded panel. All 11 installed RCBOs were missed. On the original four negative regions the new specialist alerted on two in a single scan and three with tiles. It also flagged eight of 36 prepared non-breaker photos and none of the 48 cable controls. A higher count of matches on the 16-breaker set does not establish a field improvement.
+
+**Keep this checkpoint private and tiling disabled in the app.** Prioritize independently sourced rows of marked RCBOs, varied single-pole devices and hard negatives such as meters, automation equipment and closed cabinets. Reserve fresh physical cabinets for evaluation. Do not move the new test crops into training or tune thresholds on them.

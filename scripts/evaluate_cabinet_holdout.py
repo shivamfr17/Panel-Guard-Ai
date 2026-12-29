@@ -38,7 +38,7 @@ def inside(box, outer):
             and outer[0] <= x < right <= outer[2] and outer[1] <= y < bottom <= outer[3])
 
 
-def validate(photos, reserved):
+def validate(photos, reserved, *, labels=TARGETS):
     seen = set(reserved)
     urls, names = set(), set()
     for photo in photos:
@@ -62,7 +62,7 @@ def validate(photos, reserved):
                     raise ValueError("Overlapping views would reuse evaluation pixels")
             regions.append(region)
             for label, *box in view["boxes"]:
-                if label not in TARGETS or not inside(box, region):
+                if label not in labels or not inside(box, region):
                     raise ValueError("Unknown label or invalid target coordinates")
 
 

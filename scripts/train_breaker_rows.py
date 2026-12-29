@@ -87,7 +87,9 @@ def save_pair(folder, stem, image, marks):
     (folder / "labels" / (stem + ".txt")).write_text("".join(line + "\n" for line in lines))
 
 
-def prepare(inputs, output, download=False, with_components=False):
+def prepare(inputs, output, download=False, with_components=False, mounted=False):
+    if mounted and with_components:
+        raise ValueError("Mounted regions are labeled for the four breaker classes only")
     train, val = splits(with_components)
     prepare_inputs(train + val, inputs, download)
     data = output / "dataset"
@@ -115,22 +117,28 @@ def prepare(inputs, output, download=False, with_components=False):
                                          train="train/images", val="val/images")))
     summary = dict(train_photos=len(positives), backgrounds=len(train)-len(positives),
                    val_photos=len(val), layouts=LAYOUTS, synthetic_boxes=counts, seed=SEED)
+    if mounted:
+        from scripts import mounted_breakers
+        summary["mounted"] = mounted_breakers.export(
+            inputs, download, lambda *args: save_pair(data / "train", *args), SEED)
     (output / "inputs.json").write_text(json.dumps(summary, indent=2, sort_keys=True))
     return config, summary
 
 
-def run(weights, inputs, output, download=False, with_components=False):
-    import torch
-    from ultralytics import YOLO
-
+def run(weights, inputs, output, download=False, with_components=False, mounted=False):
+    if mounted and with_components:
+        raise ValueError("Mounted regions are labeled for the four breaker classes only")
     output = output.resolve()
     if (output == ROOT / "models" or ROOT / "models" in output.parents
             or output.is_relative_to(inputs.resolve())):
         raise ValueError("Use a new experiment folder outside the installer and input cache")
     if check_model(weights, load_records())["sha256"] != BASELINE:
         raise ValueError("Use the frozen research checkpoint from run 52230201455")
+    import torch
+    from ultralytics import YOLO
+
     output.mkdir(parents=True, exist_ok=False)
-    config, summary = prepare(inputs, output, download, with_components)
+    config, summary = prepare(inputs, output, download, with_components, mounted)
     print("Verified training inputs", summary, flush=True)
     model = YOLO(str(weights))
     validate_model_class_map(model.names)
@@ -152,8 +160,11 @@ if __name__ == "__main__":
     parser.add_argument("weights", type=Path)
     parser.add_argument("--inputs", type=Path, default=Path(".datasets/component-review/inputs"))
     parser.add_argument("--fetch", action="store_true")
-    parser.add_argument("--with-components", action="store_true",
-                        help="Also train on the other sixteen equipment classes and validate all twenty")
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--with-components", action="store_true",
+                      help="Also train on the other sixteen equipment classes and validate all twenty")
+    mode.add_argument("--mounted", action="store_true",
+                      help="Add labeled real breaker rows to the specialist training split")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
-    run(args.weights, args.inputs, args.out, args.fetch, args.with_components)
+    run(args.weights, args.inputs, args.out, args.fetch, args.with_components, args.mounted)
