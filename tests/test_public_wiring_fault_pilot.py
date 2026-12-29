@@ -1,11 +1,15 @@
+import io
 import stat
 import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 from types import SimpleNamespace
+from unittest.mock import patch
+from urllib.error import HTTPError
 
 from scripts.train_public_wiring_faults import (
+    download_archive,
     extract_archive,
     ordered_names,
     parse_label_text,
@@ -58,6 +62,22 @@ class PublicWiringFaultPilotTests(unittest.TestCase):
 
             with self.assertRaisesRegex(ValueError, "Symbolic links"):
                 extract_archive(archive_path, root / "extracted")
+
+    def test_reports_download_denial_body_and_removes_partial_archive(self):
+        error = HTTPError(
+            "https://example.test/dataset.zip",
+            403,
+            "Forbidden",
+            {},
+            io.BytesIO(b"<Error><Code>AccessDenied</Code></Error>"),
+        )
+        with tempfile.TemporaryDirectory() as temporary:
+            archive_path = Path(temporary) / "source.zip"
+            with patch("urllib.request.urlopen", side_effect=error):
+                with self.assertRaisesRegex(RuntimeError, "AccessDenied"):
+                    download_archive(archive_path)
+            self.assertFalse(archive_path.exists())
+            self.assertFalse(archive_path.with_suffix(".zip.part").exists())
 
 
 if __name__ == "__main__":

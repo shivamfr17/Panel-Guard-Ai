@@ -4,10 +4,12 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import shutil
 import stat
 import sys
 import urllib.request
+import urllib.error
 import zipfile
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -36,23 +38,32 @@ def sha256_file(path: Path) -> str:
 
 def download_archive(destination: Path) -> str:
     destination.parent.mkdir(parents=True, exist_ok=True)
-    request = urllib.request.Request(
-        DATASET_URL,
-        headers={"User-Agent": "PanelGuardAI-research/1.0"},
-    )
-    with urllib.request.urlopen(request, timeout=90) as response:
-        content_length = response.headers.get("Content-Length")
-        if content_length and int(content_length) > MAX_ARCHIVE_BYTES:
-            raise ValueError("The wiring dataset archive exceeds the 2 GiB safety limit.")
-        digest = hashlib.sha256()
-        total = 0
-        with destination.open("wb") as target:
-            while chunk := response.read(1024 * 1024):
-                total += len(chunk)
-                if total > MAX_ARCHIVE_BYTES:
-                    raise ValueError("The wiring dataset archive exceeds the 2 GiB safety limit.")
-                digest.update(chunk)
-                target.write(chunk)
+    temporary = destination.with_suffix(destination.suffix + ".part")
+    request = urllib.request.Request(DATASET_URL)
+    try:
+        with urllib.request.urlopen(request, timeout=90) as response:
+            content_length = response.headers.get("Content-Length")
+            if content_length and int(content_length) > MAX_ARCHIVE_BYTES:
+                raise ValueError("The wiring dataset archive exceeds the 2 GiB safety limit.")
+            digest = hashlib.sha256()
+            total = 0
+            with temporary.open("wb") as target:
+                while chunk := response.read(1024 * 1024):
+                    total += len(chunk)
+                    if total > MAX_ARCHIVE_BYTES:
+                        raise ValueError("The wiring dataset archive exceeds the 2 GiB safety limit.")
+                    digest.update(chunk)
+                    target.write(chunk)
+        os.replace(temporary, destination)
+    except urllib.error.HTTPError as exc:
+        temporary.unlink(missing_ok=True)
+        body = exc.read(512).decode("utf-8", errors="replace").strip()
+        raise RuntimeError(
+            f"The Mendeley download endpoint returned HTTP {exc.code}: {body}"
+        ) from exc
+    except (OSError, ValueError):
+        temporary.unlink(missing_ok=True)
+        raise
     return digest.hexdigest()
 
 
