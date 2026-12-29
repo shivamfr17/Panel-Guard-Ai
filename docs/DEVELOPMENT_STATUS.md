@@ -5,9 +5,10 @@ Snapshot recovered on 2026-12-29. This is the current handover record; use the l
 ## Current development state
 
 - Repository default branch: `main`, whose recovered tip was `2ba1b716ec0104b03dd7311d50aa98fb3598307b`.
-- Latest active development line: [`training/component-closeups`](https://github.com/shivamfr17/Panel-Guard-Ai/tree/training/component-closeups), feature tip `596933bb7fc21de9819445ef8e32087eababb110`, based on [`development/showcase-ready`](https://github.com/shivamfr17/Panel-Guard-Ai/tree/development/showcase-ready) at `ab4d26255ce9ddb043da4ee5165052b99ed950b6`.
+- Latest active development line: [`training/component-closeups`](https://github.com/shivamfr17/Panel-Guard-Ai/tree/training/component-closeups), app-code tip `596933bb7fc21de9819445ef8e32087eababb110`, based on [`development/showcase-ready`](https://github.com/shivamfr17/Panel-Guard-Ai/tree/development/showcase-ready) at `ab4d26255ce9ddb043da4ee5165052b99ed950b6`. The branch HEAD is newer because this handover added documentation-only commits; no app/model code changed after the app-code tip.
 - [PR #44](https://github.com/shivamfr17/Panel-Guard-Ai/pull/44) is open as a draft. It expands an optional YOLO11n close-up preview to 20 classes and includes recent startup-readiness and QR-browser scan updates. Do not treat the draft as merged.
 - [PR #43](https://github.com/shivamfr17/Panel-Guard-Ai/pull/43) merged to the development line on 2026-12-27 with a separate eight-class cable-defect training pilot. [PR #39](https://github.com/shivamfr17/Panel-Guard-Ai/pull/39) merged to `main` on 2026-12-18 and contains UI/mobile reliability work. PR #42 remains open from `development/showcase-ready` to `main`; it is not the base for PR #44.
+- Other open work recovered: PR #40 documents release-readiness evidence and blockers; PR #41 covers the offline inspection showcase; PRs #22 and #23 are older branches based on `main`. PR #40 warns these older code branches diverge; reconcile them against current development before any integration.
 
 ## Preserved, verified product work
 
@@ -24,19 +25,18 @@ For PR #44 at feature tip `596933bb7fc21de9819445ef8e32087eababb110`:
 
 - [Quality workflow](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52485732068): Linux 355 passed, 3 skipped; Windows 358 passed.
 - [Android APK workflow](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52485732018): passed.
-- [Windows installer workflow](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52485731888): still in progress at recovery; do not report the installer as verified until this run completes and its result is checked.
+- [Windows installer workflow](https://github.com/shivamfr17/Panel-Guard-Ai/actions/runs/52485731888): passed for the app-code tip. Its installer artifact is 4,342,813,911 bytes and expires 2027-01-28; this is a temporary CI artifact, not a permanent public release.
 - A local targeted pytest replay was unavailable in this session because `pytest` is not installed. The GitHub CI results above are the verification evidence; no local pass is claimed.
 
 ## Remaining work and blockers
 
-1. Finish and inspect PR #44's active Windows installer build and artifact; keep the PR draft unless its owner changes that state.
+1. The product download website is not complete. The repository has an interface-only preview, but GitHub Pages is not configured and there are no published GitHub Releases. Current Windows installer outputs are temporary Actions artifacts, not a durable public download.
 2. Complete real-device acceptance for clean Windows install/update/uninstall and Android-to-PC QR/LAN transfer. This needs physical devices and is not replaceable by CI.
 3. Before further component-model claims or promotion, obtain permission-cleared, independently sourced cabinet photos with legibly marked RCBO and single-pole breaker rows plus hard negatives (for example meters and automation equipment). Group every view/crop of a physical cabinet together and reserve fresh cabinets for final evaluation. No such new dataset was recovered in this session.
-4. The product download website is not complete. The repository has an interface-only preview, but GitHub Pages is not configured and there are no published GitHub Releases. Current Windows installer outputs are temporary Actions artifacts, not a durable public download.
 
 ## Exact next development task
 
-First settle the active Windows installer workflow for PR #44. Then implement the missing free product-download site against durable GitHub Releases, preserving the existing interface preview and never presenting temporary Actions artifacts as stable downloads. Separately, the next model-development task is to acquire and validate the independent cabinet dataset described above; that task is blocked until suitable licensed/permission-cleared images are available. Do not reuse the existing holdouts or invent labels.
+Implement the missing free product-download site on a separate branch from the latest appropriate development base. Back it with durable GitHub Releases rather than temporary Actions artifacts, preserve `preview/index.html`, and clearly show when no public release exists. The site should only list a release after it is actually published. Separately, the next model-development task is to acquire and validate the independent cabinet dataset described above; that task is blocked until suitable licensed/permission-cleared images are available. Do not reuse existing holdouts or invent labels.
 
 ## Copilot handover changes
 
