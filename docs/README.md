@@ -15,6 +15,7 @@ Welcome to the documentation for Panel Guard AI, an offline-first desktop assist
 | Set up optional local AI models | [AI model setup](AI_MODEL_SETUP.md) |
 | Compare labels with an approved drawing/list | [Reference comparison](REFERENCE_COMPARISON.md) |
 | Train a component detector | [Component detection](COMPONENT_DETECTION.md) |
+| Reproduce the public wiring-fault YOLO research pilot | [Wiring-fault pilot](PUBLIC_WIRING_FAULT_PILOT.md) |
 | Understand privacy and local data | [Security and privacy](SECURITY_PRIVACY.md) |
 | Check icon sources and bundled asset licences | [Icon attribution](ICON_ATTRIBUTION.md) |
 | Check what is implemented | [Implementation status](IMPLEMENTATION_STATUS.md) |
