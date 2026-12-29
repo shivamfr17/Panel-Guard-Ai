@@ -132,17 +132,21 @@ def prediction_detail(box, truth, region):
                 best_same_class_iou=round(max((_intersection_over_union(box, t) for t in same), default=0), 4))
 
 
-def evaluate(photos, load, infer):
+def evaluate(photos, load, infer, *, include_tiles=True):
     report = {}
+    modes = ("single", "combined") if include_tiles else ("single",)
     for photo in photos:
         original = load(photo)
         for view in photo["views"]:
             image = original.crop(view["region"])
             truth = targets(view)
             first = infer(image)
-            tiled = _deduplicate_proposals([*first, *scan_tiles(image, infer)])
-            row = {"targets": len(truth), "tiles": len(list(grid(*image.size)))}
-            for mode, proposals in (("single", first), ("combined", tiled)):
+            passes = {"single": first}
+            row = {"targets": len(truth), "tiles": 0}
+            if include_tiles:
+                passes["combined"] = _deduplicate_proposals([*first, *scan_tiles(image, infer)])
+                row["tiles"] = len(list(grid(*image.size)))
+            for mode, proposals in passes.items():
                 # Only these three classes are exhaustively labeled in the selected regions.
                 relevant = [box for box in proposals if box.class_name in TARGETS]
                 events = list(score(relevant, truth))
@@ -155,7 +159,7 @@ def evaluate(photos, load, infer):
                 }
             report[view["name"]] = row
     return {"source_photos": len(photos), "views": report,
-            "summary": {mode: summarize(report, mode) for mode in ("single", "combined")}}
+            "summary": {mode: summarize(report, mode) for mode in modes}}
 
 
 def summarize(report, mode):

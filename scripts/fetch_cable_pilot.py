@@ -14,7 +14,7 @@ MODEL = "https://huggingface.co/Ultralytics/YOLO11/resolve/main/yolo11n.pt"
 MODEL_HASH = "0ebbc80d4a7680d14987a577cd21342b65ecfd94632bd9a8da63ae6417644ee1"
 
 
-def fetch(path, expected, urls):
+def fetch(path, expected, urls, *, max_bytes=8 * 1024 * 1024):
     if path.is_file():
         if sha256(path.read_bytes()).hexdigest() != expected:
             raise ValueError(f"Unexpected existing file: {path}")
@@ -24,7 +24,9 @@ def fetch(path, expected, urls):
         try:
             request = Request(urls[attempt % len(urls)], headers={"User-Agent": "PanelGuardResearch/1"})
             with urlopen(request, timeout=45) as response:
-                data = response.read(8 * 1024 * 1024)
+                data = response.read(max_bytes + 1)
+            if len(data) > max_bytes:
+                raise ValueError("Download exceeds the configured size limit")
             if sha256(data).hexdigest() != expected:
                 raise ValueError("Checksum mismatch")
             path.write_bytes(data)

@@ -289,3 +289,56 @@ python -m scripts.review_mounted_confirmation --out runs/confirmation-review
 ```
 
 Each view gets three aligned images. Purple marks in `reference.png` show provisional labels. Blue marks in `supported.png` and amber marks in `rejected.png` share prediction numbers from [the original comparison](mounted_breaker_results.json). The decision arrays follow that file's prediction order. Use `--mode single` to inspect full-view predictions alone. Do not train on these views.
+
+### Continuing the mounted model with single-pole DIN breakers
+
+This experiment keeps the prior [mounted checkpoint](mounted_breaker_results.json) and all earlier splits fixed. The [DIN manifest](../examples/din_transfer.json) records nine additional Wikimedia Commons originals, their authors, source pages, license links, file hashes and provisional image coordinates. The training and evaluation scripts use oriented images. Preserve attribution and follow each license. Raw photos, cropped layouts and research weights stay private.
+
+Six of the new training photos provide 11 additional MCB annotations. Each linked multipole handle counts as one device. A separate meter-only region provides a negative training example. The companion view of the Acti9 pair is excluded. The two new evaluation images come from other physical installations and other photographers. One shows a row of 13 labeled single-pole devices at an angle, and the other contributes a meter-only negative view. Several devices in one row share visual cues. They cannot establish performance across 13 independent installations.
+
+The new experiment uses the earlier 306 training inputs plus 56 crop and exposure variants from the seven new training sources. Another 72 generated rows arrange narrow breaker crops on two training backgrounds, adding 1,086 synthetic boxes. Repeating a crop does not add an independent observation. The resulting 434 training images contain no new mounted RCBO labels.
+
+The eight-epoch run starts from the previous mounted weights, freezes the first ten layers and selects a checkpoint on the unchanged ten-image product validation split. It uses seed 8039, 352 px, batch 8 and AdamW with an initial learning rate of 0.0005. The held-out comparison uses the same 0.35 confidence and 0.50 match IoU as the previous run. Each truth can match only once. Cabinet metrics cover MCB, RCBO and MCCB. The separate close-up metrics also cover RCD.
+
+The 80% diagnostic requires both precision and recall of at least 0.80 for each of the three cabinet classes, using unrounded counts. A missing class cannot satisfy the diagnostic. Precision is undefined when there are no predictions. Recall is undefined when there are no targets. A small validation set or a single successful diagnostic cannot certify field performance. Single scans and scans combined with tiles are separate comparisons.
+
+#### Offline reproduction
+
+Use the existing private mounted trial and input caches. A first retrieval of the new source files requires `--fetch` on both training and evaluation commands. The optional audit requires the complete source cache from earlier experiments, including the other product classes. It excludes generated variants and counts each original once. It checks the file digest and compares oriented RGB content scaled to fit 896 px. Manually check alternate angles and near duplicates as well.
+
+```sh
+python -m scripts.train_din_transfer runs/rows-mounted/fit/weights/best.pt --out runs/din-transfer
+python -m scripts.evaluate_din_transfer runs/rows-mounted/fit/weights/best.pt runs/din-transfer --out runs/din-transfer-results.json
+python -m scripts.audit_din_sources
+```
+
+The source audit found 496 distinct normalized images across the source manifests, with 328 training, 46 validation and 122 test originals. Those counts cover the full lineage, including the original multiclass work. The evaluator reuses the recorded parent predictions for the previously scored sets and runs both checkpoints on the new views.
+
+#### Whole photos and tiled scans
+
+[352 px comparison](din_transfer_results.json) and [640 px whole-photo comparison](din_whole_results.json) record the matching counts, per-class results, negative views and detected coordinates. The 640 px check is an exploratory follow-up after examining the 352 px result. It runs both models on the full image without changing the confidence threshold or applying tiles. To reproduce it, use the evaluation command above with `--whole` and a separate output file. All of these cases are now regression examples. Keep them out of training and threshold selection.
+
+Each pair below lists matches / extra boxes. Only the four breaker labels are scored in the close-up rows. For previous cabinet sets at 352 px the parent results come from the earlier fixed report.
+
+| Test | Parent 352 | Candidate 352 | Parent 640 | Candidate 640 |
+| --- | ---: | ---: | ---: | ---: |
+| 10 targets among 46 validation photos | 7 / 13 | 7 / 10 | 5 / 23 | 5 / 11 |
+| 10 targets among 46 test photos | 8 / 12 | 6 / 27 | 4 / 17 | 1 / 30 |
+| 16 additional breaker photos | 9 / 6 | 8 / 8 | 9 / 12 | 6 / 9 |
+| 48 cable controls | 0 / 0 | 0 / 0 | 0 / 0 | 0 / 0 |
+| 38 installed targets | 2 / 6 | 4 / 2 | 12 / 4 | 18 / 5 |
+| 4 meter-box devices and controls | 0 / 3 | 0 / 5 | 0 / 5 | 0 / 5 |
+| 13 oblique devices and meter control | 0 / 1 | 0 / 2 | 0 / 2 | 0 / 2 |
+| All 55 installed targets | 2 / 10 | 4 / 9 | 12 / 11 | 18 / 12 |
+| MCB | 0 / 2 | 2 / 2 | 11 / 4 | 18 / 4 |
+| MCCB | 2 / 7 | 2 / 7 | 1 / 7 | 0 / 8 |
+| RCBO | 0 / 1 | 0 / 0 | 0 / 0 | 0 / 0 |
+| Cabinet precision | 16.7% | 30.8% | 52.2% | 60.0% |
+| Cabinet recall | 3.6% | 7.3% | 21.8% | 32.7% |
+| Cabinet negative views with alerts | 4 of 7 | 2 of 7 | 3 of 7 | 4 of 7 |
+
+The 640 px candidate matched 18 of 42 MCBs with four extra MCB boxes (81.8% MCB precision and 42.9% MCB recall). Sixteen matches came from a single view. It missed both MCCBs and all 11 RCBOs. It found none of the devices in the newly reserved oblique row. The 640 px model comparison is exploratory, and the higher resolution also reduced close-up performance. The validation mAP50 of 0.912 on ten close-ups cannot be interpreted as cabinet accuracy.
+
+Tiling at 352 px raised matches on the 55 installed targets from five for the parent to six for the candidate, but extra boxes rose from 33 to 238. One ABB image accounted for 219 of the candidate's false positives. No model or resolution reached the per-class diagnostic. Keep this trial private and keep the default detector and scan settings unchanged.
+
+**Next evaluation.** Prioritize independently sourced, legibly marked RCBO and MCCB rows, oblique cabinets and negative examples of meters and industrial controllers. Reserve new physical cabinets for validation and testing before any further model selection. Compare a training run with fewer repeated crops against the same starting checkpoint to test whether repetition contributes to false positives.

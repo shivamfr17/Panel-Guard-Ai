@@ -47,11 +47,11 @@ def retry(detector, image, active, view):
     return mapped
 
 
-def collect(detector, active, rows, directory, views, *, originals=False):
+def collect(detector, active, rows, directory, views, *, originals=False, first_size=BASE_SIZE):
     samples = []
     for row in rows:
         image = load_photo(directory/row["sha256"], not originals and row["label"] is not None)
-        first = predict(detector, image, active, BASE_SIZE)
+        first = predict(detector, image, active, first_size)
         alternatives = {} if first else {v: retry(detector, image, active, v) for v in views}
         truth = []
         if row["label"] is not None:
