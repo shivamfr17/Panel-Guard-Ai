@@ -111,7 +111,9 @@ def ordered_names(value: Any) -> list[str]:
             raise ValueError("Dataset class IDs must be continuous and start at zero.") from exc
     if not isinstance(value, (list, tuple)) or not value:
         raise ValueError("Dataset metadata must provide a non-empty 'names' list or mapping.")
-    names = [str(name).strip() for name in value]
+    if not all(isinstance(name, str) for name in value):
+        raise ValueError("Dataset class names must be strings.")
+    names = [name.strip() for name in value]
     if any(not name for name in names) or len({name.casefold() for name in names}) != len(names):
         raise ValueError("Dataset class names must be non-empty and unique.")
     return names
@@ -171,13 +173,18 @@ def per_class_ap50(result: Any, class_names: list[str]) -> dict[str, float]:
 
 
 def _find_layout(root: Path) -> tuple[Path, Path, Path]:
+    layouts = []
     for images in root.rglob("images"):
         if not images.is_dir() or not all((images / split).is_dir() for split in SPLITS.values()):
             continue
         labels = images.parent / "labels"
         if labels.is_dir() and all((labels / split).is_dir() for split in SPLITS.values()):
-            return images.parent, images, labels
-    raise FileNotFoundError("Expected paired images/{train01,val01,test01} and labels directories.")
+            layouts.append((images.parent, images, labels))
+    if not layouts:
+        raise FileNotFoundError("Expected paired images/{train01,val01,test01} and labels directories.")
+    if len(layouts) > 1:
+        raise ValueError("Multiple wiring datasets found. Refusing to choose a layout by directory order.")
+    return layouts[0]
 
 
 def _read_class_names(dataset_root: Path, extraction_root: Path) -> list[str]:
@@ -186,33 +193,68 @@ def _read_class_names(dataset_root: Path, extraction_root: Path) -> list[str]:
     except ImportError as exc:
         raise RuntimeError("Dataset preparation requires PyYAML.") from exc
 
-    candidates = sorted(
-        path for path in extraction_root.rglob("*")
-        if path.is_file() and path.suffix.lower() in {".yaml", ".yml"}
-    )
-    for path in candidates:
-        config = yaml.safe_load(path.read_text(encoding="utf-8"))
-        if isinstance(config, dict) and "names" in config:
+    # Use the closest metadata on the selected layout's ancestry. An unrelated
+    # experiment elsewhere in the archive may reverse the meaning of class IDs.
+    folder, root = dataset_root.resolve(), extraction_root.resolve()
+    if not folder.is_relative_to(root):
+        raise ValueError("Dataset must be within the extracted archive.")
+    while True:
+        mappings = []
+        for path in sorted(folder.iterdir()):
+            if not path.is_file() or path.suffix.lower() not in {".yaml", ".yml"}:
+                continue
+            config = yaml.safe_load(path.read_text(encoding="utf-8"))
+            if not isinstance(config, dict) or "names" not in config:
+                continue
             names = ordered_names(config["names"])
             if config.get("nc") is not None and int(config["nc"]) != len(names):
                 raise ValueError(f"Dataset nc does not match names in {path}.")
-            return names
-    raise FileNotFoundError(
-        f"No YAML class-name mapping found under {extraction_root}; refusing to infer labels."
-    )
+            if mappings and names != mappings[0]:
+                raise ValueError(f"Conflicting YAML class mappings in {folder}.")
+            mappings.append(names)
+        if mappings:
+            return mappings[0]
+        if folder == root:
+            break
+        folder = folder.parent
+    raise FileNotFoundError(f"No YAML class mapping for {dataset_root}. Refusing to infer labels.")
+
+
+def decoded_image_digest(path: Path) -> str:
+    from PIL import Image, ImageOps
+
+    with Image.open(path) as raw:
+        image = ImageOps.exif_transpose(raw).convert("RGB")
+        digest = hashlib.sha256(f"{image.width}x{image.height}:".encode())
+        digest.update(image.tobytes())
+        return digest.hexdigest()
+
+
+def _split_files(folder: Path) -> list[Path]:
+    return [path for path in folder.iterdir()
+            if not (path.is_file() and path.name in {".DS_Store", "Thumbs.db"})]
 
 
 def audit_dataset(extraction_root: Path, output_root: Path) -> dict[str, Any]:
     dataset_root, image_root, label_root = _find_layout(extraction_root)
     names = _read_class_names(dataset_root, extraction_root)
     all_hashes: dict[str, str] = {}
+    decoded: dict[str, str] = {}
     splits = {}
 
     for split_name, source_split in SPLITS.items():
-        images = sorted(
-            path for path in (image_root / source_split).iterdir()
-            if path.is_file() and path.suffix.lower() in IMAGE_EXTENSIONS
-        )
+        # Ultralytics walks subdirectories. Never let an unaudited image enter training.
+        entries = _split_files(image_root / source_split)
+        if any(path.is_dir() or path.suffix.lower() not in IMAGE_EXTENSIONS for path in entries):
+            raise ValueError(f"Unexpected file or subdirectory in the {split_name} image folder.")
+        images = sorted(entries)
+        image_ids = {image.stem for image in images}
+        annotations = _split_files(label_root / source_split)
+        if len(image_ids) != len(images):
+            raise ValueError(f"Multiple images share an annotation in {split_name}.")
+        if any(not path.is_file() or path.suffix != ".txt" or path.stem not in image_ids
+               for path in annotations):
+            raise ValueError(f"Unpaired annotation in {split_name}.")
         if not images:
             raise ValueError(f"The {split_name} split has no supported images.")
         counts = [0] * len(names)
@@ -227,6 +269,10 @@ def audit_dataset(extraction_root: Path, output_root: Path) -> dict[str, Any]:
                     f"Duplicate image content across dataset files: {image.name} and {all_hashes[digest]}"
                 )
             all_hashes[digest] = image.name
+            pixels = decoded_image_digest(image)
+            if pixels in decoded:
+                raise ValueError(f"Repeated decoded photo: {image} and {decoded[pixels]}")
+            decoded[pixels] = str(image)
             for class_id in parse_label_text(label.read_text(encoding="utf-8"), len(names), label):
                 counts[class_id] += 1
                 total_boxes += 1
@@ -259,6 +305,7 @@ def audit_dataset(extraction_root: Path, output_root: Path) -> dict[str, Any]:
         "class_names": names,
         "splits": splits,
         "unique_image_hashes": len(all_hashes),
+        "unique_decoded_images": len(decoded),
         "data_yaml": str(data_config_path),
     }
 
