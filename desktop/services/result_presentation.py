@@ -192,7 +192,7 @@ def render_comparison_result_html(
         "<h3>Colour guide for the photo</h3>"
         "<p><span class='good'>Green</span> = OCR line matched the reference list. "
         "<span class='bad'>Red</span> = OCR read a line that is not in the reference list. "
-        "<span class='review'>Orange</span> = OCR reading is uncertain and needs a person to check it.</p>"
+        "<span class='review'>Orange</span> = check the reading or location.</p>"
     )
 
     line_positions = _ocr_line_positions(ocr_result_path)
@@ -231,6 +231,9 @@ def render_comparison_result_html(
                 if found else
                 "Look for this label yourself. OCR may have missed it; this does not prove it is absent."
             )
+            if row.get("status") == "POSITION_REVIEW":
+                label = "CHECK POSITION"
+                action = str(row.get("note", "Verify framing and label position."))
             body += (
                 "<tr><td><b>" + escape(str(row.get("expected_label", "")))
                 + "</b></td><td class='" + css + "'>" + escape(label)

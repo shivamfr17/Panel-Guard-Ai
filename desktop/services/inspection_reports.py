@@ -56,7 +56,7 @@ def _public_ocr_payload(payload: dict[str, Any] | None) -> dict[str, Any] | None
         return None
     allowed = (
         "schema_version", "engine", "engine_version", "language",
-        "source_image", "created_at_utc", "word_count", "text", "words", "limitations",
+        "source_image", "image_size", "created_at_utc", "word_count", "text", "words", "limitations",
     )
     return {key: payload[key] for key in allowed if key in payload}
 
@@ -395,7 +395,7 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
     if overlay_path.is_file():
         html.append("<p><b>Colour-coded comparison photo</b></p>")
         html.append(f"<img class='overlay-image' src='{escape(overlay_path.as_uri())}'>")
-        html.append("<p class='muted'>Green: matched · Red: OCR text not in list · Orange: check reading.</p>")
+        html.append("<p class='muted'>Green: matched · Red: OCR text not in list · Orange: check reading or position.</p>")
 
     ocr = photo.get("ocr")
     if ocr:
@@ -425,6 +425,8 @@ def _photo_section(photo: dict[str, Any], index: int) -> str:
         for item in reference.get("results") or []:
             found = item.get("status") == "MATCHED"
             result_text = "Found in OCR" if found else "Not found — check photograph"
+            if item.get("status") == "POSITION_REVIEW":
+                result_text = "Check position — " + str(item.get("note", "Verify framing."))
             result_class = "good" if found else "review"
             lines = " / ".join(str(value) for value in (item.get("ocr_lines") or [])) or "—"
             html.append(
@@ -577,7 +579,7 @@ def render_inspection_report_html(report: dict[str, Any]) -> str:
         "<div class='summary'><b>Quick result — read this first</b><br>",
         f"{int(summary.get('labels_found_in_ocr', 0) or 0)} expected labels matched · ",
         f"{int(summary.get('labels_to_review', 0) or 0)} expected labels need checking.<br>",
-        "<b>Photo colours:</b> Green = matched text · Red = OCR text not in reference · Orange = uncertain OCR reading.",
+        "<b>Photo colours:</b> Green = matched text · Red = OCR text not in reference · Orange = check reading or position.",
         "<br><i>These are text-comparison results only, not confirmation of physical wiring.</i></div>",
         "<div class='summary'><b>Technical details</b><br>",
         f"Photographs: {int(summary.get('photograph_count', 0) or 0)} · ",
@@ -701,7 +703,7 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
         "</tr></table>",
         "<p><b>Photo colours:</b> <span class='good'>Green = matched label</span> · "
         "<span class='bad'>Red = OCR text not in reference</span> · "
-        "<span class='review'>Orange = uncertain OCR reading</span>.</p>",
+        "<span class='review'>Orange = check reading or position</span>.</p>",
         "<p class='muted'>A missing label is a prompt to inspect the photo, not proof that a wire or component is absent.</p></div>",
     ]
 
@@ -751,6 +753,9 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
                 status = "MATCHED" if found else "CHECK PHOTO"
                 css = "good" if found else "review"
                 action = "Confirm on original photo." if found else "Look for this label yourself; OCR may have missed it."
+                if item.get("status") == "POSITION_REVIEW":
+                    status = "CHECK POSITION"
+                    action = str(item.get("note", "Verify framing and position."))
                 evidence = []
                 for detail in item.get("ocr_line_details") or []:
                     if not isinstance(detail, dict):
@@ -771,7 +776,7 @@ def render_simple_inspection_report_html(report: dict[str, Any]) -> str:
                 html.append(
                     "<tr><td><b>" + escape(str(item.get("expected_label", ""))) +
                     "</b></td><td class='" + css + "'>" + status +
-                    "</td><td>" + evidence_html + "</td><td>" + action + "</td></tr>"
+                    "</td><td>" + evidence_html + "</td><td>" + escape(action) + "</td></tr>"
                 )
             html.append("</table>")
             extras = reference.get("unmatched_ocr_lines") or []

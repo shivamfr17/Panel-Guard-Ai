@@ -229,6 +229,7 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
         "engine_path": engine["path"],
         "language": engine["language"],
         "source_image": source.name,
+        "image_size": [original.width, original.height],
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "word_count": len(words),
         "words": words,

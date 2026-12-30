@@ -39,6 +39,8 @@ def build(assets, english, out):
         "CODE": (ROOT / "app.js").read_text(encoding="utf-8"),
         "ICON": (ROOT.parent / "desktop/resources/icons/panel-guard.svg").read_text(encoding="utf-8"),
         "IMAGE": encoded((ROOT / "terminal-board.png").read_bytes()),
+        "SWAPPED": encoded((ROOT / "swapped.png").read_bytes()),
+        "ALIGNED": encoded((ROOT / "aligned.png").read_bytes()),
         "CSV": escape((ROOT / "reference.csv").read_text(encoding="utf-8")),
         "LIBRARY": library.decode().replace("</script", "<\\/script"),
         "WORKER": encoded(engine + b"\n" + worker),

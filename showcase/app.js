@@ -55,15 +55,26 @@ async function recognize(image) {
 const key = label => label.replace(/\s/g,"").toUpperCase();
 const sample = $("photo");
 const csv = $("reference").textContent.trim();
-const defaults = csv.split("\n").slice(1).map(row=>row.split(",")[0]);
+const {labels: defaults, regions: defaultRegions} = parseCSV(csv);
+const boards = [...document.querySelectorAll("[data-board]")];
+let regions = defaultRegions, draftRegions, checkRegions = true;
 let source = sample, reference = [...defaults], readings = null, showMarks = false, busy = false;
 function statusText(text) { $("status").textContent = text; }
 function setBusy(value) {
   busy = value;
+  for (const button of boards) button.disabled = busy;
   for (const id of ["open","scan","edit","reset","original"]) $(id).disabled = busy;
   for (const id of ["save","json","print","marked"]) $(id).disabled = busy || !readings;
   $("loading").hidden = !busy;
   $("scan").lastChild.nodeValue = busy ? "Processing…" : "Scan labels";
+}
+function outsideRegion(word) {
+  const region = checkRegions && regions.get(key(word.text));
+  if (!region) return false;
+  const [left,top,right,bottom] = region;
+  const [x,y,w,h] = word.box;
+  const cx = (x+w/2)*100, cy = (y+h/2)*100;
+  return !(left <= cx && cx <= right && top <= cy && cy <= bottom);
 }
 function comparison() {
   const labels = new Set(reference.map(key));
@@ -72,10 +83,12 @@ function comparison() {
     const id = key(word.text);
     if (!observed.has(id) || observed.get(id).confidence < word.confidence) observed.set(id,word);
   }
-  const matches = reference.filter(label => observed.has(key(label)));
+  const misplaced = new Set((readings || []).filter(outsideRegion).map(w=>key(w.text)));
+  const positions = reference.filter(label=>misplaced.has(key(label)));
+  const matches = reference.filter(label => observed.has(key(label)) && !misplaced.has(key(label)));
   const missing = reference.filter(label => !observed.has(key(label)));
   const extras = [...observed.values()].filter(word => !labels.has(key(word.text)));
-  return {matches, missing, extras, observed};
+  return {matches, missing, extras, observed, positions, misplaced};
 }
 function draw(marked, canvas=$("canvas")) {
   const scale = Math.min(1,2600 / Math.max(source.naturalWidth,source.naturalHeight));
@@ -87,11 +100,13 @@ function draw(marked, canvas=$("canvas")) {
   if (!marked || !readings) return;
   const unit = Math.max(0.5,Math.max(w,h)/1440);
   const expected = new Set(reference.map(key));
+  const {misplaced} = comparison();
   for (const word of readings) {
     const [x,y,bw,bh] = word.box.map((v,i)=>v*(i%2?h:w));
     const good = expected.has(key(word.text));
-    const color = !expected.size ? "#14608e" : good ? "#00785d" : "#b83229";
-    const caption = (!expected.size ? "READ" : good ? "MATCH" : "EXTRA") + "  " + word.confidence + "%";
+    const check = misplaced.has(key(word.text));
+    const color = check ? "#995000" : !expected.size ? "#14608e" : good ? "#00785d" : "#b83229";
+    const caption = check ? "CHECK POSITION" : (!expected.size ? "READ" : good ? "MATCH" : "EXTRA") + "  " + word.confidence + "%";
     ctx.lineWidth = 5*unit;
     ctx.strokeStyle = color;
     ctx.strokeRect(x-9*unit,y-8*unit,bw+18*unit,bh+16*unit);
@@ -104,6 +119,25 @@ function draw(marked, canvas=$("canvas")) {
     ctx.fillStyle = "white";
     ctx.fillText(caption,tx+9*unit,ty+24*unit);
   }
+  if (!checkRegions) return;
+  for (const label of reference) {
+    const id = key(label), region = regions.get(id);
+    if (!region || (!misplaced.has(id) && readings.some(word=>key(word.text)===id))) continue;
+    const [l,t,r,b] = region.map((v,i)=>v*(i%2?h:w)/100);
+    ctx.strokeStyle = "#6440a5";
+    ctx.lineWidth = 4*unit;
+    ctx.setLineDash([10*unit,6*unit]);
+    ctx.strokeRect(l,t,r-l,b-t);
+    ctx.setLineDash([]);
+    const caption = "Expect " + label;
+    ctx.font = "bold " + 20*unit + "px Arial";
+    const tw = Math.min(w,ctx.measureText(caption).width+18*unit);
+    const tx = Math.min(l,w-tw), ty = Math.min(h-30*unit, b+30*unit<=h ? b : b-30*unit);
+    ctx.fillStyle = "#6440a5";
+    ctx.fillRect(tx,ty,tw,30*unit);
+    ctx.fillStyle = "white";
+    ctx.fillText(caption,tx+9*unit,ty+22*unit,Math.max(1,tw-18*unit));
+  }
 }
 function switchView(marked) {
   showMarks = Boolean(marked && readings);
@@ -112,11 +146,14 @@ function switchView(marked) {
   draw(showMarks);
 }
 function render() {
-  const {matches,missing,extras,observed} = comparison();
+  const {matches,missing,extras,observed,positions,misplaced} = comparison();
   const hasList = reference.length > 0, checked = readings && hasList;
+  const positionCount = reference.filter(label=>checkRegions && regions.has(key(label))).length;
+  $("scope").textContent = !hasList ? "No list selected" : positionCount ?
+    "Checking text and " + positionCount + " position" + (positionCount===1 ? "" : "s") : "Checking text only";
   $("total").textContent = reference.length;
   $("matched").textContent = checked ? matches.length : "–";
-  $("missing").textContent = checked ? missing.length : "–";
+  $("missing").textContent = checked ? missing.length + positions.length : "–";
   const note = $("notice");
   note.className = "notice";
   if (!readings) {
@@ -125,10 +162,11 @@ function render() {
     note.textContent = "No clear labels found. Try a sharp, evenly lit close-up.";
   } else if (!hasList) {
     note.textContent = "OCR complete. Add a reference with Edit list to compare these readings.";
-  } else if (missing.length || extras.length) {
+  } else if (missing.length || extras.length || positions.length) {
     note.classList.add("review");
     const brief = list => list.slice(0,4).join(", ") + (list.length>4 ? " and "+(list.length-4)+" more" : "");
-    note.textContent = [missing.length ? "Not read · " + brief(missing) : "",
+    note.textContent = [positions.length ? "Check position · " + brief(positions) : "",
+      missing.length ? "Not read · " + brief(missing) : "",
       extras.length ? "Outside list · " + brief(extras.map(w=>w.text)) : ""].filter(Boolean).join("   /   ");
   } else {
     note.classList.add("matched");
@@ -148,6 +186,7 @@ function render() {
   for (const label of reference) {
     const word = observed.get(key(label));
     if (!readings) row(label,null,"Waiting");
+    else if (misplaced.has(key(label))) row(label,word,"Position","warn");
     else if (word) row(label,word,"Matched","good");
     else row(label,null,"Check photo","warn");
   }
@@ -167,11 +206,18 @@ function loadPhoto(image, name) {
   $("name").textContent = name;
   readings = null;
   showMarks = false;
-  reference = image===sample ? [...defaults] : [];
-  statusText(image===sample ? "Sample loaded · 1440 × 860" : "Photo ready · " + image.naturalWidth+" × "+image.naturalHeight);
+  const example = boards.some(button=>button.dataset.board===image.id);
+  for (const button of boards) button.setAttribute("aria-pressed",button.dataset.board===image.id);
+  reference = example ? [...defaults] : [];
+  regions = example ? defaultRegions : new Map();
+  checkRegions = example;
+  statusText(example ? "Sample loaded · 1440 × 860" : "Photo ready · " + image.naturalWidth+" × "+image.naturalHeight);
   render();
 }
-$("reset").onclick = ()=>loadPhoto(sample,"Training panel 01");
+for (const button of boards) {
+  button.onclick = ()=>loadPhoto($(button.dataset.board),button.textContent);
+}
+$("reset").onclick = ()=>boards[0].click();
 $("open").onclick = ()=>$("upload").click();
 $("upload").onchange = async function() {
   const file = this.files[0];
@@ -220,9 +266,10 @@ $("save").onclick = ()=>{
 };
 $("print").onclick = ()=>{switchView(true); window.print();};
 $("json").onclick = ()=>{
-  const {matches,missing,extras} = comparison();
+  const {matches,missing,extras,positions} = comparison();
   const payload = {mode:"Offline label review",photo:$("name").textContent, reference, readings,
-    boxFormat:"relative left, top, width, height", comparison:reference.length ? {matches,missing,extras} : null,
+    boxFormat:"relative left, top, width, height", comparison:reference.length ? {matches,missing,extras,positions} : null,
+    expectedRegionPct:checkRegions ? Object.fromEntries(reference.filter(l=>regions.has(key(l))).map(l=>[l,regions.get(key(l))])) : {},
     note:"OCR review only. Verify the original. No electrical safety determination."};
   download(new Blob([JSON.stringify(payload,null,2)],{type:"application/json"}),"PanelGuard-labels.json");
 };
@@ -247,10 +294,27 @@ function parseCSV(text) {
   if (index<0) throw new Error("Use a CSV with an expected_label column.");
   const labels = rows.map(row=>row[index]||"").filter(Boolean);
   if (!labels.length || labels.some(s=>/[\r\n]/.test(s))) throw new Error("Use one identifier per row.");
-  return labels;
+  const cols = ["left_pct","top_pct","right_pct","bottom_pct"].map(h=>headers.indexOf(h));
+  const regions = new Map();
+  for (const row of rows) {
+    const fields = cols.map(i=>row[i]||"");
+    if (!row[index] || !fields.some(Boolean)) continue;
+    const [l,t,r,b] = fields.map(Number);
+    if (fields.includes("") || !(0<=l && l<r && r<=100 && 0<=t && t<b && b<=100)) {
+      throw new Error("Each location needs four valid edges from 0 to 100 percent.");
+    }
+    regions.set(key(row[index]), [l,t,r,b]);
+  }
+  return {labels,regions};
+}
+function editRegions(values,enabled) {
+  draftRegions=values;
+  $("regions").hidden=!values.size;
+  $("checkRegions").checked=Boolean(values.size && enabled);
 }
 $("edit").onclick = ()=>{
   $("entries").value=reference.join("\n");
+  editRegions(regions,checkRegions);
   $("message").textContent="";
   $("editor").showModal();
 };
@@ -261,7 +325,9 @@ $("csv").onchange=async function() {
   if (!file) return;
   try {
     if(file.size>1024*1024) throw new Error("Choose a CSV smaller than 1 MB.");
-    $("entries").value=parseCSV(await file.text()).join("\n");
+    const imported=parseCSV(await file.text());
+    $("entries").value=imported.labels.join("\n");
+    editRegions(imported.regions,true);
     $("message").textContent="";
   } catch(e) {$("message").textContent=e.message;}
 };
@@ -274,6 +340,8 @@ $("apply").onclick=()=>{
     $("message").textContent="Remove duplicate identifiers."; return;
   }
   reference=labels;
+  regions=draftRegions;
+  checkRegions=$("checkRegions").checked;
   $("editor").close();
   render();
 };
@@ -281,4 +349,4 @@ $("cancel").onclick=()=>$("editor").close();
 $("about").onclick=()=>$("info").showModal();
 $("close").onclick=()=>$("info").close();
 setBusy(true);
-sample.decode().then(()=>$("reset").onclick()).catch(()=>{statusText("Sample unavailable. Open a photo.");setBusy(false);});
+Promise.all(boards.map(button=>$(button.dataset.board).decode())).then(()=>boards[0].onclick()).catch(()=>{statusText("Sample unavailable. Open a photo.");setBusy(false);});

@@ -73,3 +73,20 @@ def test_demo_upload_real_ocr_comparison_and_phone_preview(tmp_path, monkeypatch
         assert overlay.is_file() and path.read_bytes() == original
     finally:
         server.stop()
+
+
+@pytest.mark.parametrize("board, count, checks", [
+    ("aligned", 6, set()), ("swapped", 4, {"W102", "W105"}),
+])
+def test_live_ocr_distinguishes_the_same_six_identifiers_in_different_locations(tmp_path, board, count, checks):
+    try:
+        configure_tesseract()
+    except RuntimeError as exc:
+        pytest.skip(f"English Tesseract is required for the live scan: {exc}")
+    result = run_tesseract_ocr(SAMPLE / f"{board}.png", tmp_path)
+    check = compare_ocr_to_reference(result["json_path"], SAMPLE / "reference.csv")
+    assert check["image_size"] == [1440, 860]
+    assert check["summary"]["matched_count"] == count
+    assert check["summary"]["review_count"] == len(checks)
+    assert not check["extra_readings"]
+    assert {row["expected_label"] for row in check["results"] if row.get("position") == "outside"} == checks

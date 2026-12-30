@@ -28,15 +28,20 @@ LEGENDS = {
 def comparison_note(report):
     missing = [row for row in report.get("results", [])
                if row.get("status") == "NOT_FOUND_IN_OCR_REVIEW"]
+    positions = [str(row.get("expected_label", "")) for row in report.get("results", [])
+                 if row.get("status") == "POSITION_REVIEW"]
+    position_note = "Check position and framing for " + ", ".join(positions[:6]) if positions else ""
+    if len(positions) > 6:
+        position_note += f" and {len(positions) - 6} more"
     if not missing:
-        return "Check readings against the original photograph."
+        return position_note or "Check readings against the original photograph."
     unknown = [str(row["expected_label"]) for row in missing if not row.get("expected_region_pct")]
     note = f"{len(missing)} unread reference label(s). This does not confirm a missing wire."
     if unknown:
         note += " No location supplied for " + ", ".join(unknown[:6])
         if len(unknown) > 6:
             note += f" and {len(unknown) - 6} more"
-    return note
+    return (note + " · " + position_note) if position_note else note
 
 
 class MarkedPreview(QDialog):

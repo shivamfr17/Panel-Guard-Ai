@@ -44,6 +44,11 @@ def create_comparison_overlay(
         for row in comparison_report.get("results", [])
         if isinstance(row, dict) and row.get("status") == "MATCHED"
     }
+    check_positions = {
+        normalize_label(row.get("expected_label", ""))
+        for row in comparison_report.get("results", [])
+        if isinstance(row, dict) and row.get("status") == "POSITION_REVIEW"
+    }
     grouped: dict[tuple, list[dict]] = {}
     for word in words:
         if not isinstance(word, dict) or not str(word.get("text", "")).strip():
@@ -59,7 +64,7 @@ def create_comparison_overlay(
     regions = []
     for group in grouped.values():
         whole = normalize_label(" ".join(str(w["text"]) for w in group))
-        if whole in matched_labels:
+        if whole in matched_labels or whole in check_positions:
             regions.append(group)
         else:
             regions.extend([word] for word in group)
@@ -73,7 +78,9 @@ def create_comparison_overlay(
                 pass
         average = sum(confidence_values) / len(confidence_values) if confidence_values else None
         key = normalize_label(line_text)
-        if average is None or average < uncertain_below:
+        if key in check_positions:
+            color, label = ORANGE, "CHECK POSITION"
+        elif average is None or average < uncertain_below:
             color, label = ORANGE, "REVIEW"
         elif key in matched_labels:
             color, label = GREEN, "MATCHED"
@@ -99,7 +106,7 @@ def create_comparison_overlay(
         marks.box((left, top, right, bottom), color, f"{label} {line_text}")
 
     for row in comparison_report.get("results", []):
-        if not isinstance(row, dict) or row.get("status") != "NOT_FOUND_IN_OCR_REVIEW":
+        if not isinstance(row, dict) or row.get("status") not in ("NOT_FOUND_IN_OCR_REVIEW", "POSITION_REVIEW"):
             continue
         region = row.get("expected_region_pct")
         if region:

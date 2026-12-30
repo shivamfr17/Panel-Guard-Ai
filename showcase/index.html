@@ -45,6 +45,13 @@ pre{font-size:11px;white-space:pre-wrap;overflow:auto;max-height:49vh} [hidden]{
 @media(max-width:850px){.workspace{grid-template-columns:1fr;gap:14px}.intro{align-items:flex-start;flex-direction:column}.brand{font-size:18px}.bar{min-height:60px}main{padding-top:19px}.intro .actions{width:100%}.intro button{flex:auto}.table{max-height:none}.toolrow{gap:9px}.stat strong{font-size:24px}.panel .head{padding:11px 14px}footer{align-items:flex-start}.offline{font-size:12px}#canvas{max-height:none}}
 @media(max-width:450px){.brand{gap:5px}.brand svg{width:36px}.toolrow .actions{width:100%}.toolrow button{flex:auto}.modes button{font-size:12px;padding:3px 7px}td,th{padding:9px}.dim{font-size:13px}.workspace{margin-top:15px}.offline{font-size:11px}.stat small{font-size:12px}}
 @media print{body{background:white;font-size:12px}main,.bar{width:100%;padding-top:0}.workspace{display:block;margin-top:10px}.panel{box-shadow:none;border:none}.intro .actions,.toolrow,.modes,button,.foot,dialog,.offline,footer button{display:none!important}nav,.brand em{background:white;color:#142f3d}.bar{min-height:46px}h1{font-size:23px}#canvas{max-height:32vh}#scene{background:white}.table{max-height:none;overflow:visible}tr,.stats{break-inside:avoid}th,td{padding:5px 10px}th{position:static}.stats{padding:11px 18px}.stat strong{font-size:21px}.panel .head{padding:6px;min-height:30px}footer{margin-top:10px}}
+
+.examples{display:flex;gap:8px;align-items:center;margin:19px 0 -8px;flex-wrap:wrap}
+.examples .eyebrow{margin-right:6px}.examples button{border-radius:20px;min-height:34px;padding:6px 15px;font-size:13px}
+.examples button[aria-pressed=true]{background:#143e50;color:#fff;border-color:#143e50}
+#regions{background:#edf5f8;padding:8px 11px;border-radius:6px;font-size:14px}
+@media(max-width:520px){.examples{gap:6px}.examples .eyebrow{width:100%}.examples button{padding:6px 10px;font-size:12px}}
+@media print{.examples{display:none}}
 </style>
 </head>
 <body>
@@ -59,6 +66,12 @@ pre{font-size:11px;white-space:pre-wrap;overflow:auto;max-height:49vh} [hidden]{
       <button id="scan" class="primary"><svg viewBox="0 0 24 24"><path d="M3 8V3h5m8 0h5v5m0 8v5h-5m-8 0H3v-5M2 12h20M8 8h8M8 16h8"/></svg>Scan labels</button>
     </div>
   </div>
+  <div class="examples" role="group" aria-label="Load an example board">
+    <span class="eyebrow">Sample boards</span>
+    <button data-board="photo">Wrong label</button>
+    <button data-board="swapped">Swapped labels</button>
+    <button data-board="aligned">All aligned</button>
+  </div>
   <div class="workspace">
     <section class="panel">
       <div class="row head"><h2 id="name">Training panel 01</h2><div class="modes">
@@ -70,11 +83,11 @@ pre{font-size:11px;white-space:pre-wrap;overflow:auto;max-height:49vh} [hidden]{
       </div>
     </section>
     <section class="panel">
-      <div class="row head"><h2>Reference check</h2><button class="link" id="edit">Edit list</button></div>
+      <div class="row head"><div><h2>Reference check</h2><div id="scope" class="dim" style="font-size:12px"></div></div><button class="link" id="edit">Edit list</button></div>
       <div class="stats">
         <div class="stat"><strong id="total">6</strong><small>Expected</small></div>
         <div class="stat"><strong class="good" id="matched">–</strong><small>Matched</small></div>
-        <div class="stat"><strong class="warn" id="missing">–</strong><small>Unread</small></div>
+        <div class="stat"><strong class="warn" id="missing">–</strong><small>To review</small></div>
       </div>
       <div class="notice" id="notice" aria-live="polite">Choose Scan labels to start.</div>
       <div class="table"><table><thead><tr><th>Identifier</th><th>OCR score</th><th>Result</th></tr></thead><tbody id="rows"></tbody></table></div>
@@ -88,15 +101,19 @@ pre{font-size:11px;white-space:pre-wrap;overflow:auto;max-height:49vh} [hidden]{
   <input type="file" accept=".csv,text/csv" id="csv" hidden><button id="csvOpen">Import CSV</button>
   <button id="csvSave" class="link">Sample CSV</button>
   <textarea id="entries" rows="7" aria-label="Expected identifiers" spellcheck="false"></textarea>
+  <div id="regions" hidden><label><input id="checkRegions" type="checkbox"> Check label positions</label>
+    <p>Use only with the same framing. Regions follow the imported identifiers. New identifiers use text only.</p></div>
   <p class="bad" id="message" role="alert"></p>
   <div class="row"><button id="cancel">Cancel</button><button class="primary" id="apply">Apply list</button></div>
 </dialog>
 <dialog id="info"><div class="row"><h2>About this demo</h2><button id="close">Close</button></div>
-  <p>Panel Guard AI · Browser label demo. This file runs English OCR on your device. It compares complete words against your list. CSV locations are ignored. The sample is an illustration with a deliberate label mismatch.</p>
+  <p>Panel Guard AI · Browser label demo. This file runs English OCR on your device. It compares complete words against your list. For references with percentage regions, the center of every reading must fall within the expected box. Verify framing before interpreting the result. The three boards are illustrations.</p>
   <p>OCR scores describe the engine’s confidence. They do not measure inspection accuracy. Component and damage detection are outside this demo.</p>
   <p>Tesseract.js 6.0.1, Tesseract.js-core 6.0.0 and Tesseract English fast data. Language data copyright 1988–1995 Hewlett Packard Company and 2006–2022 Google Inc. Apache License 2.0.</p>
   <pre>@@LICENSES@@</pre>
 </dialog>
+<img id="swapped" alt="" hidden src="data:image/png;base64,@@SWAPPED@@">
+<img id="aligned" alt="" hidden src="data:image/png;base64,@@ALIGNED@@">
 <img id="photo" alt="" hidden src="data:image/png;base64,@@IMAGE@@">
 <script id="reference" type="text/plain">@@CSV@@</script>
 <script type="text/plain" id="language">@@LANGUAGE@@</script>
