@@ -1,0 +1,506 @@
+{
+  "base_size": 352,
+  "base_threshold": 0.35,
+  "checkpoint": "9476e7c7f86564ff066f827e2287e7e53275e803419c4e3274997f38b8a760fb",
+  "evaluation": {
+    "breakers": {
+      "baseline": {
+        "additions": [],
+        "by_label": {
+          "mcb": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 3
+          },
+          "mccb": {
+            "fn": 3,
+            "fp": 2,
+            "tp": 1
+          },
+          "rcbo": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 0
+          },
+          "rcd": {
+            "fn": 0,
+            "fp": 1,
+            "tp": 4
+          }
+        },
+        "controls_with_alerts": 0,
+        "counts": {
+          "fn": 8,
+          "fp": 4,
+          "tp": 8
+        },
+        "empty_targets": 4,
+        "photos": 16,
+        "retries": 0
+      },
+      "candidate": {
+        "additions": [
+          {
+            "matched": false,
+            "miss_reason": "switch_mode_power_supply",
+            "prediction": "switch_mode_power_supply",
+            "score": 0.71803,
+            "sha256": "ef1b398df852ec52c9a11572e2897760ccc2b585cd6c892291e1ee8861fcd4d1",
+            "target": "mccb"
+          },
+          {
+            "matched": true,
+            "miss_reason": null,
+            "prediction": "mccb",
+            "score": 0.5282,
+            "sha256": "e4fb0a54129719303d067d223b9712d8dccbbcadf0a9bb89762fa8724aaa27c3",
+            "target": "mccb"
+          }
+        ],
+        "by_label": {
+          "mcb": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 3
+          },
+          "mccb": {
+            "fn": 2,
+            "fp": 2,
+            "tp": 2
+          },
+          "rcbo": {
+            "fn": 4,
+            "fp": 0,
+            "tp": 0
+          },
+          "rcd": {
+            "fn": 0,
+            "fp": 1,
+            "tp": 4
+          },
+          "switch_mode_power_supply": {
+            "fn": 0,
+            "fp": 1,
+            "tp": 0
+          }
+        },
+        "controls_with_alerts": 0,
+        "counts": {
+          "fn": 7,
+          "fp": 5,
+          "tp": 9
+        },
+        "empty_targets": 2,
+        "photos": 16,
+        "retries": 4
+      }
+    },
+    "controls": {
+      "baseline": {
+        "additions": [],
+        "by_label": {},
+        "controls_with_alerts": 0,
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "empty_targets": 0,
+        "photos": 48,
+        "retries": 0
+      },
+      "candidate": {
+        "additions": [],
+        "by_label": {},
+        "controls_with_alerts": 0,
+        "counts": {
+          "fn": 0,
+          "fp": 0,
+          "tp": 0
+        },
+        "empty_targets": 0,
+        "photos": 48,
+        "retries": 48
+      }
+    },
+    "test": {
+      "baseline": {
+        "additions": [],
+        "by_label": {
+          "busbar": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 0
+          },
+          "cabinet_fan": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 2
+          },
+          "cable_connector": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 1
+          },
+          "cable_gland": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 0
+          },
+          "contactor": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 2
+          },
+          "control_relay": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 2
+          },
+          "current_transformer": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 0
+          },
+          "fuse": {
+            "fn": 1,
+            "fp": 3,
+            "tp": 1
+          },
+          "hmi": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 1
+          },
+          "mcb": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 2
+          },
+          "mccb": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 2
+          },
+          "plc": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 1
+          },
+          "push_button": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 1
+          },
+          "rcbo": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 0
+          },
+          "rcd": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 3
+          },
+          "selector_switch": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 2
+          },
+          "switch_mode_power_supply": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 1
+          },
+          "terminal_block": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 1
+          },
+          "thermal_overload_relay": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 3
+          },
+          "variable_frequency_drive": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 0
+          }
+        },
+        "controls_with_alerts": 0,
+        "counts": {
+          "fn": 21,
+          "fp": 13,
+          "tp": 25
+        },
+        "empty_targets": 12,
+        "photos": 46,
+        "retries": 0
+      },
+      "candidate": {
+        "additions": [
+          {
+            "matched": false,
+            "miss_reason": "thermal_overload_relay",
+            "prediction": "thermal_overload_relay",
+            "score": 0.44439,
+            "sha256": "b12da67c07147a0927b1181a4de85ea6dac98faa5d2a6e59c525dc0b1f334ad0",
+            "target": "contactor"
+          },
+          {
+            "matched": true,
+            "miss_reason": null,
+            "prediction": "hmi",
+            "score": 0.60919,
+            "sha256": "8ad9416c17b38e1485481da2fe40fac65e52f8451b4660715c455f173151dd57",
+            "target": "hmi"
+          },
+          {
+            "matched": false,
+            "miss_reason": "mcb",
+            "prediction": "mcb",
+            "score": 0.77071,
+            "sha256": "b2ab46d218b4035f065d6cbac46cf97f2b2111a9c7f9e9268ffb58f4a6bd4f3e",
+            "target": "rcbo"
+          },
+          {
+            "matched": false,
+            "miss_reason": "poor_overlap",
+            "prediction": "plc",
+            "score": 0.52511,
+            "sha256": "1a04e029fa92a5f40943405f3985e2933d9cc23715912772c3703e68bc6b514d",
+            "target": "variable_frequency_drive"
+          }
+        ],
+        "by_label": {
+          "busbar": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 0
+          },
+          "cabinet_fan": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 2
+          },
+          "cable_connector": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 1
+          },
+          "cable_gland": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 0
+          },
+          "contactor": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 2
+          },
+          "control_relay": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 2
+          },
+          "current_transformer": {
+            "fn": 2,
+            "fp": 0,
+            "tp": 0
+          },
+          "fuse": {
+            "fn": 1,
+            "fp": 3,
+            "tp": 1
+          },
+          "hmi": {
+            "fn": 0,
+            "fp": 1,
+            "tp": 2
+          },
+          "mcb": {
+            "fn": 1,
+            "fp": 2,
+            "tp": 2
+          },
+          "mccb": {
+            "fn": 0,
+            "fp": 0,
+            "tp": 2
+          },
+          "plc": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 1
+          },
+          "push_button": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 1
+          },
+          "rcbo": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 0
+          },
+          "rcd": {
+            "fn": 0,
+            "fp": 2,
+            "tp": 3
+          },
+          "selector_switch": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 2
+          },
+          "switch_mode_power_supply": {
+            "fn": 1,
+            "fp": 0,
+            "tp": 1
+          },
+          "terminal_block": {
+            "fn": 1,
+            "fp": 1,
+            "tp": 1
+          },
+          "thermal_overload_relay": {
+            "fn": 0,
+            "fp": 1,
+            "tp": 3
+          },
+          "variable_frequency_drive": {
+            "fn": 2,
+            "fp": 1,
+            "tp": 0
+          }
+        },
+        "controls_with_alerts": 0,
+        "counts": {
+          "fn": 20,
+          "fp": 16,
+          "tp": 26
+        },
+        "empty_targets": 8,
+        "photos": 46,
+        "retries": 12
+      }
+    }
+  },
+  "selected": {
+    "threshold": 0.35,
+    "view": "448"
+  },
+  "validation": [
+    {
+      "counts": {
+        "fn": 21,
+        "fp": 11,
+        "tp": 25
+      },
+      "f1": 0.6097560975609756,
+      "threshold": 0.35,
+      "view": null
+    },
+    {
+      "counts": {
+        "fn": 20,
+        "fp": 12,
+        "tp": 26
+      },
+      "f1": 0.6190476190476191,
+      "threshold": 0.55,
+      "view": "320"
+    },
+    {
+      "counts": {
+        "fn": 20,
+        "fp": 13,
+        "tp": 26
+      },
+      "f1": 0.611764705882353,
+      "threshold": 0.35,
+      "view": "320"
+    },
+    {
+      "counts": {
+        "fn": 19,
+        "fp": 14,
+        "tp": 27
+      },
+      "f1": 0.6206896551724138,
+      "threshold": 0.55,
+      "view": "padded"
+    },
+    {
+      "counts": {
+        "fn": 19,
+        "fp": 15,
+        "tp": 27
+      },
+      "f1": 0.6136363636363636,
+      "threshold": 0.35,
+      "view": "padded"
+    },
+    {
+      "counts": {
+        "fn": 19,
+        "fp": 11,
+        "tp": 27
+      },
+      "f1": 0.6428571428571429,
+      "threshold": 0.55,
+      "view": "448"
+    },
+    {
+      "counts": {
+        "fn": 18,
+        "fp": 11,
+        "tp": 28
+      },
+      "f1": 0.6588235294117647,
+      "threshold": 0.35,
+      "view": "448"
+    },
+    {
+      "counts": {
+        "fn": 20,
+        "fp": 15,
+        "tp": 26
+      },
+      "f1": 0.5977011494252874,
+      "threshold": 0.55,
+      "view": "512"
+    },
+    {
+      "counts": {
+        "fn": 18,
+        "fp": 16,
+        "tp": 28
+      },
+      "f1": 0.6222222222222222,
+      "threshold": 0.35,
+      "view": "512"
+    },
+    {
+      "counts": {
+        "fn": 20,
+        "fp": 16,
+        "tp": 26
+      },
+      "f1": 0.5909090909090909,
+      "threshold": 0.55,
+      "view": "640"
+    },
+    {
+      "counts": {
+        "fn": 20,
+        "fp": 19,
+        "tp": 26
+      },
+      "f1": 0.5714285714285714,
+      "threshold": 0.35,
+      "view": "640"
+    }
+  ]
+}

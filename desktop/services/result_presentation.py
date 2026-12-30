@@ -192,7 +192,7 @@ def render_comparison_result_html(
         "<h3>Colour guide for the photo</h3>"
         "<p><span class='good'>Green</span> = OCR line matched the reference list. "
         "<span class='bad'>Red</span> = OCR read a line that is not in the reference list. "
-        "<span class='review'>Orange</span> = OCR reading is uncertain and needs a person to check it.</p>"
+        "<span class='review'>Orange</span> = check the reading or location.</p>"
     )
 
     line_positions = _ocr_line_positions(ocr_result_path)
@@ -231,6 +231,9 @@ def render_comparison_result_html(
                 if found else
                 "Look for this label yourself. OCR may have missed it; this does not prove it is absent."
             )
+            if row.get("status") == "POSITION_REVIEW":
+                label = "CHECK POSITION"
+                action = str(row.get("note", "Verify framing and label position."))
             body += (
                 "<tr><td><b>" + escape(str(row.get("expected_label", "")))
                 + "</b></td><td class='" + css + "'>" + escape(label)
@@ -297,6 +300,16 @@ def render_component_result_html(
             "small, hidden, blurred or unfamiliar parts in this photograph.</div>"
         )
     else:
+        def has_conflict(item):
+            return bool(item.get("breaker_candidates") if isinstance(item, dict)
+                        else getattr(item, "breaker_candidates", None))
+
+        if any(has_conflict(item) for item in proposals):
+            body += (
+                "<div class='warning'><b>Conflicting breaker labels</b><br>"
+                "Each amber box marks one region with multiple possible types. "
+                "Check the product markings on the original photo before choosing a type.</div>"
+            )
         body += "<table>"
         for index, item in enumerate(proposals, start=1):
             if isinstance(item, dict):
@@ -320,9 +333,11 @@ def render_component_result_html(
                     coordinate_text = "Not available"
             else:
                 coordinate_text = "Not available"
+            score_cell = ("Review required" if has_conflict(item)
+                          else "Score " + escape(score_text))
             body += (
                 "<tr><td><b>" + f"{index:02d}" + "</b></td><td><b>" + escape(str(name))
-                + "</b></td><td>Score " + escape(score_text)
+                + "</b></td><td>" + score_cell
                 + "</td><td>" + escape(str(phrase)) + "</td><td>Box " + escape(coordinate_text)
                 + "</td></tr>"
             )

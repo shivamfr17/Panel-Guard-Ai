@@ -1195,7 +1195,109 @@ def test_saved_comparison_preserves_unchanged_review(monkeypatch, qapp, tmp_path
         page.close()
 
 
-def test_startup_checks_before_home_and_reuses_results(monkeypatch, qapp):
+
+@pytest.mark.parametrize("outcome", ["success", "failure", "finished_before_attach"])
+def test_open_workspace_during_one_required_scan(monkeypatch, qapp, outcome):
+    from threading import Event
+    from types import SimpleNamespace
+    from PySide6.QtCore import QCoreApplication, QEvent
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui, startup
+    from desktop.services.hardware_info import HardwareReport
+    from desktop.services.runtime_check import RuntimeCheck
+
+    release = Event()
+    calls = []
+    hardware = HardwareReport("Windows", "AMD64", 16, 8, ["Example GPU"], "Dedicated", True, True, "CPU", [])
+
+    def run(callback):
+        calls.append(1)
+        results = []
+        for name in startup.StartupDialog.names[1:]:
+            if name == "Grounding DINO":
+                if not release.wait(15):
+                    raise RuntimeError("Test timed out")
+                if outcome == "failure":
+                    raise RuntimeError("Model check interrupted")
+            item = RuntimeCheck(name, True, True, "READY", [])
+            results.append(item)
+            callback(item)
+        return results
+
+    def until(predicate):
+        for _ in range(500):
+            if predicate():
+                return
+            QTest.qWait(10)
+        pytest.fail("Missing startup notification")
+
+    monkeypatch.setattr(startup, "get_hardware_report", lambda: hardware)
+    monkeypatch.setattr(startup, "run_ai_runtime_checks", run)
+    monkeypatch.setattr(ui, "initialize_database", lambda: None)
+    monkeypatch.setattr(ui, "list_inspections", lambda limit=100: [])
+    monkeypatch.setattr(ui, "run_ai_runtime_checks", lambda *a: pytest.fail("Duplicate scan"))
+    welcome = startup.StartupDialog()
+    window = None
+    try:
+        welcome.show()
+        until(lambda: len(welcome.scan.results) == 2)
+        assert welcome.start.isEnabled() and welcome.worker.isRunning()
+        welcome.start.click()
+        session = welcome.report
+        assert session is welcome.scan
+        if outcome == "finished_before_attach":
+            release.set()
+            until(lambda: session.worker is None)
+        window = ui.MainWindow(startup_report=session)
+        welcome.deleteLater()
+        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+        window.show()
+        window.navigate_to(1)
+        page = window.new_inspection_page
+        diagnostics = window.hardware_page
+        if outcome != "finished_before_attach":
+            assert not diagnostics.refresh_button.isEnabled()
+            assert not diagnostics.restore_button.isEnabled()
+            diagnostics.refresh()
+            assert page.runtime_available == {"OpenCV", "Tesseract OCR"}
+            assert "grounding" not in page._phone_scan_modes()
+            assert "CHECKING" in window.telemetry_engine.text()
+            page._mobile_receiver = SimpleNamespace(scan_modes=tuple(page._phone_scan_modes()))
+        release.set()
+        until(lambda: diagnostics._worker is None)
+        assert diagnostics.refresh_button.isEnabled() and diagnostics.restore_button.isEnabled()
+        assert calls == [1]
+        if outcome == "failure":
+            assert not page.runtime_available
+            assert "CHECK FAILED" in window.telemetry_engine.text()
+            assert "Model check interrupted" in diagnostics.details.toPlainText()
+            assert "ocr" not in page._mobile_receiver.scan_modes
+        else:
+            assert page.runtime_available == set(startup.StartupDialog.names[1:])
+            assert "SETUP READY" in window.telemetry_engine.text()
+            if outcome == "success":
+                assert "grounding" in page._mobile_receiver.scan_modes
+    finally:
+        release.set()
+        if window is not None:
+            window.new_inspection_page._mobile_receiver = None
+            until(lambda: window.hardware_page._worker is None)
+            window.close()
+        else:
+            until(lambda: welcome.worker is None)
+            welcome.close()
+
+
+def test_importing_ocr_service_does_not_load_ocr_stack():
+    import subprocess
+    import sys
+
+    subprocess.run([sys.executable, "-c",
+                    "import sys; from desktop.app import startup; "
+                    "assert 'pytesseract' not in sys.modules"], check=True, timeout=60)
+
+
+def test_startup_can_finish_at_welcome_and_reuse_results(monkeypatch, qapp):
     from PySide6.QtTest import QTest
     from desktop.app import main_window as ui, startup
     from desktop.services import hardware_info
@@ -1226,7 +1328,8 @@ def test_startup_checks_before_home_and_reuses_results(monkeypatch, qapp):
     for attempt in range(2):
         if attempt:
             dialog.retry.click()
-        assert not dialog.start.isEnabled()
+        assert dialog.start.isEnabled()
+        assert not dialog.retry.isEnabled()
         for _ in range(200):
             if dialog.worker is None:
                 break
@@ -1459,4 +1562,109 @@ def test_detector_controls_run_and_show_wire_results(qapp, monkeypatch, tmp_path
         page._update_wire_findings([])
         assert "Damage may still be present" in page.wire_findings_text.toPlainText()
     finally:
+        page.close()
+
+
+def test_settings_opens_desktop_updates(monkeypatch, qapp):
+    from desktop.app import main_window, update_dialog
+
+    opened = []
+    monkeypatch.setattr(update_dialog, "installed", lambda: None)
+    monkeypatch.setattr(update_dialog.UpdateDialog, "exec", lambda dialog: opened.append(dialog.windowTitle()))
+    window = _build_window(monkeypatch, main_window)
+    try:
+        window.navigate_to(3)
+        window.show()
+        qapp.processEvents()
+        button = window.hardware_page.update_button
+        assert button.isVisible() and button.isEnabled()
+        button.click()
+        assert opened == ["Software updates"]
+    finally:
+        window.close()
+        qapp.processEvents()
+
+
+def test_phone_upload_routes_per_photo_and_returns_marked_results(monkeypatch, qapp, tmp_path):
+    import base64
+    import io
+    import json
+    import urllib.request
+    from PIL import Image
+    from PySide6.QtTest import QTest
+    from desktop.app import main_window as ui
+    from desktop.services import component_pipeline, mobile_transfer
+
+    page = ui.NewInspectionPage()
+    page.inspection_folder = tmp_path
+    page.active_inspection_id = "session"
+    page.runtime_available = {"Tesseract OCR", "Grounding DINO"}
+    weights = tmp_path / "pilot.pt"
+    defect = tmp_path / "cable.pt"
+    monkeypatch.setattr(ui, "panel_weights", lambda: weights)
+    monkeypatch.setattr(ui, "configured_defect_model_path", lambda: defect)
+    monkeypatch.setattr(component_pipeline, "panel_weights", lambda: weights)
+    monkeypatch.setattr(component_pipeline, "configured_defect_model_path", lambda: defect)
+    assert page._phone_scan_modes() == ["ocr", "grounding"]
+    weights.touch()
+    defect.touch()
+    assert page._phone_scan_modes() == ["ocr", "grounding", "yolo", "defects"]
+    monkeypatch.setattr(mobile_transfer, "add_inspection_photo", lambda *_: None)
+    calls = []
+
+    def model(engine, request):
+        calls.append(engine)
+        if engine == "grounding":
+            raise RuntimeError("private model path")
+        if engine == "yolo":
+            return [("mccb", 0.82, (80, 60, 240, 180))]
+        return [("cut_outer_insulation", 0.73, (80, 60, 240, 180))]
+
+    monkeypatch.setattr(component_pipeline, "run_model", model)
+    receiver = ui.MobileTransferServer(
+        "session", tmp_path, on_photo=lambda path: page.mobile_photo_received.emit(str(path), "session"),
+        scan_modes=page._phone_scan_modes(), bind_host="127.0.0.1", advertise_host="127.0.0.1",
+    )
+    page._mobile_receiver = receiver
+    image = io.BytesIO()
+    Image.new("RGB", (320, 240), "white").save(image, format="JPEG")
+    try:
+        base = receiver.start().split("/?")[0]
+        headers = {"X-Panel-Token": receiver.token}
+        jobs = []
+        for mode in ("grounding", "yolo", "defects"):
+            upload = urllib.request.Request(base + "/upload", data=image.getvalue(),
+                                            headers={**headers, "X-Panel-Scan": mode})
+            with urllib.request.urlopen(upload, timeout=5) as response:
+                jobs.append(json.load(response)["job"])
+        for _ in range(600):
+            QTest.qWait(10)
+            if page.file_list.count() == 3 and page._worker is None:
+                break
+        assert calls == ["grounding", "yolo", "defects"]
+        assert page._worker is None
+        results = []
+        for job in jobs:
+            poll = urllib.request.Request(base + "/result", headers={**headers, "X-Panel-Job": job})
+            with urllib.request.urlopen(poll, timeout=5) as response:
+                results.append(json.load(response))
+        assert results[0]["state"] == "failed"
+        assert "private" not in json.dumps(results[0])
+        for index, (mode, score) in enumerate([("yolo", 82), ("defects", 73)], 1):
+            result = results[index]
+            assert result["photo"] == index + 1
+            assert result["mode"] == mode and result["state"] == "ready"
+            assert result["readings"][0]["confidence"] == score
+            assert result["readings"][0]["region"] == [25, 25, 50, 50]
+            with Image.open(io.BytesIO(base64.b64decode(result["preview"]))) as marked:
+                assert marked.size == (320, 240)
+                assert marked.getpixel((80, 100)) != (255, 255, 255)
+        assert "MCCB" in results[1]["readings"][0]["text"]
+        assert results[2]["detector"] == "Cable Defect YOLO"
+        assert page._current_tool == "defect_details"
+        assert len(page.component_overlay_by_image) == 2
+        assert len(list((tmp_path / "results").glob("*_component_suggestions.json"))) == 2
+        assert not getattr(page, "marked_dialog", None)
+    finally:
+        page.stop_phone()
         page.close()

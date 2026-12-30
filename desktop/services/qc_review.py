@@ -182,9 +182,23 @@ def build_qc_review(
         if not isinstance(comparison_results, list):
             comparison_results = []
         for row in comparison_results:
-            if not isinstance(row, dict) or row.get("status") != "NOT_FOUND_IN_OCR_REVIEW":
+            if not isinstance(row, dict):
                 continue
             label = str(row.get("expected_label") or "").strip()
+            if row.get("status") == "POSITION_REVIEW":
+                add_finding(
+                    "REFERENCE_POSITION_REVIEW",
+                    "Check label position",
+                    f'{label} — {row.get("note", "Verify label position.")}',
+                    "Compare the image framing with the reference. Rescan if the location is unavailable.",
+                    source="REFERENCE",
+                    details={"expected_label": label, "position": row.get("position"),
+                             "expected_region_pct": row.get("expected_region_pct"),
+                             "observed": row.get("ocr_line_details", [])},
+                )
+                continue
+            if row.get("status") != "NOT_FOUND_IN_OCR_REVIEW":
+                continue
             reference_missing += 1
             add_finding(
                 "REFERENCE_LABEL_NOT_FOUND",

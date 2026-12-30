@@ -18,6 +18,7 @@ Welcome to the documentation for Panel Guard AI, an offline-first desktop assist
 | Understand privacy and local data | [Security and privacy](SECURITY_PRIVACY.md) |
 | Check icon sources and bundled asset licences | [Icon attribution](ICON_ATTRIBUTION.md) |
 | Check what is implemented | [Implementation status](IMPLEMENTATION_STATUS.md) |
+| Resume the latest development work | [Development continuity status](DEVELOPMENT_STATUS.md) |
 | Contribute code | [Contributing guide](../CONTRIBUTING.md) |
 
 ## Product principles

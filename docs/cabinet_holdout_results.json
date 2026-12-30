@@ -1,0 +1,377 @@
+{
+  "checkpoint": "9476e7c7f86564ff066f827e2287e7e53275e803419c4e3274997f38b8a760fb",
+  "confidence": 0.35,
+  "input_size": 352,
+  "manifest": "ef1a70612766c22946c3874c9aa3f67c20a8ca52a12be6c74897094972ec8f51",
+  "match_iou": 0.5,
+  "source_photos": 7,
+  "summary": {
+    "combined": {
+      "by_class": {
+        "mcb": {
+          "fn": 25,
+          "fp": 1,
+          "tp": 0
+        },
+        "mccb": {
+          "fn": 1,
+          "fp": 1,
+          "tp": 1
+        },
+        "rcbo": {
+          "fn": 11,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "counts": {
+        "fn": 37,
+        "fp": 2,
+        "tp": 1
+      },
+      "negative_views": 4,
+      "negative_views_with_alerts": 0
+    },
+    "single": {
+      "by_class": {
+        "mcb": {
+          "fn": 25,
+          "fp": 0,
+          "tp": 0
+        },
+        "mccb": {
+          "fn": 1,
+          "fp": 1,
+          "tp": 1
+        },
+        "rcbo": {
+          "fn": 11,
+          "fp": 0,
+          "tp": 0
+        }
+      },
+      "counts": {
+        "fn": 37,
+        "fp": 1,
+        "tp": 1
+      },
+      "negative_views": 4,
+      "negative_views_with_alerts": 0
+    }
+  },
+  "views": {
+    "abb": {
+      "combined": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {
+            "tp": 1
+          },
+          "rcbo": {}
+        },
+        "counts": {
+          "tp": 1
+        },
+        "predictions": [
+          {
+            "best_same_class_iou": 0.6383,
+            "confidence": 0.9621,
+            "label": "mccb",
+            "xyxy": [
+              84.1,
+              14.1,
+              2378.0,
+              3260.3
+            ]
+          }
+        ],
+        "unscored": {
+          "cable_connector": 1,
+          "plc": 2
+        }
+      },
+      "single": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {
+            "tp": 1
+          },
+          "rcbo": {}
+        },
+        "counts": {
+          "tp": 1
+        },
+        "predictions": [
+          {
+            "best_same_class_iou": 0.6383,
+            "confidence": 0.9621,
+            "label": "mccb",
+            "xyxy": [
+              84.1,
+              14.1,
+              2378.0,
+              3260.3
+            ]
+          }
+        ],
+        "unscored": {}
+      },
+      "targets": 1,
+      "tiles": 35
+    },
+    "automation": {
+      "combined": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {},
+        "predictions": [],
+        "unscored": {
+          "cabinet_fan": 1,
+          "plc": 4,
+          "terminal_block": 1
+        }
+      },
+      "single": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {},
+        "predictions": [],
+        "unscored": {
+          "plc": 4
+        }
+      },
+      "targets": 0,
+      "tiles": 49
+    },
+    "controls": {
+      "combined": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {},
+        "predictions": [],
+        "unscored": {
+          "cable_gland": 2,
+          "current_transformer": 11,
+          "rcd": 1
+        }
+      },
+      "single": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {},
+        "predictions": [],
+        "unscored": {}
+      },
+      "targets": 0,
+      "tiles": 42
+    },
+    "fuji": {
+      "combined": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {
+            "fn": 1,
+            "fp": 1
+          },
+          "rcbo": {}
+        },
+        "counts": {
+          "fn": 1,
+          "fp": 1
+        },
+        "predictions": [
+          {
+            "best_same_class_iou": 0.4981,
+            "confidence": 0.9574,
+            "label": "mccb",
+            "xyxy": [
+              0.0,
+              7.5,
+              1880.6,
+              2445.0
+            ]
+          }
+        ],
+        "unscored": {
+          "hmi": 1
+        }
+      },
+      "single": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {
+            "fn": 1,
+            "fp": 1
+          },
+          "rcbo": {}
+        },
+        "counts": {
+          "fn": 1,
+          "fp": 1
+        },
+        "predictions": [
+          {
+            "best_same_class_iou": 0.4981,
+            "confidence": 0.9574,
+            "label": "mccb",
+            "xyxy": [
+              0.0,
+              7.5,
+              1880.6,
+              2445.0
+            ]
+          }
+        ],
+        "unscored": {}
+      },
+      "targets": 1,
+      "tiles": 49
+    },
+    "meter": {
+      "combined": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {},
+        "predictions": [],
+        "unscored": {}
+      },
+      "single": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {},
+        "predictions": [],
+        "unscored": {}
+      },
+      "targets": 0,
+      "tiles": 42
+    },
+    "rail": {
+      "combined": {
+        "by_class": {
+          "mcb": {
+            "fn": 7,
+            "fp": 1
+          },
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {
+          "fn": 7,
+          "fp": 1
+        },
+        "predictions": [
+          {
+            "best_same_class_iou": 0.2076,
+            "confidence": 0.849,
+            "label": "mcb",
+            "xyxy": [
+              1245.8,
+              300.0,
+              1503.8,
+              704.6
+            ]
+          }
+        ],
+        "unscored": {
+          "control_relay": 1
+        }
+      },
+      "single": {
+        "by_class": {
+          "mcb": {
+            "fn": 7
+          },
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {
+          "fn": 7
+        },
+        "predictions": [],
+        "unscored": {
+          "control_relay": 1
+        }
+      },
+      "targets": 7,
+      "tiles": 35
+    },
+    "two_rows": {
+      "combined": {
+        "by_class": {
+          "mcb": {
+            "fn": 18
+          },
+          "mccb": {},
+          "rcbo": {
+            "fn": 11
+          }
+        },
+        "counts": {
+          "fn": 29
+        },
+        "predictions": [],
+        "unscored": {}
+      },
+      "single": {
+        "by_class": {
+          "mcb": {
+            "fn": 18
+          },
+          "mccb": {},
+          "rcbo": {
+            "fn": 11
+          }
+        },
+        "counts": {
+          "fn": 29
+        },
+        "predictions": [],
+        "unscored": {}
+      },
+      "targets": 29,
+      "tiles": 28
+    },
+    "wiring": {
+      "combined": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {},
+        "predictions": [],
+        "unscored": {}
+      },
+      "single": {
+        "by_class": {
+          "mcb": {},
+          "mccb": {},
+          "rcbo": {}
+        },
+        "counts": {},
+        "predictions": [],
+        "unscored": {}
+      },
+      "targets": 0,
+      "tiles": 14
+    }
+  }
+}

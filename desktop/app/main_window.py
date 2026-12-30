@@ -932,6 +932,13 @@ class HardwareDiagnosticsPage(QWidget):
         storage_layout.addLayout(storage_actions)
         layout.addWidget(storage_panel)
 
+        self.update_button = QPushButton("Check for updates")
+        self.update_button.setObjectName("secondary")
+        set_button_icon(self.update_button, "download", 16)
+        self.update_button.setToolTip("Check GitHub for compatible desktop updates")
+        self.update_button.clicked.connect(self.show_updates)
+        layout.addWidget(self.update_button)
+
         self.details_toggle = QPushButton("Show technical diagnostics  ▾")
         self.details_toggle.setObjectName("secondary")
         self.details_toggle.setCheckable(True)
@@ -949,12 +956,53 @@ class HardwareDiagnosticsPage(QWidget):
         layout.addWidget(self.details)
         layout.addStretch(1)
 
+    def show_updates(self):
+        from desktop.app.update_dialog import UpdateDialog
+        dialog = UpdateDialog(self, TaskWorker)
+        dialog.exec()
+        dialog.deleteLater()
+
     def refresh(self) -> None:
         if (
-            (self._worker is not None and self._worker.isRunning())
+            self._worker is not None
             or (self._backup_restore_worker is not None and self._backup_restore_worker.isRunning())
         ):
             return
+        self._show_checking()
+        worker = TaskWorker(
+            lambda: (get_hardware_report(), run_ai_runtime_checks(self.engine_checked.emit)), self
+        )
+        self._worker = worker
+        worker.succeeded.connect(self._show_report)
+        worker.failed.connect(self._show_failure)
+        worker.finished.connect(self._finish_refresh)
+        worker.finished.connect(worker.deleteLater)
+        worker.start()
+
+    def follow_startup(self, scan):
+        """Take ownership before the bootstrap deletes the welcome dialog."""
+        scan.setParent(self)
+        self._startup = scan
+        self._worker = scan.worker
+        self._show_checking()
+        scan.progress.connect(self.engine_checked)
+        scan.completed.connect(self._startup_finished)
+        for check in scan.results:
+            self.engine_checked.emit(check)
+        if scan.worker is None:
+            self._startup_finished()
+
+    @Slot()
+    def _startup_finished(self):
+        scan, self._startup = self._startup, None
+        if scan.report is not None:
+            self._show_report(scan.report)
+        else:
+            self._show_failure(scan.error or "The system check did not complete.")
+        self._finish_refresh()
+        scan.deleteLater()
+
+    def _show_checking(self):
         self.refresh_button.setEnabled(False)
         self.backup_button.setEnabled(False)
         self.restore_button.setEnabled(False)
@@ -968,15 +1016,6 @@ class HardwareDiagnosticsPage(QWidget):
         self.details.setPlainText(
             "Checking CPU, memory, graphics adapter, Tesseract and required AI runtimes…"
         )
-        worker = TaskWorker(
-            lambda: (get_hardware_report(), run_ai_runtime_checks(self.engine_checked.emit)), self
-        )
-        self._worker = worker
-        worker.succeeded.connect(self._show_report)
-        worker.failed.connect(self._show_failure)
-        worker.finished.connect(self._finish_refresh)
-        worker.finished.connect(worker.deleteLater)
-        worker.start()
 
     @Slot(object)
     def _show_report(self, result) -> None:
@@ -3259,10 +3298,19 @@ class NewInspectionPage(QWidget):
     def _next_mobile_scan(self):
         if self._worker is not None or not self._mobile_queue:
             return
-        item, receiver = self._mobile_queue.pop(0)
+        while self._mobile_queue:
+            item, receiver = self._mobile_queue.pop(0)
+            mode = receiver.scan_mode(item.data(Qt.ItemDataRole.UserRole)) if receiver else None
+            if mode:
+                break
+        else:
+            return
         self.file_list.setCurrentItem(item)
         self._focus_blueprint_section("preview")
-        self.run_ocr(mobile=receiver)
+        if mode == "ocr":
+            self.run_ocr(mobile=receiver)
+        else:
+            self.run_component_scan(mobile=receiver, engine=mode, wire_review=mode == "defects")
         self.info_label.setText(f"Scanning photo {self.file_list.currentRow() + 1} from your phone…")
 
     def stop_phone(self):
@@ -3275,6 +3323,19 @@ class NewInspectionPage(QWidget):
             dialog.hide()
             dialog.deleteLater()
         self.stop_phone_button.hide()
+
+    def _phone_scan_modes(self):
+        available = getattr(self, "runtime_available", {"Tesseract OCR"})
+        modes = []
+        if "Tesseract OCR" in available:
+            modes.append("ocr")
+        if "Grounding DINO" in available:
+            modes.append("grounding")
+        if panel_weights().is_file():
+            modes.append("yolo")
+        if configured_defect_model_path().is_file():
+            modes.append("defects")
+        return modes
 
     def connect_phone(self) -> None:
         if self._phone_dialog is not None:
@@ -3291,6 +3352,7 @@ class NewInspectionPage(QWidget):
             receiver = MobileTransferServer(
                 self.active_inspection_id or self.inspection_folder.name,
                 self.inspection_folder,
+                scan_modes=self._phone_scan_modes(),
                 on_photo=lambda path: self.mobile_photo_received.emit(
                     str(path), receiver.inspection_id
                 ),
@@ -4212,46 +4274,46 @@ class NewInspectionPage(QWidget):
             self.ocr_button, "Reading…", "Scan labels", on_success, on_failure,
         )
 
-    def run_component_scan(self, *, wire_review=False) -> None:
+    def run_component_scan(self, *, wire_review=False, mobile=None, engine=None) -> None:
         item = self.file_list.currentItem()
         if item is None or self.inspection_folder is None:
             return
         image_key = item.data(Qt.ItemDataRole.UserRole)
         output_dir = self.inspection_folder / "results"
 
-        engine = self.detector_choice.currentData()
+        engine = engine or self.detector_choice.currentData()
         confidence = self.component_confidence.value() / 100
+        photo_number = self.file_list.currentRow() + 1
 
         def task():
+            if mobile:
+                mobile.update_scan(image_key, "scanning", photo=photo_number)
             if wire_review:
-                return scan_defects(
-                    image_key,
-                    output_dir,
+                result = scan_defects(image_key, output_dir, confidence_threshold=confidence)
+            else:
+                result = scan_components(
+                    image_key, output_dir, engine=engine, wire_review=False,
                     confidence_threshold=confidence,
                 )
-            return scan_components(
-                image_key,
-                output_dir,
-                engine=engine,
-                wire_review=wire_review,
-                confidence_threshold=confidence,
-            )
+            if mobile:
+                mobile.publish_detections(image_key, *result)
+            return result
 
         def on_success(result):
             proposals, overlay_path, detector_name = result
             self.proposals_by_image[image_key] = proposals
             if self._current_image_key() == image_key:
                 self._update_wire_findings(proposals)
+            save_warning = ""
             try:
                 save_component_suggestions(
                     image_key, proposals, output_dir, overlay_path,
                     detector_name=detector_name,
                 )
             except (OSError, TypeError, ValueError) as exc:
-                QMessageBox.warning(
-                    self, "Could not save component suggestions",
-                    f"The visual suggestions are available for this session, but could not be added to future reports.\n\n{exc}",
-                )
+                save_warning = " These suggestions could not be saved for future reports."
+                if not mobile:
+                    QMessageBox.warning(self, "Could not save component suggestions", f"{save_warning.strip()}\n\n{exc}")
             output_text = render_component_result_html(proposals, overlay_path, detector_name)
             self.component_output_by_image[image_key] = output_text
             self.component_overlay_by_image[image_key] = str(overlay_path)
@@ -4262,14 +4324,19 @@ class NewInspectionPage(QWidget):
                 self.show_preview(item)
                 self.component_results.setHtml(output_text)
                 self._focus_blueprint_section("defect_details" if wire_review else "defects")
-                self._open_marks("components")
+                if not mobile:
+                    self._open_marks("components")
             self.info_label.setText(
-                f"{detector_name} produced {len(proposals)} component proposal(s). Confirm each on the original photo."
+                f"{detector_name} suggested {len(proposals)} region(s). Review the original photo.{save_warning}"
             )
 
         def on_failure(message):
             self.component_results.setPlainText(message)
-            QMessageBox.warning(self, "Component suggestions unavailable", message)
+            if mobile:
+                mobile.update_scan(image_key, "failed", message="Scan failed. Check the detector on the PC.")
+                self.info_label.setText("Phone scan failed. Check the detector in Settings.")
+            else:
+                QMessageBox.warning(self, "Component suggestions unavailable", message)
 
         self._start_background_task(
             task, self.wire_scan_button if wire_review else self.component_button, "Scanning…",
@@ -4986,8 +5053,6 @@ class MainWindow(QMainWindow):
 
         self._application = QApplication.instance()
         self._wheel_zoom_guard = PreventControlWheelZoom(self)
-        if self._application is not None:
-            self._application.installEventFilter(self._wheel_zoom_guard)
 
         root = QWidget()
         root.setObjectName("root")
@@ -5185,8 +5250,16 @@ class MainWindow(QMainWindow):
         self.navigate_to(0, record_history=False)
         if startup_report is None:
             self.hardware_page.refresh()
-        else:
+        elif isinstance(startup_report, tuple):
             self.hardware_page._show_report(startup_report)
+        else:
+            self.telemetry_engine.setText("ENGINE  ·  CHECKING")
+            self.new_inspection_page._update_photo_state()
+            self.hardware_page.follow_startup(startup_report)
+
+        # Avoid routing widget construction and reparenting through Python.
+        if self._application is not None:
+            self._application.installEventFilter(self._wheel_zoom_guard)
 
     def _open_tool(self, key):
         self.navigate_to(1)
@@ -5316,6 +5389,13 @@ class MainWindow(QMainWindow):
                         if workspace._blueprint_sections[key] is page), "PROCESSING")
         self.topbar_title.setText("WORKSPACE  /  INSPECTION  /  " + feature)
 
+    def _refresh_runtime_controls(self):
+        page = self.new_inspection_page
+        if page._mobile_receiver is not None:
+            page._mobile_receiver.scan_modes = tuple(page._phone_scan_modes())
+        if page._worker is None:
+            page._update_photo_state()
+
     @Slot(object)
     def _engine_checked(self, check):
         page = self.new_inspection_page
@@ -5323,16 +5403,14 @@ class MainWindow(QMainWindow):
             page.runtime_available.add(check.name)
         else:
             page.runtime_available.discard(check.name)
-        if page._worker is None:
-            page._update_photo_state()
+        self._refresh_runtime_controls()
         self.telemetry_engine.setText(f"ENGINE  ·  {len(page.runtime_available)}/4 READY · CHECKING")
 
     def _diagnostics_failed(self, message):
         self.telemetry_engine.setText("ENGINE  ·  CHECK FAILED")
         self.telemetry_engine.setToolTip(message)
         self.new_inspection_page.runtime_available = set()
-        if self.new_inspection_page._worker is None:
-            self.new_inspection_page._update_photo_state()
+        self._refresh_runtime_controls()
 
     def _update_telemetry(self, report, checks) -> None:
         required = {"OpenCV", "Tesseract OCR", "Grounding DINO", "Qwen3-VL 2B"}
@@ -5341,8 +5419,7 @@ class MainWindow(QMainWindow):
         self.telemetry_engine.setText("ENGINE  ·  SETUP READY" if setup_ready else "ENGINE  ·  SETUP REQUIRED")
         self.telemetry_engine.setToolTip("Startup checks verify local inference. They cannot certify electrical safety.")
         self.new_inspection_page.runtime_available = available
-        if self.new_inspection_page._worker is None:
-            self.new_inspection_page._update_photo_state()
+        self._refresh_runtime_controls()
         missing = sorted(required - available)
         if missing:
             self.telemetry_engine.setToolTip("Open Settings to check " + ", ".join(missing))

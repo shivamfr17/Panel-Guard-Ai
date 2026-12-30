@@ -6,6 +6,7 @@ from tempfile import NamedTemporaryFile
 from PIL import ImageDraw, ImageFont
 
 COMPONENT = (3, 100, 150)
+BREAKER_REVIEW = (168, 89, 3)
 DAMAGE = (198, 32, 43)
 WIRE = (0, 118, 103)
 EXPECTED = (123, 53, 182)
@@ -76,8 +77,12 @@ class Markup:
 
     def proposal(self, index, item):
         key = getattr(item, "class_name", "")
+        if getattr(item, "breaker_candidates", None):
+            self.box((item.x1, item.y1, item.x2, item.y2), BREAKER_REVIEW,
+                     f"#{index} Check breaker type")
+            return
         color = COMPONENT
-        title = {"mcb": "MCB", "mccb": "MCCB"}.get(key, item.display_name)
+        title = {"mcb": "MCB", "mccb": "MCCB", "rcbo": "RCBO", "rcd": "RCD"}.get(key, item.display_name)
         if key in DAMAGE_LABELS:
             color, title = DAMAGE, DAMAGE_LABELS[key]
         elif key in ("wire", "wire_marker", "cable_connector"):

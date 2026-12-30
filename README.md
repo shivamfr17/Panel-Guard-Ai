@@ -10,6 +10,12 @@ Offline-first desktop inspection workspace for electrical control panels.
 > Community links are not live yet. Discord and Ko-fi links will be added here when the project owner is ready to publish them.
 
 
+## Run a label demonstration
+
+[Demo instructions](showcase/README.md) | [Sample board](showcase/terminal-board.png) | [Reference CSV](showcase/reference.csv)
+
+Scan the illustrated board and compare it against the CSV. Five labels should match. The bottom center reads W109 where the reference expects W105. The offline browser demo and the Windows application both support this exercise. The sample demonstrates OCR and reference comparison only.
+
 ## Project status
 
 This development branch targets offline Windows use. Before a demonstration, confirm that the Windows build succeeded for your exact commit and check every engine under Settings. [Installation](docs/INSTALLATION.md) and [demonstration checklist](docs/AI_MODEL_SETUP.md).

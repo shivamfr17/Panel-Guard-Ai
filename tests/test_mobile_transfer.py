@@ -255,3 +255,134 @@ def test_alternative_pairing_url_uses_same_session(tmp_path):
             receiver.pairing_url("8.8.8.8")
     finally:
         receiver.stop()
+
+
+def test_phone_negotiates_scan_modes_and_rejects_unavailable_uploads(tmp_path, monkeypatch):
+    import pytest
+
+    photos = []
+    monkeypatch.setattr(mobile_transfer, "add_inspection_photo", lambda *_: None)
+    server = mobile_transfer.MobileTransferServer(
+        "inspection", tmp_path, photos.append, scan_modes=["ocr", "grounding", "bogus"],
+        bind_host="127.0.0.1", advertise_host="127.0.0.1",
+    )
+    try:
+        url = server.start()
+        base = url.split("/?")[0]
+        headers = {"X-Panel-Token": server.token}
+        with urllib.request.urlopen(urllib.request.Request(base + "/v1/health", headers=headers), timeout=5) as response:
+            assert json.load(response)["scan_modes"] == ["ocr", "grounding"]
+        with urllib.request.urlopen(url, timeout=5) as response:
+            page = response.read()
+            assert b'<option value="grounding">' in page
+            assert b'<option value="defects" disabled>' in page
+            assert b'"X-Panel-Scan": scanMode' in page
+        for mode in ["defects", "unknown", "yolo"]:
+            request = urllib.request.Request(base + "/upload", data=_jpeg_bytes(),
+                                             headers={**headers, "X-Panel-Scan": mode})
+            with pytest.raises(urllib.error.HTTPError) as error:
+                urllib.request.urlopen(request, timeout=5)
+            assert error.value.code == 400
+        assert not photos and not server._jobs
+        assert not (tmp_path / "originals").exists()
+    finally:
+        server.stop()
+
+
+def test_breaker_conflict_returns_review_label_without_combined_score(tmp_path):
+    from desktop.services.component_pipeline import _group_breaker_conflicts
+    from desktop.services.open_vocabulary_detector import OpenVocabularyProposal
+
+    server = mobile_transfer.MobileTransferServer("inspection", tmp_path, scan_modes=("yolo",))
+    image = tmp_path / "private-name.jpg"
+    image.write_bytes(_jpeg_bytes())
+    job = server._register(image, "yolo")
+    proposals = _group_breaker_conflicts([
+        OpenVocabularyProposal("MCB", "mcb", "MCB", 0.84, 2, 3, 18, 15),
+        OpenVocabularyProposal("RCBO", "rcbo", "RCBO", 0.79, 2, 3, 18, 15),
+    ])
+    server.publish_detections(image, proposals, image, "Panel YOLO")
+    result = server._jobs[job]
+    assert result["state"] == "ready" and result["preview"]
+    assert result["readings"] == [{
+        "text": "#1 Check breaker type · MCB 84% / RCBO 79%",
+        "confidence": None, "region": [6.25, 12.5, 50, 50],
+    }]
+    assert image.name not in json.dumps(result)
+    assert server.scan_mode(image) is None
+    server.publish_detections(image, [], image, "Other detector")
+    assert server._jobs[job] == result
+
+
+def test_browser_refreshes_scans_without_losing_photos_or_switching_detectors(tmp_path):
+    import shutil
+    import subprocess
+
+    import pytest
+
+    node = shutil.which("node")
+    if not node:
+        pytest.skip("Node.js is needed to execute the phone page script")
+    receiver = mobile_transfer.MobileTransferServer(
+        "inspection", tmp_path, scan_modes=(), bind_host="127.0.0.1", advertise_host="127.0.0.1",
+    )
+    try:
+        url = receiver.start()
+        with urllib.request.urlopen(url, timeout=5) as response:
+            page = response.read().decode()
+        assert 'id="refresh-modes"' in page
+        script = page.split("<script>", 1)[1].split("</script>", 1)[0]
+        receiver.scan_modes = ("ocr", "yolo")
+        # Run the served script against the live receiver, with only the DOM
+        # and timer scheduler stubbed. No photo should leave the page.
+        harness = r"""
+(function () {
+const assert = require("node:assert/strict");
+const location = new URL(process.argv[2]);
+const nodes = new Map();
+const document = {
+  addEventListener() {},
+  getElementById(id) {
+    if (!nodes.has(id)) nodes.set(id, {addEventListener() {}});
+    return nodes.get(id);
+  }
+};
+const select = document.getElementById("scan-mode");
+select.options = ["ocr", "yolo", "defects"].map(value =>
+  ({value, textContent: value + " (unavailable)", disabled: true}));
+select.value = "";
+select.querySelector = selector => selector === "option:enabled"
+  ? select.options.find(o => !o.disabled) : select.options[2];
+const timers = [];
+const setTimeout = (fn, delay) => timers.push({fn, delay});
+const clearTimeout = () => {};
+const fetch = (path, init) => globalThis.fetch(new URL(path, location), init);
+"""
+        checks = r"""
+(async () => {
+  const photo = {name:"cabinet.jpg"};
+  selected = [photo];
+  await timers[0].fn();
+  assert.equal(mode.value, "ocr");
+  assert.equal(button.disabled, false);
+  assert.equal(mode.options[1].textContent, "yolo");
+  mode.value = "yolo";
+  mode.onchange();
+  await refreshModes.onclick();
+  assert.equal(mode.value, "yolo");
+  applyModes(["ocr"]);
+  assert.equal(button.disabled, true);
+  assert.equal(mode.value, "");
+  await refreshModes.onclick();
+  assert.equal(button.disabled, true);
+  mode.value = "ocr";
+  mode.onchange();
+  assert.equal(button.disabled, false);
+  assert.equal(selected[0], photo);
+})().catch(error => {console.error(error); process.exitCode = 1});
+})();
+"""
+        subprocess.run([node, "-", url], input=harness + script + checks,
+                       encoding="utf-8", check=True, timeout=15)
+    finally:
+        receiver.stop()

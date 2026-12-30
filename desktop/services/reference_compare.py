@@ -79,13 +79,17 @@ def load_reference_labels(path: str | Path) -> list[dict]:
         raise ValueError("Use a .csv or .xlsx reference file.")
 
     labels = []
-    seen = set()
+    seen = {}
     for raw, region in values:
         display = "" if raw is None else str(raw).strip()
         key = normalize_label(display)
-        if not key or key in seen:
+        if not key:
             continue
-        seen.add(key)
+        if key in seen:
+            if seen[key] != region:
+                raise ValueError(f"Conflicting expected locations for {display}. Use one region per identifier.")
+            continue
+        seen[key] = region
         entry = {"label": display, "normalized": key}
         if region:
             entry["expected_region_pct"] = region
@@ -150,7 +154,7 @@ def _ocr_line_details(payload: dict, *, individual=False) -> list[dict]:
                 continue
             if width > 0 and height > 0:
                 boxes.append((x, y, x + width, y + height))
-        if not text or not boxes:
+        if not text or len(boxes) != len(line_words):
             continue
         left = min(box[0] for box in boxes)
         top = min(box[1] for box in boxes)
@@ -166,6 +170,27 @@ def _ocr_line_details(payload: dict, *, individual=False) -> list[dict]:
             },
         })
     return details
+
+
+def _position_check(size, region, details, occurrences):
+    """Check all text occurrences in the oriented image. Never assume a box for an old scan."""
+    if (not isinstance(size, list) or len(size) != 2
+            or any(type(n) is not int or n <= 0 for n in size)
+            or not details or len(details) != occurrences):
+        return "unverified"
+    width, height = size
+    left, top, right, bottom = region
+    outside = False
+    for detail in details:
+        box = detail["box"]
+        x, y, w, h = (box[key] for key in ("x", "y", "width", "height"))
+        if x < 0 or y < 0 or x + w > width or y + h > height:
+            return "unverified"
+        cx = (2 * x + w) * 50 / width
+        cy = (2 * y + h) * 50 / height
+        if not (left <= cx <= right and top <= cy <= bottom):
+            outside = True
+    return "outside" if outside else "inside"
 
 
 def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Path) -> dict:
@@ -206,10 +231,25 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
     for item in expected:
         label_key = item["normalized"]
         matches = by_label.get(label_key, [])
+        details = details_by_label.get(label_key, [])
+        region = item.get("expected_region_pct")
+        position = None
         if matches:
             matched_lines.update(matches)
             status = "MATCHED"
             note = "Expected label was found as a complete token in OCR text. Verify against the photograph."
+            if region:
+                # A repeated label can occur more than once on the same line.
+                occurrences = sum(max(1, sum(normalize_label(token) == label_key for token in line.split()))
+                                  for line in matches)
+                position = _position_check(payload.get("image_size"), region, details, occurrences)
+                if position == "inside":
+                    note = "Label read in the expected region. Verify against the photograph."
+                else:
+                    status = "POSITION_REVIEW"
+                    note = ("Text read outside the expected region. Check framing and label position."
+                            if position == "outside" else
+                            "Text read but position unavailable. Rescan the original image to check location.")
         else:
             status = "NOT_FOUND_IN_OCR_REVIEW"
             note = (
@@ -221,7 +261,8 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             **({"expected_region_pct": item["expected_region_pct"]} if "expected_region_pct" in item else {}),
             "status": status,
             "ocr_lines": matches,
-            "ocr_line_details": details_by_label.get(label_key, []),
+            "ocr_line_details": details,
+            **({"position": position} if position else {}),
             "note": note,
         })
 
@@ -234,7 +275,8 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
     unmatched_details = [detail for detail in line_details if detail["text"] not in matched_lines]
     return {
         "schema_version": 1,
-        "comparison_method": "complete normalized label token match within OCR lines (case and whitespace ignored)",
+        "comparison_method": "complete normalized label token and optional center-in-region check",
+        **({"image_size": payload["image_size"]} if "image_size" in payload else {}),
         "ocr_source": ocr_path.name,
         "reference_source": reference_file.name,
         "reference_sha256": reference_digest,
@@ -242,6 +284,7 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             "expected_count": len(expected),
             "matched_count": sum(row["status"] == "MATCHED" for row in results),
             "review_count": sum(row["status"] != "MATCHED" for row in results),
+            "position_review_count": sum(row["status"] == "POSITION_REVIEW" for row in results),
             "unmatched_ocr_line_count": len(unmatched),
             "extra_reading_count": len(extra_readings),
         },
@@ -254,6 +297,7 @@ def compare_ocr_to_reference(ocr_json_path: str | Path, reference_path: str | Pa
             "Matching OCR text does not prove physical identity, terminal connectivity, continuity or electrical safety.",
             "Labels are matched as complete tokens, so a label can appear beside other text on the same OCR line. O/0 and I/1 are never silently substituted.",
             "Labels split across multiple OCR lines may need manual review.",
+            "Location checks assume the same crop and orientation as the reference. Verify framing manually.",
         ],
     }
 

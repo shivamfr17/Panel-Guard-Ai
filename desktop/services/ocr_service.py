@@ -10,8 +10,6 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
-import pytesseract
-from pytesseract import Output
 
 
 def _candidate_tesseract_paths() -> list[str]:
@@ -64,6 +62,12 @@ def configure_tesseract() -> dict[str, str]:
     TESSERACT_CMD can point to a custom executable. The app does not rely only
     on the PATH inherited when it was launched.
     """
+    # Import the OCR stack during its worker check, after the UI can paint.
+    try:
+        import pytesseract
+    except ImportError as exc:
+        raise RuntimeError(f"Could not load the OCR library: {exc}") from exc
+
     failures: list[str] = []
     for candidate in _candidate_tesseract_paths():
         executable = Path(candidate).expanduser()
@@ -133,8 +137,10 @@ def _scan_label_words(original: Image.Image) -> list[dict]:
     scale = min(2.0, 2600 / max(gray.size))
     size = tuple(max(1, round(n * scale)) for n in gray.size)
     prepared = ImageOps.autocontrast(gray.resize(size, Image.Resampling.LANCZOS))
+    import pytesseract
+
     data = pytesseract.image_to_data(
-        prepared, lang="eng", config="--oem 3 --psm 11", output_type=Output.DICT, timeout=60
+        prepared, lang="eng", config="--oem 3 --psm 11", output_type=pytesseract.Output.DICT, timeout=60
     )
     words = []
     for index, raw in enumerate(data.get("text", [])):
@@ -172,6 +178,7 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
         raise ValueError("The selected image no longer exists.")
 
     engine = configure_tesseract()
+    import pytesseract
     output = Path(output_dir)
     output.mkdir(parents=True, exist_ok=True)
 
@@ -222,6 +229,7 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
         "engine_path": engine["path"],
         "language": engine["language"],
         "source_image": source.name,
+        "image_size": [original.width, original.height],
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "word_count": len(words),
         "words": words,

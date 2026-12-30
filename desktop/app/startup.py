@@ -1,5 +1,5 @@
-"""Run local checks once, before creating the workspace."""
-from PySide6.QtCore import QElapsedTimer, Qt, QTimer, Signal, Slot
+"""Start required local checks once and let the workspace follow their progress."""
+from PySide6.QtCore import QElapsedTimer, QObject, Qt, QTimer, Signal, Slot
 from PySide6.QtWidgets import (
     QDialog, QFrame, QHBoxLayout, QLabel, QProgressBar, QPushButton, QStackedWidget, QVBoxLayout,
 )
@@ -9,9 +9,51 @@ from desktop.services.hardware_info import get_hardware_report
 from desktop.services.runtime_check import run_ai_runtime_checks
 
 
-class StartupDialog(QDialog):
+class StartupChecks(QObject):
+    """A GUI-thread relay that outlives the welcome dialog when Start is pressed."""
+
     hardware_found = Signal(object)
     checked = Signal(object)
+    progress = Signal(object)
+    completed = Signal()
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.results = []
+        self.report = None
+        self.error = None
+        self.checked.connect(self._record)
+        self.worker = TaskWorker(self._scan, self)
+        self.worker.succeeded.connect(self._success)
+        self.worker.failed.connect(self._failure)
+        self.worker.finished.connect(self._finished)
+        self.worker.finished.connect(self.worker.deleteLater)
+
+    def _scan(self):
+        hardware = get_hardware_report()
+        self.hardware_found.emit(hardware)
+        return hardware, run_ai_runtime_checks(self.checked.emit)
+
+    @Slot(object)
+    def _record(self, result):
+        self.results.append(result)
+        self.progress.emit(result)
+
+    @Slot(object)
+    def _success(self, report):
+        self.report = report
+
+    @Slot(str)
+    def _failure(self, error):
+        self.error = error
+
+    @Slot()
+    def _finished(self):
+        self.worker = None
+        self.completed.emit()
+
+
+class StartupDialog(QDialog):
     names = ("Graphics", "OpenCV", "Tesseract OCR", "Grounding DINO", "Qwen3-VL 2B")
 
     def __init__(self):
@@ -118,15 +160,24 @@ class StartupDialog(QDialog):
         self.start.clicked.connect(self.accept)
         buttons.addWidget(self.start)
         root.addLayout(buttons)
-        self.hardware_found.connect(self._hardware)
-        self.checked.connect(self._checked)
         self.clock = QElapsedTimer()
         self.timer = QTimer(self)
         self.timer.setInterval(1000)
         self.timer.timeout.connect(self._tick)
-        self.worker = None
+        self.scan = None
         self.report = None
         self.begin()
+
+    @property
+    def worker(self):
+        return self.scan.worker if self.scan else None
+
+    def accept(self):
+        if self.worker is not None:
+            self.timer.stop()
+            self.report = self.scan
+        if self.report is not None:
+            super().accept()
 
     def begin(self):
         if self.worker is not None:
@@ -137,22 +188,23 @@ class StartupDialog(QDialog):
         self.pages.setCurrentIndex(0)
         self.clock.start()
         self.timer.start()
-        self.about.setText("Checking graphics hardware, image processing and local AI models before opening your workspace.")
+        self.about.setText("Open your workspace now. Local checks continue in the background.")
         self._tick()
-        self.note.setText("Testing local tools. The first model checks can take several minutes.")
+        self.note.setText("You can import photos now. Each tool becomes available when its check passes.")
         self.retry.setEnabled(False)
-        self.start.setEnabled(False)
+        self.start.setEnabled(True)
         self.progress.setValue(0)
         for state in self.states.values():
             state.setStyleSheet("color:#64748b")
             state.setText("Waiting")
             state.setToolTip("")
         self.states["Graphics"].setText("Checking…")
-        self.worker = TaskWorker(self._scan, self)
-        self.worker.succeeded.connect(self._complete)
-        self.worker.failed.connect(self._failed)
-        self.worker.finished.connect(self._finished)
-        self.worker.finished.connect(self.worker.deleteLater)
+        if self.scan:
+            self.scan.deleteLater()
+        self.scan = StartupChecks(self)
+        self.scan.hardware_found.connect(self._hardware)
+        self.scan.progress.connect(self._checked)
+        self.scan.completed.connect(self._finished)
         self.worker.start()
 
     def _toggle_details(self, show):
@@ -163,11 +215,6 @@ class StartupDialog(QDialog):
     def _tick(self):
         seconds = self.clock.elapsed() // 1000
         self.heading.setText(f"System check  ·  {seconds // 60:02d}:{seconds % 60:02d}")
-
-    def _scan(self):
-        hardware = get_hardware_report()
-        self.hardware_found.emit(hardware)
-        return hardware, run_ai_runtime_checks(self.checked.emit)
 
     def _record(self, name, text, ready, details):
         state = self.states[name]
@@ -215,7 +262,12 @@ class StartupDialog(QDialog):
 
     @Slot()
     def _finished(self):
-        self.worker = None
+        if self.report is self.scan:
+            return  # The workspace owns the checks now.
+        if self.scan.report is not None:
+            self._complete(self.scan.report)
+        else:
+            self._failed(self.scan.error or "The system check did not complete.")
         self.retry.setEnabled(True)
         self.start.setEnabled(self.report is not None)
 

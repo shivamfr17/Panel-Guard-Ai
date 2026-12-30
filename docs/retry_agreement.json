@@ -1,0 +1,332 @@
+{
+  "checkpoint": "9476e7c7f86564ff066f827e2287e7e53275e803419c4e3274997f38b8a760fb",
+  "evaluation": {
+    "breakers": {
+      "additions": [],
+      "baseline": {
+        "fn": 8,
+        "fp": 4,
+        "tp": 8
+      },
+      "confirmations": 2,
+      "confirmed": {
+        "fn": 8,
+        "fp": 4,
+        "tp": 8
+      },
+      "controls_with_alerts": 0,
+      "evidence": [
+        {
+          "accepted": false,
+          "overlap": 0.03788,
+          "retry": "switch_mode_power_supply",
+          "sha256": "ef1b398df852ec52c9a11572e2897760ccc2b585cd6c892291e1ee8861fcd4d1",
+          "supporting": "cable_gland",
+          "view": "512"
+        },
+        {
+          "accepted": false,
+          "overlap": null,
+          "retry": "mccb",
+          "sha256": "e4fb0a54129719303d067d223b9712d8dccbbcadf0a9bb89762fa8724aaa27c3",
+          "supporting": null,
+          "view": "512"
+        }
+      ],
+      "single_retry": {
+        "fn": 7,
+        "fp": 5,
+        "tp": 9
+      }
+    },
+    "controls": {
+      "additions": [],
+      "baseline": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "confirmations": 0,
+      "confirmed": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      },
+      "controls_with_alerts": 0,
+      "evidence": [],
+      "single_retry": {
+        "fn": 0,
+        "fp": 0,
+        "tp": 0
+      }
+    },
+    "test": {
+      "additions": [
+        {
+          "matched": false,
+          "miss_reason": "thermal_overload_relay",
+          "prediction": "thermal_overload_relay",
+          "score": 0.44439,
+          "sha256": "b12da67c07147a0927b1181a4de85ea6dac98faa5d2a6e59c525dc0b1f334ad0",
+          "target": "contactor"
+        },
+        {
+          "matched": true,
+          "miss_reason": null,
+          "prediction": "hmi",
+          "score": 0.60919,
+          "sha256": "8ad9416c17b38e1485481da2fe40fac65e52f8451b4660715c455f173151dd57",
+          "target": "hmi"
+        },
+        {
+          "matched": false,
+          "miss_reason": "mcb",
+          "prediction": "mcb",
+          "score": 0.77071,
+          "sha256": "b2ab46d218b4035f065d6cbac46cf97f2b2111a9c7f9e9268ffb58f4a6bd4f3e",
+          "target": "rcbo"
+        },
+        {
+          "matched": false,
+          "miss_reason": "poor_overlap",
+          "prediction": "plc",
+          "score": 0.52511,
+          "sha256": "1a04e029fa92a5f40943405f3985e2933d9cc23715912772c3703e68bc6b514d",
+          "target": "variable_frequency_drive"
+        }
+      ],
+      "baseline": {
+        "fn": 21,
+        "fp": 13,
+        "tp": 25
+      },
+      "confirmations": 4,
+      "confirmed": {
+        "fn": 20,
+        "fp": 16,
+        "tp": 26
+      },
+      "controls_with_alerts": 0,
+      "evidence": [
+        {
+          "accepted": true,
+          "overlap": 0.95015,
+          "retry": "thermal_overload_relay",
+          "sha256": "b12da67c07147a0927b1181a4de85ea6dac98faa5d2a6e59c525dc0b1f334ad0",
+          "supporting": "thermal_overload_relay",
+          "view": "512"
+        },
+        {
+          "accepted": true,
+          "overlap": 0.86848,
+          "retry": "hmi",
+          "sha256": "8ad9416c17b38e1485481da2fe40fac65e52f8451b4660715c455f173151dd57",
+          "supporting": "hmi",
+          "view": "512"
+        },
+        {
+          "accepted": true,
+          "overlap": 0.96439,
+          "retry": "mcb",
+          "sha256": "b2ab46d218b4035f065d6cbac46cf97f2b2111a9c7f9e9268ffb58f4a6bd4f3e",
+          "supporting": "mcb",
+          "view": "512"
+        },
+        {
+          "accepted": true,
+          "overlap": 0.8982,
+          "retry": "plc",
+          "sha256": "1a04e029fa92a5f40943405f3985e2933d9cc23715912772c3703e68bc6b514d",
+          "supporting": "plc",
+          "view": "512"
+        }
+      ],
+      "single_retry": {
+        "fn": 20,
+        "fp": 16,
+        "tp": 26
+      }
+    }
+  },
+  "first_size": 352,
+  "originals": {
+    "breakers": {
+      "additions": [],
+      "baseline": {
+        "fn": 8,
+        "fp": 5,
+        "tp": 8
+      },
+      "confirmations": 1,
+      "confirmed": {
+        "fn": 8,
+        "fp": 5,
+        "tp": 8
+      },
+      "controls_with_alerts": 0,
+      "evidence": [
+        {
+          "accepted": false,
+          "overlap": null,
+          "retry": "switch_mode_power_supply",
+          "sha256": "ef1b398df852ec52c9a11572e2897760ccc2b585cd6c892291e1ee8861fcd4d1",
+          "supporting": null,
+          "view": "512"
+        }
+      ],
+      "single_retry": {
+        "fn": 8,
+        "fp": 6,
+        "tp": 8
+      }
+    },
+    "test": {
+      "additions": [
+        {
+          "matched": false,
+          "miss_reason": "thermal_overload_relay",
+          "prediction": "thermal_overload_relay",
+          "score": 0.46329,
+          "sha256": "b12da67c07147a0927b1181a4de85ea6dac98faa5d2a6e59c525dc0b1f334ad0",
+          "target": "contactor"
+        },
+        {
+          "matched": true,
+          "miss_reason": null,
+          "prediction": "hmi",
+          "score": 0.51594,
+          "sha256": "8ad9416c17b38e1485481da2fe40fac65e52f8451b4660715c455f173151dd57",
+          "target": "hmi"
+        },
+        {
+          "matched": false,
+          "miss_reason": "mcb",
+          "prediction": "mcb",
+          "score": 0.74037,
+          "sha256": "b2ab46d218b4035f065d6cbac46cf97f2b2111a9c7f9e9268ffb58f4a6bd4f3e",
+          "target": "rcbo"
+        }
+      ],
+      "baseline": {
+        "fn": 19,
+        "fp": 12,
+        "tp": 27
+      },
+      "confirmations": 4,
+      "confirmed": {
+        "fn": 18,
+        "fp": 14,
+        "tp": 28
+      },
+      "controls_with_alerts": 0,
+      "evidence": [
+        {
+          "accepted": true,
+          "overlap": 0.94975,
+          "retry": "thermal_overload_relay",
+          "sha256": "b12da67c07147a0927b1181a4de85ea6dac98faa5d2a6e59c525dc0b1f334ad0",
+          "supporting": "thermal_overload_relay",
+          "view": "512"
+        },
+        {
+          "accepted": true,
+          "overlap": 0.86945,
+          "retry": "hmi",
+          "sha256": "8ad9416c17b38e1485481da2fe40fac65e52f8451b4660715c455f173151dd57",
+          "supporting": "hmi",
+          "view": "512"
+        },
+        {
+          "accepted": true,
+          "overlap": 0.96863,
+          "retry": "mcb",
+          "sha256": "b2ab46d218b4035f065d6cbac46cf97f2b2111a9c7f9e9268ffb58f4a6bd4f3e",
+          "supporting": "mcb",
+          "view": "512"
+        },
+        {
+          "accepted": false,
+          "overlap": null,
+          "retry": "plc",
+          "sha256": "1a04e029fa92a5f40943405f3985e2933d9cc23715912772c3703e68bc6b514d",
+          "supporting": null,
+          "view": "512"
+        }
+      ],
+      "single_retry": {
+        "fn": 18,
+        "fp": 15,
+        "tp": 28
+      }
+    }
+  },
+  "overlap": 0.55,
+  "retry": "448",
+  "selected": "512",
+  "threshold": 0.35,
+  "validation": [
+    {
+      "counts": {
+        "fn": 21,
+        "fp": 11,
+        "tp": 25
+      },
+      "f1": 0.6097560975609756,
+      "view": null
+    },
+    {
+      "counts": {
+        "fn": 20,
+        "fp": 11,
+        "tp": 26
+      },
+      "f1": 0.6265060240963856,
+      "view": "padded"
+    },
+    {
+      "counts": {
+        "fn": 19,
+        "fp": 11,
+        "tp": 27
+      },
+      "f1": 0.6428571428571429,
+      "view": "416"
+    },
+    {
+      "counts": {
+        "fn": 19,
+        "fp": 11,
+        "tp": 27
+      },
+      "f1": 0.6428571428571429,
+      "view": "mirror"
+    },
+    {
+      "counts": {
+        "fn": 19,
+        "fp": 11,
+        "tp": 27
+      },
+      "f1": 0.6428571428571429,
+      "view": "480"
+    },
+    {
+      "counts": {
+        "fn": 18,
+        "fp": 11,
+        "tp": 28
+      },
+      "f1": 0.6588235294117647,
+      "view": "512"
+    },
+    {
+      "counts": {
+        "fn": 21,
+        "fp": 11,
+        "tp": 25
+      },
+      "f1": 0.6097560975609756,
+      "view": "640"
+    }
+  ]
+}

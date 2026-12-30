@@ -21,11 +21,21 @@ A sample is available at [sample_wire_reference.csv](../examples/sample_wire_ref
 - An expected label can match as a complete token within an OCR line, even when other text appears beside it.
 - Matching requires token boundaries; `W101` does not match `W101A` or `W1012`.
 - It ignores letter case and whitespace and does **not** silently replace O with 0, I with 1, or make fuzzy guesses.
-- Duplicate expected labels are collapsed after normalization.
+- Duplicate identifiers with identical reference regions are collapsed after normalization. Conflicting locations for the same identifier are rejected.
+
+## Optional location checks
+
+Add columns `left_pct`, `top_pct`, `right_pct` and `bottom_pct` to the CSV or Excel reference. The [sample list](../showcase/reference.csv) uses percentages of the full, upright image, measured from its upper left. Supply all four edges as numbers from 0 to 100, or leave all four blank to compare that identifier by text only.
+
+The center of each OCR box for the identifier must be inside the expected rectangle, including its edges. The app checks an individual word's own box even if several labels share a line. A label spanning an entire line of words uses their enclosing rectangle. If the same identifier appears twice, every occurrence must be in the expected region. A recognized label outside its region does not count as an extra or as an unread label.
+
+Use a reference made for the same view. Resizing the image preserves percentage coordinates. Cropping, changing camera angle or moving a panel within the frame can create position alerts. The check does not align blueprints automatically. Older scans may lack upright dimensions. Rescan the original photo before relying on a position check. Previously saved comparisons are historical and require a new comparison to use this feature.
 
 ## Status meanings
 
-- `MATCHED`: the expected label was found as a complete token in OCR text; a person must still verify the reading in the image.
+- `MATCHED` means the text matched and any supplied location passed.
+- `POSITION_REVIEW` means the text was read, but a box was outside its region or coordinates were unavailable. The `position` field distinguishes `outside` from `unverified`. Amber marks a reading for review. Purple outlines the expected region.
+- `position_review_count` is included in the summary's `review_count`.
 - `NOT_FOUND_IN_OCR_REVIEW`: no exact OCR line match; this is not proof that a wire or component is missing.
 - OCR lines not matching any expected label are listed separately for review.
 - Each comparison JSON records the SHA-256 digest of the exact reference file used, so individual photo results can be traced to their input.

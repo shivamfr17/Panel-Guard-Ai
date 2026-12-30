@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1440" height="860" viewBox="0 0 1440 860">
+  <defs>
+    <linearGradient id="plate" x2="0.15" y2="1">
+      <stop stop-color="#aebec4"/><stop offset="1" stop-color="#ced9df"/>
+    </linearGradient>
+    <linearGradient id="rail" x2="0" y2="1">
+      <stop stop-color="#e4edf1"/><stop offset=".08" stop-color="#6e818b"/>
+      <stop offset=".2" stop-color="#253847"/><stop offset=".8" stop-color="#3c4b59"/>
+      <stop offset=".94" stop-color="#bccbd3"/><stop offset="1" stop-color="#728690"/>
+    </linearGradient>
+    <linearGradient id="housing" x2="0.23" y2="1">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#f2f4f6"/>
+    </linearGradient>
+    <linearGradient id="metal" x2=".8" y2="1">
+      <stop stop-color="#fff"/><stop offset="1" stop-color="#91a1ab"/>
+    </linearGradient>
+    <pattern id="slot" width="55" height="46" patternUnits="userSpaceOnUse">
+      <rect width="55" height="46" fill="#24323d"/><rect width="37" height="46" rx="4" fill="url(#plate)"/>
+    </pattern>
+    <g id="screw">
+      <circle r="23" fill="#263944"/><circle r="17" fill="url(#metal)"/>
+      <path d="M-10 9L10 -9" stroke="#475561" stroke-width="6"/>
+    </g>
+    <g id="block">
+      <rect x="-193" y="-143" width="400" height="305" rx="14" fill="#142731" opacity=".55"/>
+      <rect x="-200" y="-152" width="400" height="304" rx="13" fill="url(#housing)" stroke="#52626e" stroke-width="3"/>
+      <rect x="-191" y="-92" width="382" height="184" rx="6" fill="#fff" stroke="#fff" stroke-width="3"/>
+      <use xlink:href="#screw" x="-100" y="-121"/><use xlink:href="#screw" x="100" y="-121"/>
+      <use xlink:href="#screw" x="-100" y="121"/><use xlink:href="#screw" x="100" y="121"/>
+      <rect x="-37" y="-134" width="74" height="24" rx="4" fill="#293a45"/>
+      <rect x="-33" y="-131" width="66" height="18" rx="3" fill="#ffac3c"/>
+      <path d="M-40 118H40" stroke="#778d97" stroke-width="8"/>
+    </g>
+    <g id="row">
+      <rect x="26" y="-88" width="1388" height="176" fill="url(#rail)"/>
+      <use xlink:href="#block" x="272"/><use xlink:href="#block" x="720"/><use xlink:href="#block" x="1168"/>
+    </g>
+  </defs>
+  <rect width="1440" height="860" fill="url(#plate)"/>
+  <path d="M0 26H1440M0 834H1440" stroke="url(#slot)" stroke-width="46"/>
+  <path d="M271 0V860M719 0V860M1167 0V860" stroke="#193845" stroke-width="31"/>
+  <path d="M270 0V860M1166 0V860" stroke="#1b96c2" stroke-width="23"/>
+  <path d="M718 0V860" stroke="#d87139" stroke-width="23"/>
+  <use xlink:href="#row" y="242"/><use xlink:href="#row" y="618"/>
+  <g font-family="Arial, Liberation Sans, sans-serif" font-weight="bold" text-anchor="middle" font-size="79" fill="#11191d">
+    <text x="272" y="273">W101</text><text x="720" y="273">W102</text><text x="1168" y="273">W103</text>
+    <text x="272" y="649">W104</text><text x="720" y="649">W109</text><text x="1168" y="649">W106</text>
+  </g>
+</svg>
