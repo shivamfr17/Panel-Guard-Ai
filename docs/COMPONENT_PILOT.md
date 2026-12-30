@@ -342,3 +342,20 @@ The 640 px candidate matched 18 of 42 MCBs with four extra MCB boxes (81.8% MCB 
 Tiling at 352 px raised matches on the 55 installed targets from five for the parent to six for the candidate, but extra boxes rose from 33 to 238. One ABB image accounted for 219 of the candidate's false positives. No model or resolution reached the per-class diagnostic. Keep this trial private and keep the default detector and scan settings unchanged.
 
 **Next evaluation.** Prioritize independently sourced, legibly marked RCBO and MCCB rows, oblique cabinets and negative examples of meters and industrial controllers. Reserve new physical cabinets for validation and testing before any further model selection. Compare a training run with fewer repeated crops against the same starting checkpoint to test whether repetition contributes to false positives.
+
+### Real-photo RCBO follow-up · exploratory run
+
+The selected DIN checkpoint, `977cfc55`, was fine-tuned for five epochs at 352 px on 154 original training photos and backgrounds plus 80 variants of 20 real regions from 18 photos. This stage generated no synthetic rows. Twelve new RCBO annotations included ten units from one rack. They represent only a few distinct appearances. Six new training sources and six new test sources brought the normalized source audit to 508 distinct images across all pilots (334 training, 46 validation, 128 test). The validation mAP50 of 0.810 was measured on only ten product images.
+
+The original 55 installed targets and seven negative views were supplemented by 13 installed targets and three negative views on five more photos. One separate new product close-up was excluded from cabinet totals. Both checkpoints used confidence 0.35, same-class matching at IoU 0.50 and no tiles. Dual input uses 352 px for MCCB and 640 px for MCB and RCBO. Mirror confirmation requires one-to-one same-class agreement with the flipped image at IoU 0.55. These exploratory approaches were informed by earlier results on the 55 devices.
+
+| Method on 68 devices | DIN matches / extra / missed | RCBO trial matches / extra / missed |
+| --- | ---: | ---: |
+| 352 px | 5 / 10 / 63 | 13 / 28 / 55 |
+| 640 px | 18 / 12 / 50 | 20 / 15 / 48 |
+| Dual input | 20 / 12 / 48 | 20 / 19 / 48 |
+| Dual input with mirror confirmation | 16 / 5 / 52 | 15 / 11 / 53 |
+
+At 640 px the trial found two more devices and added three false detections. Precision fell from 60.0% to 57.1% and recall rose from 26.5% to 29.4%. The private experimental checkpoint SHA-256 is `7b2bce5299dc79348bc5f89cd3434ad6f27feb48551a6c7cc59dae7325bb11bd`. Do not install it by default or use the close-up score to describe cabinet performance.
+
+Only the checkpoint, training metadata, validation curve and aggregate console counts survived workspace cleanup. Per-view predictions and the additional source manifest were lost before the independent replay. Treat this entry as an experiment log. Recover and verify the manifest against its recorded digest before reproducing this comparison. Reserve the rack, DPN Vigi station, Rankweil board, mounted Schneider NSX 630, meter and controls from further split changes. Keep the earlier committed DIN evaluation as the reproducible baseline.
