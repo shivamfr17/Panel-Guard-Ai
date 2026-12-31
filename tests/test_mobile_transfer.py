@@ -97,7 +97,7 @@ def test_mobile_receiver_requires_token_and_imports_photo(tmp_path, monkeypatch)
             assert b"} finally {" in page
             assert b'"These files are larger than 40 MB:\\n"' in page
             assert b'"\\nNot sent:\\n"' in page
-            assert b'failed.length ? "Retry unsent photos" : "Send again"' in page
+            assert b'if (failed.length) button.textContent = "Retry unsent photos"' in page
 
         request = urllib.request.Request(
             base + "/upload",
@@ -314,7 +314,8 @@ def test_breaker_conflict_returns_review_label_without_combined_score(tmp_path):
     assert server._jobs[job] == result
 
 
-def test_browser_refreshes_scans_without_losing_photos_or_switching_detectors(tmp_path):
+def test_browser_refreshes_scans_and_preserves_unsent_photos(tmp_path, monkeypatch):
+    import base64
     import shutil
     import subprocess
 
@@ -323,8 +324,11 @@ def test_browser_refreshes_scans_without_losing_photos_or_switching_detectors(tm
     node = shutil.which("node")
     if not node:
         pytest.skip("Node.js is needed to execute the phone page script")
+    saved = []
+    monkeypatch.setattr(mobile_transfer, "add_inspection_photo", lambda _, path: saved.append(path))
     receiver = mobile_transfer.MobileTransferServer(
-        "inspection", tmp_path, scan_modes=(), bind_host="127.0.0.1", advertise_host="127.0.0.1",
+        "inspection", tmp_path, on_photo=lambda path: receiver.update_scan(path, "failed", message="Test"),
+        scan_modes=(), bind_host="127.0.0.1", advertise_host="127.0.0.1",
     )
     try:
         url = receiver.start()
@@ -334,16 +338,30 @@ def test_browser_refreshes_scans_without_losing_photos_or_switching_detectors(tm
         script = page.split("<script>", 1)[1].split("</script>", 1)[0]
         receiver.scan_modes = ("ocr", "yolo")
         # Run the served script against the live receiver, with only the DOM
-        # and timer scheduler stubbed. No photo should leave the page.
+        # and timers stubbed. Simulate one dropped request before delivery.
         harness = r"""
 (function () {
 const assert = require("node:assert/strict");
 const location = new URL(process.argv[2]);
 const nodes = new Map();
+const window = {scrollTo() {}};
+function makeNode() {
+  return {
+    children: [],
+    addEventListener(event, fn) { this["on" + event] = fn; },
+    setAttribute() {},
+    append(child) { this.children.push(child); },
+    prepend(child) { this.children.unshift(child); },
+    get childElementCount() { return this.children.length; },
+    replaceChildren() { this.children = []; },
+    querySelectorAll() { return []; }
+  };
+}
 const document = {
+  createElement: makeNode,
   addEventListener() {},
   getElementById(id) {
-    if (!nodes.has(id)) nodes.set(id, {addEventListener() {}});
+    if (!nodes.has(id)) nodes.set(id, makeNode());
     return nodes.get(id);
   }
 };
@@ -356,7 +374,14 @@ select.querySelector = selector => selector === "option:enabled"
 const timers = [];
 const setTimeout = (fn, delay) => timers.push({fn, delay});
 const clearTimeout = () => {};
-const fetch = (path, init) => globalThis.fetch(new URL(path, location), init);
+const attempts = [];
+const fetch = (path, init) => {
+  if (path === "/upload") {
+    attempts.push(init.body.name);
+    if (attempts.length === 2) throw new Error("Connection lost");
+  }
+  return globalThis.fetch(new URL(path, location), init);
+};
 """
         checks = r"""
 (async () => {
@@ -379,10 +404,35 @@ const fetch = (path, init) => globalThis.fetch(new URL(path, location), init);
   mode.onchange();
   assert.equal(button.disabled, false);
   assert.equal(selected[0], photo);
+  const makePhoto = name => Object.assign(new Blob([Buffer.from(process.argv[3], "base64")]), {name});
+  const second = makePhoto("second.jpg");
+  selectFiles([makePhoto("first.jpg"), second]);
+  await button.onclick();
+  assert.deepEqual(selected, [second]);
+  assert.equal(recent.hidden, false);
+  recent.onclick();
+  assert.equal(more.textContent, "Back to photos");
+  more.onclick();
+  assert.deepEqual(selected, [second]);
+  assert.equal(button.textContent, "Retry unsent photos");
+  assert.match(statusBox.textContent, /Connection lost/);
+  await button.onclick();
+  assert.deepEqual(attempts, ["first.jpg", "second.jpg", "second.jpg"]);
+  assert.equal(document.getElementById("scan-view").hidden, false);
+  assert.equal(more.textContent, "Scan more");
+  more.onclick();
+  assert.equal(selected.length, 0);
+  assert.equal(button.disabled, true);
+  selectFiles([makePhoto("new.jpg")]);
+  recent.onclick();
+  assert.equal(more.textContent, "Back to photos");
+  more.onclick();
+  assert.equal(selected[0].name, "new.jpg");
 })().catch(error => {console.error(error); process.exitCode = 1});
 })();
 """
-        subprocess.run([node, "-", url], input=harness + script + checks,
+        subprocess.run([node, "-", url, base64.b64encode(_jpeg_bytes()).decode()], input=harness + script + checks,
                        encoding="utf-8", check=True, timeout=15)
+        assert len(saved) == 2
     finally:
         receiver.stop()

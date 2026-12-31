@@ -40,7 +40,7 @@ Model suggestions and label matches cannot establish electrical safety.
 
 Select a reading to highlight its location, or click a recognized label in the desktop photo to select its row. Drag the divider to resize the photo. Search and confidence filters also control which readings **Copy list** copies.
 
-On the phone, remove unwanted thumbnails before sending. If some uploads fail, **Retry unsent photos** only resends the failed files. Tap a reading with location data to highlight it on the returned photo. Tap again to clear the highlight.
+On the phone, remove unwanted thumbnails before sending. If some uploads fail, **Retry unsent photos** only resends the failed files. You can open **View scans** and tap **Back to photos** without losing your selection. Once all uploads succeed, **Scan more** opens an empty selection. Tap a reading with location data to highlight it on the returned photo. Tap again to clear the highlight.
 
 ### Review and save a marked image
 
