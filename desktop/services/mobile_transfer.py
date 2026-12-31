@@ -206,12 +206,11 @@ function showResults(show) {
   document.getElementById("upload-view").hidden = show;
   document.getElementById("scan-view").hidden = !show;
   recent.hidden = !results.childElementCount;
+  more.textContent = selected.length ? "Back to photos" : "Scan more";
   window.scrollTo(0, 0);
 }
 recent.onclick = () => showResults(true);
 more.onclick = () => {
-  picker.value = camera.value = "";
-  selectFiles([]);
   showResults(false);
 };
 let selected = [];
@@ -396,13 +395,12 @@ button.addEventListener("click", async () => {
     recent.disabled = false;
     for (const remove of fileList.querySelectorAll("button")) remove.disabled = false;
   }
-  if (failed.length) {
-    selectFiles(retryFiles);
-    statusBox.hidden = false;
-  }
+  picker.value = camera.value = "";
+  selectFiles(retryFiles);
+  statusBox.hidden = false;
   statusBox.textContent = sent + (sent === 1 ? " photo sent." : " photos sent.") +
     (failed.length ? "\\nNot sent:\\n" + failed.join("\\n") : "");
-  button.textContent = failed.length ? "Retry unsent photos" : "Send again";
+  if (failed.length) button.textContent = "Retry unsent photos";
   if (sent) {
     recent.hidden = false;
     if (!failed.length && results.childElementCount) showResults(true);
