@@ -2276,6 +2276,10 @@ class NewInspectionPage(QWidget):
             button.setMaximumSize(470, 280)
             upload_row.addWidget(button, 1)
         upload.addLayout(upload_row, 1)
+        self.internet_phone_button = QPushButton("Connect phone over internet  ·  6-digit code")
+        self.internet_phone_button.setObjectName("primary")
+        self.internet_phone_button.clicked.connect(self.connect_internet_phone)
+        upload.addWidget(self.internet_phone_button)
         self.setAcceptDrops(True)
         self.upload_status_label = QLabel("Drop photos here  ·  JPG, PNG, WEBP or BMP")
         self.upload_status_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -3336,6 +3340,73 @@ class NewInspectionPage(QWidget):
         if configured_defect_model_path().is_file():
             modes.append("defects")
         return modes
+
+    def connect_internet_phone(self):
+        if self._phone_dialog is not None:
+            self._phone_dialog.show()
+            self._phone_dialog.raise_()
+            return
+        if not self._ensure_inspection_workspace():
+            return
+        try:
+            from desktop.services.internet_phone import InternetPhone, PHONE_URL
+        except ImportError as exc:
+            QMessageBox.warning(self, "Phone setup", f"Install the updated requirements first. {exc}")
+            return
+        modes = self._phone_scan_modes()
+        if not modes:
+            QMessageBox.warning(self, "Phone setup", "Enable OCR or a detector in PC Settings first.")
+            return
+        receiver = InternetPhone(
+            self.active_inspection_id or self.inspection_folder.name, self.inspection_folder,
+            scan_modes=modes,
+            on_photo=lambda path: self.mobile_photo_received.emit(str(path), receiver.inspection_id),
+        )
+        self._mobile_receiver = receiver
+        dialog = self._phone_dialog = QDialog(self)
+        dialog.setWindowTitle("Connect phone over internet")
+        layout = QVBoxLayout(dialog)
+        layout.addWidget(QLabel("Open this address on your phone"))
+        url = QLabel(PHONE_URL)
+        url.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(url)
+        number = QLabel()
+        number.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        number.setStyleSheet("font-size:32px; font-weight:bold; letter-spacing:4px; padding:10px")
+        layout.addWidget(number)
+        status = QLabel()
+        status.setMinimumWidth(390)
+        status.setWordWrap(True)
+        layout.addWidget(status)
+        approve = QPushButton("Matching check • Allow this phone")
+        approve.clicked.connect(lambda: receiver.approved.set())
+        layout.addWidget(approve)
+        layout.addWidget(QLabel("One encrypted photo per session • 10 minute limit"))
+        stop = QPushButton("Stop phone")
+        stop.clicked.connect(dialog.reject)
+        layout.addWidget(stop)
+        timer = QTimer(dialog)
+
+        def refresh():
+            if self._mobile_receiver is not receiver:
+                timer.stop()
+                return
+            number.setText(receiver.check or receiver.code)
+            status.setText(receiver.status)
+            approve.setVisible(bool(receiver.check) and not receiver.approved.is_set())
+            if receiver.done:
+                timer.stop()
+                if not dialog.isVisible():
+                    self.stop_phone()
+                    self.info_label.setText(receiver.status)
+
+        timer.timeout.connect(refresh)
+        timer.start(300)
+        dialog.finished.connect(self.stop_phone)
+        self.stop_phone_button.show()
+        refresh()
+        dialog.show()
+        receiver.start()
 
     def connect_phone(self) -> None:
         if self._phone_dialog is not None:
