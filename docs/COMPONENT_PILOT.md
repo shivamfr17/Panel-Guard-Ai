@@ -359,3 +359,17 @@ The original 55 installed targets and seven negative views were supplemented by 
 At 640 px the trial found two more devices and added three false detections. Precision fell from 60.0% to 57.1% and recall rose from 26.5% to 29.4%. The private experimental checkpoint SHA-256 is `7b2bce5299dc79348bc5f89cd3434ad6f27feb48551a6c7cc59dae7325bb11bd`. Do not install it by default or use the close-up score to describe cabinet performance.
 
 Only the checkpoint, training metadata, validation curve and aggregate console counts survived workspace cleanup. Per-view predictions and the additional source manifest were lost before the independent replay. Treat this entry as an experiment log. Recover and verify the manifest against its recorded digest before reproducing this comparison. Reserve the rack, DPN Vigi station, Rankweil board, mounted Schneider NSX 630, meter and controls from further split changes. Keep the earlier committed DIN evaluation as the reproducible baseline.
+
+### Offline replay of the 55 archived cabinet targets
+
+Run `python -m scripts.replay_breaker_scales` from the repository root. The script reads the two pinned DIN reports, verifies that the rounded whole-view predictions reproduce their original scores and compares the fixed dual input rule described above. It needs no model weights, photographs, downloads or GPU. This is an exploratory replay of the earlier 12 photographs with 13 views. It cannot reconstruct the later 68-target experiment.
+
+| Input | Matches | Extra boxes | Misses | Negative views with alerts |
+| --- | ---: | ---: | ---: | ---: |
+| 352 px | 4 | 9 | 51 | 2 of 7 |
+| 640 px | 18 | 12 | 37 | 4 of 7 |
+| 352 px MCCB and 640 px MCB/RCBO | 20 | 11 | 35 | 2 of 7 |
+
+The dual rule yielded 64.5% precision and 36.4% recall. Sixteen matches came from a single two-row view. The oblique view had zero matches across 13 devices. All 11 RCBO targets came from the same view and lacked a predicted breaker box with IoU of at least 0.50 at the recorded confidence threshold. The overlap diagnostic includes competing labels and is separate from one-to-one scoring.
+
+Prioritize independently sourced, labeled oblique rail and installed RCBO training photographs. Keep these evaluation views reserved. The two MCCB matches also came with seven extra MCCB boxes. The default scan mode remains unchanged.
