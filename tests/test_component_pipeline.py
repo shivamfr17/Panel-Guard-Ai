@@ -260,3 +260,40 @@ def test_untrained_breaker_cannot_trigger_review(tmp_path, monkeypatch):
         ["rcd", 0.91, [20, 20, 200, 200]], ["rcbo", 0.74, [20, 20, 200, 200]]])
     rows, _, _ = component_pipeline.scan_components(photo, tmp_path, engine="yolo")
     assert [row.class_name for row in rows] == ["rcbo"]
+
+
+def test_component_override_uses_its_own_class_list(tmp_path, monkeypatch):
+    import hashlib
+    import json
+
+    weights = tmp_path / "breakers.pt"
+    weights.write_bytes(b"test")
+    (tmp_path / "panel_components.provenance.json").write_text('{"trained_classes":["fuse"]}')
+    weights.with_suffix(".provenance.json").write_text(json.dumps({
+        "trained_classes": ["rcbo"], "sha256": hashlib.sha256(b"test").hexdigest()
+    }))
+    monkeypatch.setenv("PANEL_GUARD_YOLO_MODEL", str(weights))
+    photo = tmp_path / "cabinet.jpg"
+    Image.new("RGB", (80, 80)).save(photo)
+    calls = []
+
+    def predict(*args):
+        calls.append(args)
+        return [["rcbo", 0.9, [5, 5, 65, 65]], ["fuse", 0.7, [5, 5, 65, 65]]]
+
+    monkeypatch.setattr(component_pipeline, "run_model", predict)
+    rows, _, _ = component_pipeline.scan_components(photo, tmp_path, engine="yolo")
+    assert [row.class_name for row in rows] == ["rcbo"]
+    weights.write_bytes(b"changed")
+    with pytest.raises(RuntimeError, match="do not match"):
+        component_pipeline.scan_components(photo, tmp_path, engine="yolo")
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("report", ["{", "[]", "{}", '{"trained_classes":[]}',
+                                    '{"trained_classes":["invalid"]}', '{"trained_classes":[{}]}'])
+def test_invalid_metadata_does_not_silently_enable_all_classes(tmp_path, report):
+    weights = tmp_path / "panel_components.pt"
+    weights.with_suffix(".provenance.json").write_text(report)
+    with pytest.raises(RuntimeError, match="metadata"):
+        component_pipeline._trained_yolo_classes(weights)

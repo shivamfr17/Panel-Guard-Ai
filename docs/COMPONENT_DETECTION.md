@@ -69,3 +69,9 @@ Do not train or report a class as supported if it has too few diverse labelled e
 Open **Components** and select **Detect components**, or use **Wire findings** and select **Scan for visible damage**. Both save the same review, including component boxes and possible cut wires, damaged insulation, exposed conductors and burn marks. Grounding DINO is the default. It searches separately for damage. Empty results do not establish safety.
 
 The private runtime includes Ultralytics. To select **Panel YOLO**, supply a trusted trained checkpoint at `models/panel_components.pt` under the app or project folder, or set `PANEL_GUARD_YOLO_MODEL` to its absolute path before launching. Only use trusted checkpoints because loading a .pt file can execute code. The detector checks the 51-class order before prediction. No trained panel checkpoint or validated defect dataset is included.
+
+## Reviewing model output
+
+Grounding DINO phrases use the full catalog description when available. For example, a PLC I/O module keeps its module label. A phrase that names multiple independent classes, such as MCB or RCBO, goes to manual identification.
+
+For a custom YOLO file such as breakers.pt, place breakers.provenance.json beside it. This file takes priority over the legacy panel_components.provenance.json in the same directory. The app checks the trained_classes list against the catalog and compares the weights with the recorded SHA-256 when present. If the metadata is malformed or the digest differs, restore the matching model and metadata before scanning. The bundled checkpoint covers fuse candidates only. Correct label mapping does not establish field accuracy.

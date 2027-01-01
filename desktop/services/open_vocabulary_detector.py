@@ -44,15 +44,11 @@ def build_component_prompt() -> str:
     return " . ".join(names) + " ."
 
 
-def _match_class(phrase: str) -> str:
-    # Normalize punctuation and separators, then match whole token sequences.
-    # Substring matching is unsafe for short aliases such as "ct" and "spd":
-    # they can otherwise match inside unrelated words (for example "unrecognized").
-    value = re.sub(r"[^a-z0-9]+", " ", phrase.lower()).strip()
-    canonical = value.replace(" ", "_")
-    if canonical in COMPONENT_CLASSES:
-        return canonical
-    padded_value = f" {value} "
+def _tokens(text: str) -> tuple[str, ...]:
+    return tuple(re.findall(r"[a-z0-9]+", text.lower()))
+
+
+def _catalog_phrases():
     aliases = {
         "mcb": ("miniature circuit breaker", "mcb"),
         "mccb": ("moulded case circuit breaker", "molded case circuit breaker", "mccb"),
@@ -63,8 +59,8 @@ def _match_class(phrase: str) -> str:
         "plc": ("programmable logic controller", "plc"),
         "plc_io_module": ("plc i/o module", "plc io module", "i/o module"),
         "terminal_block": ("terminal block",),
-        "pe_terminal_block": ("protective earth terminal", "pe terminal"),
-        "neutral_terminal_block": ("neutral terminal",),
+        "pe_terminal_block": ("protective earth terminal", "pe terminal", "pe terminal block"),
+        "neutral_terminal_block": ("neutral terminal", "neutral terminal block"),
         "variable_frequency_drive": ("variable frequency drive", "vfd", "frequency inverter"),
         "switch_mode_power_supply": ("switch mode power supply", "power supply"),
         "din_rail": ("din rail",),
@@ -103,13 +99,35 @@ def _match_class(phrase: str) -> str:
         "door_interlock": ("door interlock",),
         "changeover_switch": ("changeover switch",),
     }
-    for class_name, candidates in aliases.items():
-        if any(
-            f" {re.sub(r'[^a-z0-9]+', ' ', candidate.lower()).strip()} " in padded_value
-            for candidate in candidates
-        ):
-            return class_name
-    return "unknown_component"
+    phrases = {}
+    for name, display in DISPLAY_NAMES.items():
+        for phrase in (display, *aliases.get(name, ())):
+            phrases[_tokens(phrase)] = name
+    return phrases
+
+
+_PHRASES = _catalog_phrases()
+_MAX_WORDS = max(map(len, _PHRASES))
+
+
+def _match_class(phrase: str) -> str:
+    """Prefer complete descriptions and leave competing labels for review."""
+    words = _tokens(phrase)
+    canonical = "_".join(words)
+    if canonical in COMPONENT_CLASSES:
+        return canonical
+    # A short alias such as PLC must not override PLC I/O module. Discard
+    # contained spans, but keep independent mentions such as MCB or RCBO.
+    matches = []
+    for start in range(len(words)):
+        for end in range(min(len(words), start + _MAX_WORDS), start, -1):
+            name = _PHRASES.get(words[start:end])
+            if name:
+                if not matches or end > matches[-1][0]:
+                    matches.append((end, name))
+                break
+    labels = {name for _, name in matches}
+    return labels.pop() if len(labels) == 1 else "unknown_component"
 
 
 def load_groundingdino_model(config_path, weights_path, loader, torch_module=None):

@@ -64,3 +64,23 @@ def test_groundingdino_loader_receives_verified_execution_device():
         "device": "cuda:0",
     }
     assert execution.accelerated is True
+
+
+def test_catalog_labels_round_trip_through_the_detector():
+    from desktop.services.component_catalog import DISPLAY_NAMES
+
+    assert {name: _match_class(label) for name, label in DISPLAY_NAMES.items()} == {
+        name: name for name in COMPONENT_CLASSES
+    }
+
+
+def test_specific_detector_labels_keep_their_meaning():
+    assert _match_class("PLC I/O module on rail") == "plc_io_module"
+    assert _match_class("protective earth terminal block") == "pe_terminal_block"
+    assert _match_class("green PE terminal block") == "pe_terminal_block"
+    assert _match_class("blue neutral terminal block") == "neutral_terminal_block"
+    assert _match_class("heat damaged wire") == "burn_mark"
+    assert _match_class("wire / conductor") == "wire"
+    assert _match_class("wire marker") == "wire_marker"
+    assert _match_class("MCB or RCBO") == "unknown_component"
+    assert _match_class("electrical contact") == "unknown_component"
