@@ -230,7 +230,8 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert "Segoe UI" in window.styleSheet()
 
         page = window.new_inspection_page
-        assert page.phone_button.text().splitlines() == ["Scan with phone", "Connect by QR code"]
+        assert page.phone_button.text().splitlines() == ["Connect phone over internet", "6-digit code"]
+        assert "QR code" in page.offline_phone_button.text()
         assert page.reference_photo_button.text() == "Reference photo (optional)"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
@@ -1707,3 +1708,15 @@ def test_zoom_and_quarter_turns_keep_photo_corners(qapp, tmp_path):
     finally:
         scroll.close()
         page.close()
+
+def test_phone_tile_uses_internet_and_offline_button_keeps_qr(qapp, monkeypatch):
+    from desktop.app.main_window import NewInspectionPage
+
+    calls = []
+    monkeypatch.setattr(NewInspectionPage, "connect_internet_phone", lambda self: calls.append("internet"))
+    monkeypatch.setattr(NewInspectionPage, "connect_phone", lambda self: calls.append("qr"))
+    page = NewInspectionPage()
+    page.phone_button.click()
+    page.offline_phone_button.click()
+    assert calls == ["internet", "qr"]
+    page.close()
