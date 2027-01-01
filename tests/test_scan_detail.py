@@ -62,3 +62,47 @@ def test_damage_visible_only_in_crop_returns_original_coordinates(tmp_path, monk
     assert sizes == [(1200, 1000)] + [(720, 600)] * 4
     assert len(rows) == 1
     assert (rows[0].x1, rows[0].y1, rows[0].x2, rows[0].y2) == (500, 430, 630, 500)
+
+
+def test_sideways_labels_preserve_upright_boxes_and_filter_noise(monkeypatch):
+    def tag(text, x, y, score=95):
+        return dict(text=text, confidence=score, block=1, paragraph=1, line=1,
+                    box=dict(x=x, y=y, width=70, height=20))
+    words = [tag("K1", 100, 100)]
+    words[0]["box"].update(width=20, height=70)
+    views = iter([[tag("W101", 30, 60), tag("123", 200, 240), tag("A1", 110, 675)],
+                  [tag("MCB24", 50, 200), tag("W10I", 400, 720, 89), tag("R1", 300, 400, 80)]])
+    monkeypatch.setattr(ocr_service, "_read_view", lambda image: next(views))
+    ocr_service._add_sideways_labels(Image.new("L", (800, 500)), words)
+    assert [w["text"] for w in words] == ["K1", "W101", "MCB24"]
+    assert words[1]["box"] == dict(x=720, y=30, width=20, height=70)
+    assert words[2]["box"] == dict(x=200, y=380, width=20, height=70)
+    assert len({w["block"] for w in words}) == 3
+
+
+def test_center_damage_spanning_corner_crop_edges(tmp_path, monkeypatch):
+    photo = tmp_path / "panel.jpg"
+    Image.new("RGB", (2000, 1500)).save(photo)
+    weights = tmp_path / "pilot.pt"
+    weights.touch()
+    views = []
+
+    def predict(source, **options):
+        views.append(source.size)
+        if len(views) == 1:
+            return []
+        # Original damage extends from x=650 to x=1350. Both corner views
+        # truncate it. Only the centre view contains the complete region.
+        coords = ([250, 400, 950, 500] if len(views) == 6 else
+                  [650, 700, 1200, 800] if len(views) % 2 == 0 else [0, 700, 550, 800])
+        box = SimpleNamespace(cls=[SimpleNamespace(item=lambda: 3)],
+                              conf=[SimpleNamespace(item=lambda: .86)],
+                              xyxy=[SimpleNamespace(tolist=lambda: coords)])
+        return [SimpleNamespace(boxes=[box])]
+
+    model = SimpleNamespace(names=cable.DEFECT_CLASSES, predict=predict)
+    monkeypatch.setitem(sys.modules, "ultralytics", SimpleNamespace(YOLO=lambda _: model))
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace())
+    rows = cable.detect_cable_defects(photo, weights, detail=True)
+    assert views == [(2000, 1500)] + [(1200, 900)] * 5
+    assert [(r.x1, r.y1, r.x2, r.y2) for r in rows] == [(650, 700, 1350, 800)]

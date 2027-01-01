@@ -132,6 +132,14 @@ def plausible_label(text: str, confidence: float) -> bool:
     return confidence >= 70 and any(c.isdigit() for c in text)
 
 
+def _strong_extra_label(item: dict) -> bool:
+    text = item["text"]
+    return item["confidence"] >= 85 and (
+        (any(c.isalpha() for c in text) and any(c.isdigit() for c in text))
+        or (text.isupper() and len(text) >= 2 and item["confidence"] >= 90)
+    )
+
+
 def _scan_label_words(original: Image.Image) -> list[dict]:
     words = _read_view(original)
     if max(original.size) < 1400:
@@ -151,11 +159,7 @@ def _scan_label_words(original: Image.Image) -> list[dict]:
             if not inside_window((a,b,c,d), window, original.size):
                 continue
             # A second pass must not multiply isolated numbers or symbols.
-            label = item["text"]
-            if item["confidence"] < 85:
-                continue
-            if not (any(t.isalpha() for t in label) and any(t.isdigit() for t in label)
-                    or label.isupper() and len(label) >= 2 and item["confidence"] >= 90):
+            if not _strong_extra_label(item):
                 continue
             box["x"] += x
             box["y"] += y
@@ -219,7 +223,42 @@ def _read_view(original: Image.Image) -> list[dict]:
     return words
 
 
-def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
+def _add_sideways_labels(original: Image.Image, words: list[dict]) -> None:
+    """Read both orientations, preserving upright readings and photo coordinates."""
+    candidates = []
+    # Rotate grayscale only. Process one orientation at a time on large photos.
+    with original.convert("L") as gray:
+        for angle, operation in ((90, Image.Transpose.ROTATE_90),
+                                 (270, Image.Transpose.ROTATE_270)):
+            with gray.transpose(operation) as rotated:
+                readings = _read_view(rotated)
+            for item in readings:
+                if not _strong_extra_label(item):
+                    continue
+                box = item["box"]
+                x, y = box["x"], box["y"]
+                w, h = box["width"], box["height"]
+                if w <= h:
+                    continue
+                if angle == 90:
+                    left, top = original.width - y - h, x
+                else:
+                    left, top = y, original.height - x - w
+                candidates.append(dict(item, rotation_ccw=angle,
+                    box=dict(x=left, y=top, width=h, height=w)))
+
+    block = max((word["block"] for word in words), default=0)
+    for item in sorted(candidates, key=lambda row: -row["confidence"]):
+        if any(_same_region(item["box"], word["box"]) for word in words):
+            continue
+        # Each tag is independent. Never join unrelated vertical tags into a line.
+        block += 1
+        item["block"] = block
+        words.append(item)
+
+
+def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path, *,
+                      sideways: bool = False) -> dict:
     """Extract visible text and word boxes; never alter the supplied original image."""
     source = Path(image_path)
     if not source.is_file():
@@ -233,6 +272,8 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     try:
         original = load_oriented_rgb(source)
         words = _scan_label_words(original)
+        if sideways:
+            _add_sideways_labels(original, words)
     except pytesseract.TesseractNotFoundError as exc:
         raise RuntimeError(
             "Tesseract was found earlier but could not be started. Check antivirus "
@@ -270,6 +311,7 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     payload = {
         "schema_version": 1,
         "scan_mode": "panel-labels-v1",
+        "sideways_scan": sideways,
         "engine": "Tesseract",
         "engine_version": engine["version"],
         "engine_path": engine["path"],

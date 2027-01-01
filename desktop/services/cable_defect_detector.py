@@ -97,6 +97,14 @@ def detect_cable_defects(
                 with source.crop(window) as crop:
                     yield crop, window
 
+            # A long central fault can touch every artificial corner-crop edge.
+            # Recheck it in one uninterrupted view on high-resolution photos.
+            if max(source.size) > 2 * image_size:
+                dx, dy = (n // 5 for n in source.size)
+                window = (dx, dy, source.width - dx, source.height - dy)
+                with source.crop(window) as crop:
+                    yield crop, window
+
     def infer():
         for view, window in views():
             predictions, _ = run_with_device_fallback(

@@ -79,3 +79,14 @@ def test_manifest_validation_errors_are_clear(tmp_path, manifest_text, message):
     manifest.write_text(manifest_text, encoding="utf-8")
     with pytest.raises(ValueError, match=message):
         evaluate_manifest(manifest, tmp_path / "out", runner=lambda *_: {})
+
+
+def test_labels_require_whole_identifiers_and_separate_occurrences(tmp_path):
+    (tmp_path / "photo.jpg").touch()
+    manifest = tmp_path / "labels.jsonl"
+    manifest.write_text(json.dumps(dict(image="photo.jpg", expected_text="K1 K1 X1 W2 W3 24 V",
+                                        expected_labels=["K1", "K1", "X1", "W2", "W3", "24 V"])))
+    report = evaluate_manifest(manifest, tmp_path / "out",
+                               runner=lambda *_: {"text": "K10 K1 X1:2 W20 W3 24 V"})
+    assert report["label_recall"] == .5
+    assert report["results"][0]["missing_labels"] == ["k1", "x1", "w2"]

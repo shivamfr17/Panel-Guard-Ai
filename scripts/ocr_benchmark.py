@@ -1,6 +1,8 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
+from functools import partial
 import csv
 import json
 import re
@@ -76,7 +78,7 @@ def _read_manifest(manifest_path: Path) -> list[dict[str, Any]]:
                 f"Manifest line {line_number} needs 'image' and string 'expected_text' fields."
             )
         labels = row.get("expected_labels", [])
-        if not isinstance(labels, list) or any(not isinstance(item, str) for item in labels):
+        if not isinstance(labels, list) or any(not isinstance(item, str) or not normalize_text(item) for item in labels):
             raise ValueError(f"Manifest line {line_number} expected_labels must be a list of strings.")
         rows.append({"image": image, "expected_text": expected, "expected_labels": labels})
     if not rows:
@@ -110,8 +112,21 @@ def evaluate_manifest(
         metrics = text_metrics(record["expected_text"], extracted)
         normalized_extracted = normalize_text(extracted)
         expected_labels = [normalize_text(label) for label in record["expected_labels"]]
-        found_labels = [label for label in expected_labels if label and label in normalized_extracted]
-        missing_labels = [label for label in expected_labels if label and label not in normalized_extracted]
+        # Count whole tokens, including punctuation in identifiers like X1:2.
+        # Repeated reference tags need separate observations.
+        tokens = normalized_extracted.split()
+        counts = {}
+        found_labels, missing_labels = [], []
+        for label in expected_labels:
+            length = len(label.split())
+            if length not in counts:
+                counts[length] = Counter(" ".join(tokens[i:i + length])
+                                         for i in range(len(tokens) - length + 1))
+            if counts[length][label]:
+                counts[length][label] -= 1
+                found_labels.append(label)
+            else:
+                missing_labels.append(label)
         rows.append({
             "image": str(image),
             "engine": "Tesseract",
@@ -148,7 +163,7 @@ def evaluate_manifest(
         "limitations": [
             "Metrics apply only to the supplied ground-truth photographs and labels.",
             "This harness does not establish OCR quality on other cabinets, cameras or lighting conditions.",
-            "Label recall uses normalized substring matching and is a simple diagnostic, not a calibrated accuracy score.",
+            "Label recall uses normalized whole-token matching with occurrence counts and is a simple diagnostic, not a calibrated accuracy score.",
         ],
     }
     json_path = results_dir / "ocr_benchmark.json"
@@ -177,8 +192,10 @@ def main() -> int:
     )
     parser.add_argument("--manifest", required=True, help="JSONL ground-truth manifest.")
     parser.add_argument("--output", default="ocr_benchmark_results", help="Output directory.")
+    parser.add_argument("--sideways", action="store_true", help="Also read vertical tags.")
     args = parser.parse_args()
-    summary = evaluate_manifest(args.manifest, args.output)
+    summary = evaluate_manifest(args.manifest, args.output,
+                                runner=partial(run_tesseract_ocr, sideways=args.sideways))
     print(f"Images evaluated: {summary['image_count']}")
     print(f"Character error rate (CER): {summary['cer']}")
     print(f"Word error rate (WER): {summary['wer']}")

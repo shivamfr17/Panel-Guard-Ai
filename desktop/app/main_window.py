@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QAbstractItemView,
     QApplication,
+    QCheckBox,
     QComboBox,
     QDialog,
     QFrame,
@@ -2487,6 +2488,9 @@ class NewInspectionPage(QWidget):
         label_actions.addStretch(1)
         label_actions.addWidget(self.blueprint_compare_button)
         label_actions.addWidget(self.rescan_button)
+        self.sideways_labels = QCheckBox("Include sideways labels on single-photo scans (slower)")
+        self.sideways_labels.setToolTip("Also read labels rotated 90° in either direction.")
+        labels.addWidget(self.sideways_labels)
         labels.addLayout(label_actions)
 
         # 3. Defects image view.
@@ -4300,10 +4304,13 @@ class NewInspectionPage(QWidget):
 
         photo_number = self.file_list.currentRow() + 1
 
+        sideways = self.sideways_labels.isChecked()
+
         def scan():
             if mobile:
                 mobile.update_scan(image_key, "scanning", photo=photo_number)
-            result = run_tesseract_ocr(image_key, output_dir)
+            options = {"sideways": True} if sideways else {}
+            result = run_tesseract_ocr(image_key, output_dir, **options)
             if mobile:
                 mobile.publish_scan(image_key, result)
             return result

@@ -25,6 +25,8 @@ From the project root, with the Panel Guard virtual environment activated and Te
 
     python scripts/ocr_benchmark.py --manifest "D:\PanelGuardPrivateOCR\ground_truth.jsonl" --output "D:\PanelGuardPrivateOCR\results"
 
+For tags printed sideways, select **Include sideways labels** in the desktop Labels view and run a single-photo scan. This adds two full-photo Tesseract passes and leaves batch scans unchanged. Add `--sideways` to the benchmark command to test the same option. Use separate output folders to compare runs.
+
 The tool uses the same Tesseract OCR service as the desktop app. It writes:
 
 - `ocr_benchmark.json`: machine-readable aggregate and per-image results.
@@ -36,7 +38,7 @@ The tool uses the same Tesseract OCR service as the desktop app. It writes:
 - **WER**: word edit errors divided by ground-truth word count. Lower is better.
 - **Reference-label recall**: expected labels found in OCR output divided by expected labels. Higher is better.
 
-The label check is normalized substring matching, so it is a diagnostic only. It does not distinguish all boundary/near-duplicate cases and is not a calibrated accuracy measure. Review each per-image result and the actual photo manually.
+Label recall matches normalized whole tokens. For example, K10 and K1:2 do not count as K1. Two expected K1 tags require two readings. Multi-word labels match consecutive tokens. The metric does not check positions or penalize extra readings. Earlier substring-based scores should be recomputed before comparison. Review each per-image result and the actual photo manually.
 
 ## 4. Privacy and limits
 
