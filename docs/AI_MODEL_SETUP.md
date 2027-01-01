@@ -16,3 +16,9 @@ The inference workers are private to the app. They do not use a server, credenti
 ## Developers
 
 The Windows source launcher stages the private runtime under `ai-runtime` on first run. Internet access is needed for setup. The release builder uses the same staging script. Model revisions are pinned in `scripts/stage_ai.py`. The model cards are [Grounding DINO](https://huggingface.co/IDEA-Research/grounding-dino-tiny) and [Qwen3-VL](https://huggingface.co/Qwen/Qwen3-VL-2B-Instruct). Review their terms and all bundled dependency licenses before redistribution.
+
+## Check a Windows source checkout
+
+Run `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\check_ai_setup.ps1` from the project folder. The script checks local files without installing anything. It looks for the private worker, Grounding DINO and Qwen under ai-runtime, and reports the component and cable checkpoints separately. A file being present does not prove the model runs. Check Settings for inference status.
+
+`START_PANEL_GUARD.bat` first tries an existing .venv311, then .venv. It uses Python 3.11 or newer and stores the requirements stamp in the selected environment. If neither environment exists, setup prefers Python 3.11 when the Windows launcher lists it. First setup or changed dependencies may require downloads.

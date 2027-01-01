@@ -1,4 +1,5 @@
 $ErrorActionPreference = "Continue"
+$ProjectRoot = Split-Path -Parent $PSScriptRoot
 
 Write-Host ""
 Write-Host "PANEL GUARD AI - LOCAL SETUP PREFLIGHT" -ForegroundColor Cyan
@@ -7,7 +8,7 @@ Write-Host ""
 
 try {
     $os = Get-CimInstance Win32_OperatingSystem
-    $ramGB = [math]::Round($os.TotalVisibleMemorySize / 1MB, 1)
+    $ramGB = [math]::Round($os.TotalVisibleMemorySize / 1048576, 1)
     Write-Host ("RAM: {0} GB" -f $ramGB)
     Write-Host "RAM is informational; there is no fixed RAM gate. Optional model suitability depends on available memory." -ForegroundColor Green
 } catch { Write-Host "RAM: unable to read system information." }
@@ -39,42 +40,52 @@ if (-not $tesseractPath) {
     }
 }
 if ($tesseractPath) {
-    $env:TESSERACT_CMD = $tesseractPath
     Write-Host ("Tesseract: " + $tesseractPath) -ForegroundColor Green
     & $tesseractPath --version | Select-Object -First 1
     $languageOutput = & $tesseractPath --list-langs 2>&1
     if ($languageOutput -match "(?m)^eng$") {
         Write-Host "English OCR data (eng): FOUND" -ForegroundColor Green
     } else {
-        Write-Host "English OCR data (eng): NOT FOUND — install eng.traineddata." -ForegroundColor Yellow
+        Write-Host "English OCR data (eng): NOT FOUND - install eng.traineddata." -ForegroundColor Yellow
     }
 } else {
     Write-Host "Tesseract: NOT FOUND in PATH or standard Windows install folders (OCR will not run)." -ForegroundColor Yellow
 }
 
-$ollama = Get-Command ollama -ErrorAction SilentlyContinue
-if ($ollama) {
-    Write-Host ("Ollama: " + $ollama.Source) -ForegroundColor Green
-    try {
-        $tags = Invoke-RestMethod -Uri "http://127.0.0.1:11434/api/tags" -TimeoutSec 3
-        $names = @($tags.models | ForEach-Object { $_.name })
-        if ($names -contains "qwen3-vl:2b") { Write-Host "Qwen3-VL 2B: FOUND locally" -ForegroundColor Green }
-        else { Write-Host "Qwen3-VL 2B: not found (not downloaded by this script)." -ForegroundColor Yellow }
-    } catch { Write-Host "Ollama exists, but its local service is not responding." -ForegroundColor Yellow }
-} else { Write-Host "Ollama: NOT FOUND (optional VLM layer unavailable)." -ForegroundColor Yellow }
-
 Write-Host ""
-Write-Host "Expected model files (relative to the current repository folder):"
-$checks = @(
-    @{ Label = "Trained Panel Guard YOLO weights"; Path = "models\panel_components.pt" },
-    @{ Label = "Grounding DINO config"; Path = "models\GroundingDINO_SwinT_OGC.py" },
-    @{ Label = "Grounding DINO checkpoint"; Path = "models\groundingdino_swint_ogc.pth" }
-)
-foreach ($item in $checks) {
-    if (Test-Path $item.Path) { Write-Host ("  FOUND: " + $item.Label) -ForegroundColor Green }
-    else { Write-Host ("  MISSING: " + $item.Label) -ForegroundColor Yellow }
+Write-Host "Project folder: $ProjectRoot"
+Write-Host "Local files only. Use Settings in the app to test actual inference."
+
+function Show-LocalFile($Label, $RelativePath, $Override) {
+    $path = $RelativePath
+    if ($Override) { $path = $Override }
+    if (-not [IO.Path]::IsPathRooted($path)) { $path = Join-Path $ProjectRoot $path }
+    $file = Get-Item -LiteralPath $path -ErrorAction SilentlyContinue
+    if ($file -and !$file.PSIsContainer -and $file.Length -gt 0) {
+        Write-Host "  FOUND: $Label ($path)" -ForegroundColor Green
+    } else {
+        Write-Host "  MISSING OR EMPTY: $Label ($path)" -ForegroundColor Yellow
+    }
+}
+
+Show-LocalFile "Private Python" "ai-runtime\python.exe"
+Show-LocalFile "AI worker" "ai-runtime\ai_worker.py"
+Show-LocalFile "Component YOLO" "models\panel_components.pt" $env:PANEL_GUARD_YOLO_MODEL
+Show-LocalFile "Cable YOLO" "models\cable_defects.pt" $env:PANEL_GUARD_DEFECT_MODEL
+
+foreach ($name in @("grounding", "qwen")) {
+    $folder = Join-Path $ProjectRoot "ai-runtime\$name"
+    $weights = @(Get-ChildItem -LiteralPath $folder -Filter "*.safetensors" -File -ErrorAction SilentlyContinue)
+    $empty = @($weights | Where-Object { $_.Length -eq 0 })
+    $stamp = Get-Item -LiteralPath (Join-Path $folder ".complete") -Force -ErrorAction SilentlyContinue
+    $config = Get-Item -LiteralPath (Join-Path $folder "config.json") -ErrorAction SilentlyContinue
+    if ($weights.Count -and !$empty.Count -and $stamp.Length -gt 0 -and $config.Length -gt 0) {
+        Write-Host "  FILES FOUND: $name ($folder)" -ForegroundColor Green
+    } else {
+        Write-Host "  INCOMPLETE: $name ($folder)" -ForegroundColor Yellow
+    }
 }
 
 Write-Host ""
-Write-Host "Next: open docs/AI_MODEL_SETUP.md and follow the staged setup."
+Write-Host "See docs/AI_MODEL_SETUP.md. Private models do not require an Ollama service."
 Write-Host "No model was installed, downloaded, or executed."
