@@ -5,6 +5,9 @@ import json
 from pathlib import Path
 import sys
 
+if __name__ == "__main__" and Path(__file__).parent.name == "services":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
 import torch
 from PIL import Image
 
@@ -20,6 +23,7 @@ def infer(name, request):
                 request["weights"],
                 confidence_threshold=float(request.get("confidence_threshold", 0.35)),
                 image_size=int(request.get("image_size", 640)),
+                **({"detail": True} if request.get("detail") else {}),
             )
         return [[r.class_name, r.confidence, [r.x1, r.y1, r.x2, r.y2]] for r in rows]
     if name == "yolo":
@@ -31,12 +35,14 @@ def infer(name, request):
                 request["weights"],
                 confidence_threshold=float(request.get("confidence_threshold", 0.35)),
                 image_size=int(request.get("image_size", 352)),
+                **({"mirror": True} if request.get("mirror") else {}),
             )
-        return [[r.class_name, r.confidence, [r.x1, r.y1, r.x2, r.y2]] for r in rows]
+        return [[r.class_name, r.confidence, [r.x1, r.y1, r.x2, r.y2]] +
+                (["mirror"] if getattr(r, "mirrored", False) else []) for r in rows]
     # YOLO runs in a fresh process for every scan. Avoid importing the
     # separate text and vision models on the component and cable paths.
     from transformers import AutoProcessor
-    folder = Path(__file__).parent / name
+    folder = Path.cwd() / name
     processor = AutoProcessor.from_pretrained(folder, local_files_only=True)
     probe = request.get("probe", False)
     if name == "grounding":
@@ -62,7 +68,7 @@ def infer(name, request):
             inputs = processor(images=image, text=prompt, return_tensors="pt", **options)
             outputs = model(**inputs)
             rows = processor.post_process_grounded_object_detection(
-                outputs, inputs.input_ids, threshold=0.30, text_threshold=0.25,
+                outputs, inputs.input_ids, threshold=float(request.get("confidence_threshold", 0.30)), text_threshold=0.25,
                 target_sizes=[(image.height, image.width)]
             )[0]
             if probe:

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
-from desktop.services.image_store import load_oriented_rgb
+from desktop.services.image_store import detail_windows, inside_window, load_oriented_rgb
 
 
 def _candidate_tesseract_paths() -> list[str]:
@@ -133,6 +133,51 @@ def plausible_label(text: str, confidence: float) -> bool:
 
 
 def _scan_label_words(original: Image.Image) -> list[dict]:
+    words = _read_view(original)
+    if max(original.size) < 1400:
+        return words
+    # Preserve accepted full-photo readings and their line groups. A crop
+    # can add a missed label but must not duplicate or overwrite a reading.
+    next_block = max((w["block"] for w in words), default=0) + 1
+    for window in detail_windows(original.size):
+        x, y, right, bottom = window
+        with original.crop(window) as crop:
+            extra = _read_view(crop)
+        groups = {}
+        for item in sorted(extra, key=lambda w: -w["confidence"]):
+            box = item["box"]
+            a, b = box["x"], box["y"]
+            c, d = a + box["width"], b + box["height"]
+            if not inside_window((a,b,c,d), window, original.size):
+                continue
+            # A second pass must not multiply isolated numbers or symbols.
+            label = item["text"]
+            if item["confidence"] < 85:
+                continue
+            if not (any(t.isalpha() for t in label) and any(t.isdigit() for t in label)
+                    or label.isupper() and len(label) >= 2 and item["confidence"] >= 90):
+                continue
+            box["x"] += x
+            box["y"] += y
+            if any(_same_region(box, prior["box"]) for prior in words):
+                continue
+            old = item["block"]
+            if old not in groups:
+                groups[old] = next_block
+                next_block += 1
+            item["block"] = groups[old]
+            words.append(item)
+    return sorted(words, key=lambda w: (w["block"], w["paragraph"], w["line"], w["box"]["x"]))
+
+
+def _same_region(a, b):
+    area = 1
+    for axis, length in (("x", "width"), ("y", "height")):
+        area *= max(0, min(a[axis]+a[length], b[axis]+b[length]) - max(a[axis], b[axis]))
+    return area >= 0.5 * min(a["width"]*a["height"], b["width"]*b["height"])
+
+
+def _read_view(original: Image.Image) -> list[dict]:
     # Panel text is scattered among wires, screws and vents. Sparse mode does
     # not force them into lines of a paragraph. Bound memory on large photos.
     gray = original.convert("L")

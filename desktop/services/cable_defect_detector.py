@@ -53,6 +53,7 @@ def detect_cable_defects(
     model_path: str | Path | None = None,
     confidence_threshold: float = 0.35,
     image_size: int = 640,
+    *, detail: bool = False,
 ) -> list[OpenVocabularyProposal]:
     image = Path(image_path)
     if not image.is_file():
@@ -82,27 +83,32 @@ def detect_cable_defects(
         )
 
     import torch
-    from desktop.services.image_store import load_oriented_rgb
+    from desktop.services.image_store import load_oriented_rgb, detail_windows, inside_window
     from desktop.services.ai_device import run_with_device_fallback, select_execution_device
 
     execution = select_execution_device(
         "auto", torch_module=torch, minimum_free_memory_mb=768
     )
     source = load_oriented_rgb(image)
-    predictions, _ = run_with_device_fallback(
-        lambda device: model.predict(
-            source=source,
-            conf=confidence_threshold,
-            imgsz=image_size,
-            verbose=False,
-            device=device,
-        ),
-        execution,
-        torch_module=torch,
-    )
+    def views():
+        yield source, (0, 0, *source.size)
+        if detail and max(source.size) > image_size:
+            for window in detail_windows(source.size):
+                with source.crop(window) as crop:
+                    yield crop, window
+
+    def infer():
+        for view, window in views():
+            predictions, _ = run_with_device_fallback(
+                lambda device: model.predict(source=view, conf=confidence_threshold,
+                    imgsz=image_size, verbose=False, device=device),
+                execution, torch_module=torch,
+            )
+            for result in predictions:
+                yield result, window
 
     rows: list[OpenVocabularyProposal] = []
-    for result in predictions:
+    for result, window in infer():
         boxes = getattr(result, "boxes", None)
         if boxes is None:
             continue
@@ -110,6 +116,10 @@ def detect_cable_defects(
             class_id = int(box.cls[0].item())
             confidence = float(box.conf[0].item())
             x1, y1, x2, y2 = [float(value) for value in box.xyxy[0].tolist()]
+            if not inside_window((x1, y1, x2, y2), window, source.size):
+                continue
+            x1, x2 = x1 + window[0], x2 + window[0]
+            y1, y2 = y1 + window[1], y2 + window[1]
             class_name = DEFECT_CLASSES[class_id]
             rows.append(
                 OpenVocabularyProposal(

@@ -19,9 +19,12 @@ def run_model(model, request, timeout=600):
         raise RuntimeError("Private AI runtime missing. Repair the Panel Guard installation.")
     env = dict(os.environ, YOLO_OFFLINE="true", YOLO_AUTOINSTALL="false", HF_HUB_OFFLINE="1", TRANSFORMERS_OFFLINE="1",
                HF_HUB_DISABLE_TELEMETRY="1", TOKENIZERS_PARALLELISM="false")
+    # Run the checked-out worker with the existing private interpreter and
+    # model directory, even when a previous installation staged older scripts.
+    worker = ROOT / "ai_worker.py" if getattr(sys, "frozen", False) else Path(__file__).with_name("ai_worker.py").resolve()
     try:
         result = subprocess.run(
-            [str(interpreter), str(ROOT / "ai_worker.py"), model],
+            [str(interpreter), str(worker), model],
             input=json.dumps(request).encode(), capture_output=True, cwd=ROOT,
             timeout=timeout, env=env, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
         )

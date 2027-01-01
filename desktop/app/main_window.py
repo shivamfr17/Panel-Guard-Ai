@@ -2257,11 +2257,16 @@ class NewInspectionPage(QWidget):
         upload_row.setSpacing(22)
         self.add_button.setText("Choose photos\nFrom this computer")
         self.add_button.setToolTip("Choose one or more panel photos from this computer.")
-        self.phone_button.setText("Connect phone over internet\n6-digit code")
+        self.phone_button.setText("Internet\n6-digit code")
         self.phone_button.setToolTip("Send a photo from your browser using a temporary six-digit code.")
-        for button, name in ((self.add_button, "photos"), (self.phone_button, "phone")):
+        self.offline_phone_button = QToolButton()
+        self.offline_phone_button.setText("Same Wi-Fi\nQR code / IP address")
+        self.offline_phone_button.setToolTip("Scan a QR code or copy the local link. No internet required.")
+        self.offline_phone_button.clicked.connect(self.connect_phone)
+        for button, name in ((self.add_button, "photos"), (self.offline_phone_button, "phone-qr"),
+                             (self.phone_button, "phone")):
             button.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextUnderIcon)
-            button.setIcon(illustration(name, 104))
+            button.setIcon(app_icon(name, 104) if name == "phone-qr" else illustration(name, 104))
             button.setIconSize(QSize(104, 104))
             button.setAccessibleName(button.text().splitlines()[0])
             button.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -2276,10 +2281,6 @@ class NewInspectionPage(QWidget):
             button.setMaximumSize(470, 280)
             upload_row.addWidget(button, 1)
         upload.addLayout(upload_row, 1)
-        self.offline_phone_button = QPushButton("Offline transfer  ·  QR code on the same Wi-Fi")
-        self.offline_phone_button.setObjectName("secondary")
-        self.offline_phone_button.clicked.connect(self.connect_phone)
-        upload.addWidget(self.offline_phone_button)
         self.setAcceptDrops(True)
         self.upload_status_label = QLabel("Drop photos here  ·  JPG, PNG, WEBP or BMP")
         self.upload_status_label.setAlignment(Qt.AlignmentFlag.AlignHCenter)
@@ -2508,6 +2509,7 @@ class NewInspectionPage(QWidget):
         detector_bar.addWidget(self.detector_choice)
         self.component_confidence = QSlider(Qt.Orientation.Horizontal)
         self.component_confidence.setAccessibleName("Detection confidence")
+        self.component_confidence.setToolTip("Minimum score for components and cable damage. Lower scores can add false alarms.")
         self.component_confidence.setRange(20, 80)
         self.component_confidence.setValue(35)
         self.component_confidence.setFixedWidth(150)
@@ -3009,7 +3011,7 @@ class NewInspectionPage(QWidget):
             details.append(f"{label}   ·   {score} model score\n{phrase}\n{bounds}")
         self.wire_findings_text.setPlainText(
             "Visual candidates only. Verify each region in the photo.\n\n" + "\n\n".join(details)
-            if details else "No wire or damage candidates suggested. Damage may still be present."
+            if details else "No wire or damage candidates suggested. Damage may still be present. Review a close-up manually."
         )
 
     def _open_advanced_tool(self, index: int) -> None:
@@ -3444,7 +3446,7 @@ class NewInspectionPage(QWidget):
         self._mobile_receiver = receiver
         dialog = QDialog(self)
         self._phone_dialog = dialog
-        dialog.setWindowTitle("Connect your phone")
+        dialog.setWindowTitle("Same Wi-Fi · QR code / IP address")
         dialog.setMinimumWidth(440)
         dialog_layout = QVBoxLayout(dialog)
         heading = QLabel("Scan with your phone")
@@ -3454,8 +3456,8 @@ class NewInspectionPage(QWidget):
         qr_label = QLabel()
         qr_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
         qr_label.setPixmap(qr_pixmap.scaled(
-            232, 232, Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
+            264, 264, Qt.AspectRatioMode.KeepAspectRatio,
+            Qt.TransformationMode.FastTransformation,
         ))
         dialog_layout.addWidget(qr_label)
         instructions = QLabel(
@@ -3491,7 +3493,7 @@ class NewInspectionPage(QWidget):
                 if not pixmap.loadFromData(buffer.getvalue(), "PNG"):
                     raise RuntimeError("Could not draw the pairing QR.")
                 qr_label.setPixmap(pixmap.scaled(
-                    232, 232, Qt.AspectRatioMode.KeepAspectRatio,
+                    264, 264, Qt.AspectRatioMode.KeepAspectRatio,
                     Qt.TransformationMode.FastTransformation,
                 ))
                 url_label.setText(link)
@@ -3605,7 +3607,7 @@ class NewInspectionPage(QWidget):
             hint = "Review all suggestions. A photo cannot confirm a defect or establish safety."
         self.wire_status.setText(hint)
         self.wire_hint.setText(
-            "Cable-defect model available. Review visual candidates; results are advisory."
+            "Cable close-ups only. Burn marks and exposed copper are outside this model’s trained classes."
             if defect_ready else
             "Defect detection is unavailable: no validated cable-defect checkpoint is installed. "
             "The fuse-only component model cannot detect cable defects."

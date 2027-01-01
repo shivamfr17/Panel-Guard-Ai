@@ -128,6 +128,22 @@ def panel_weights():
     return ROOT.parent / "models" / "panel_components.pt"
 
 
+def _compare_mirrors(proposals, reflected):
+    # One-to-one matches in original coordinates. Do not inflate scores by
+    # choosing the better view or transfer a score between adjacent devices.
+    remaining = list(reflected)
+    for item in proposals:
+        candidates = [r for r in remaining if r.class_name == item.class_name]
+        match = max(candidates, key=lambda r: _intersection_over_union(item, r), default=None)
+        if match is None or _intersection_over_union(item, match) < 0.55:
+            item.predicted_phrase += " · Mirror check unmatched"
+            continue
+        remaining.remove(match)
+        item.predicted_phrase += f" · Mirror score {match.confidence:.0%}"
+        if abs(item.confidence - match.confidence) >= 0.15:
+            item.predicted_phrase += " · View-sensitive"
+
+
 def scan_components(
     image_path: str | Path,
     output_dir: str | Path,
@@ -156,22 +172,29 @@ def scan_components(
         request["weights"] = str(weights)
         request["confidence_threshold"] = confidence_threshold
         request["image_size"] = 352
+        request["mirror"] = trained == {"fuse"}
         detector = "Panel YOLO"
     elif engine == "grounding":
-        request.update(prompt=build_component_prompt(), wire_prompt=WIRE_PROMPT)
+        request.update(confidence_threshold=confidence_threshold, prompt=build_component_prompt(), wire_prompt=WIRE_PROMPT)
         detector = "Grounding DINO"
     else:
         raise ValueError("Unknown panel detector")
     proposals = []
-    for phrase, score, box in run_model(engine, request):
+    reflected = []
+    for phrase, score, box, *origin in run_model(engine, request):
+        if score < confidence_threshold:
+            continue
         label = phrase if engine == "yolo" else _match_class(phrase)
         if engine == "yolo":
             if trained is not None and label not in trained:
                 continue
-        proposals.append(OpenVocabularyProposal(
+        target = reflected if origin == ["mirror"] else proposals
+        target.append(OpenVocabularyProposal(
             phrase, label, DISPLAY_NAMES.get(label, phrase), score, *box
         ))
     proposals = _deduplicate_proposals(proposals)
+    if request.get("mirror"):
+        _compare_mirrors(proposals, reflected)
     if engine == "yolo":
         proposals = _group_breaker_conflicts(proposals)
     overlay = save_proposal_overlay(image, proposals, output_dir, filename_suffix="component_review")
@@ -191,6 +214,7 @@ def scan_defects(
         "path": str(image.resolve()),
         "confidence_threshold": confidence_threshold,
         "image_size": 640,
+        "detail": True,
     }
     defect_weights = configured_defect_model_path()
     if not defect_weights.is_file():

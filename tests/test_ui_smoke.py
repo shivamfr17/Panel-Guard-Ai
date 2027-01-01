@@ -230,8 +230,8 @@ def test_main_window_uses_pdf_style_separate_workflow_screens(monkeypatch, qapp)
         assert "Segoe UI" in window.styleSheet()
 
         page = window.new_inspection_page
-        assert page.phone_button.text().splitlines() == ["Connect phone over internet", "6-digit code"]
-        assert "QR code" in page.offline_phone_button.text()
+        assert page.phone_button.text().splitlines() == ["Internet", "6-digit code"]
+        assert page.offline_phone_button.text().splitlines() == ["Same Wi-Fi", "QR code / IP address"]
         assert page.reference_photo_button.text() == "Reference photo (optional)"
         assert page.feature_tabs.count() == 9
         assert page.feature_tabs.tabBar().isHidden()
@@ -1720,3 +1720,31 @@ def test_phone_tile_uses_internet_and_offline_button_keeps_qr(qapp, monkeypatch)
     page.offline_phone_button.click()
     assert calls == ["internet", "qr"]
     page.close()
+
+
+def test_qr_and_ip_picker_update_local_link(qapp, monkeypatch, tmp_path):
+    from desktop.app import main_window as ui
+    from desktop.services import mobile_transfer, sqlite_store
+
+    monkeypatch.setattr(sqlite_store, "database_path", lambda: tmp_path / "test.sqlite3")
+    sqlite_store.initialize_database()
+    monkeypatch.setattr(ui, "create_inspection_folder", lambda: tmp_path)
+    monkeypatch.setattr(ui, "discover_lan_addresses", lambda: ["192.168.1.60"])
+    def receiver(*args, **kwargs):
+        return mobile_transfer.MobileTransferServer(
+            *args, bind_host="127.0.0.1", advertise_host="127.0.0.1", **kwargs)
+    monkeypatch.setattr(ui, "MobileTransferServer", receiver)
+    page = ui.NewInspectionPage()
+    try:
+        page.offline_phone_button.click()
+        dialog = page._phone_dialog
+        picker = dialog.findChild(ui.QComboBox)
+        label = next(w for w in dialog.findChildren(ui.QLabel) if w.text().startswith("http://"))
+        image = next(w for w in dialog.findChildren(ui.QLabel) if not w.pixmap().isNull())
+        first = image.pixmap().toImage()
+        picker.setCurrentIndex(1)
+        assert label.text() == page._mobile_receiver.pairing_url("192.168.1.60")
+        assert image.pixmap().toImage() != first
+    finally:
+        page.stop_phone()
+        page.close()

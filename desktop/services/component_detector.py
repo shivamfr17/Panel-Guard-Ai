@@ -24,6 +24,7 @@ class ComponentDetection:
     x2: float
     y2: float
     review_required: bool
+    mirrored: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -89,6 +90,7 @@ def detect_components(
     model_path: str | Path | None = None,
     confidence_threshold: float = 0.35,
     image_size: int | None = None,
+    *, mirror: bool = False,
 ) -> list[ComponentDetection]:
     """Run a locally supplied Ultralytics YOLO model on one cabinet image.
 
@@ -127,14 +129,29 @@ def detect_components(
     # Use the same oriented pixel coordinates as the preview and saved overlay.
     from desktop.services.image_store import load_oriented_rgb
     source = load_oriented_rgb(image)
-    predictions, _actual_execution = run_with_device_fallback(
-        lambda device: model.predict(
-            source=source, conf=confidence_threshold, imgsz=image_size,
-            verbose=False, device=device,
-        ),
-        execution,
-        torch_module=torch,
-    )
+    def predict(view):
+        predictions, _ = run_with_device_fallback(
+            lambda device: model.predict(
+                source=view, conf=confidence_threshold, imgsz=image_size,
+                verbose=False, device=device,
+            ),
+            execution,
+            torch_module=torch,
+        )
+        return predictions
+
+    detections = _decode(predict(source))
+    if mirror:
+        from PIL import ImageOps
+        with ImageOps.mirror(source) as flipped:
+            for row in _decode(predict(flipped)):
+                row.x1, row.x2 = source.width - row.x2, source.width - row.x1
+                row.mirrored = True
+                detections.append(row)
+    return detections
+
+
+def _decode(predictions):
     detections: list[ComponentDetection] = []
     for result in predictions:
         boxes = getattr(result, "boxes", None)

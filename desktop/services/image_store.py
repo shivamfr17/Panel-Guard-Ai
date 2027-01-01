@@ -92,3 +92,26 @@ def import_original_image(source: str | Path, destination: Path) -> Path:
     target = destination / f"{uuid4().hex[:8]}_{source_path.name}"
     shutil.copy2(source_path, target)
     return target
+
+
+def detail_windows(size):
+    """A bounded second pass with overlap for labels and cable close-ups."""
+    width, height = size
+    def intervals(n):
+        if n < 600:
+            return [(0, n)]
+        span = (n * 3 + 4) // 5
+        return [(0, span), (n - span, n)]
+    for y, bottom in intervals(height):
+        for x, right in intervals(width):
+            if (right - x, bottom - y) != size:
+                yield x, y, right, bottom
+
+
+def inside_window(box, window, size, margin=3):
+    """Reject fragments along artificial crop edges, preserving real photo edges."""
+    x, y, right, bottom = window
+    a, b, c, d = box
+    return ((not x or a > margin) and (not y or b > margin)
+            and (right == size[0] or c < right - x - margin)
+            and (bottom == size[1] or d < bottom - y - margin))
