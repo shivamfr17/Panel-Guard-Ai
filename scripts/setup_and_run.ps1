@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $ProjectRoot = Split-Path -Parent $PSScriptRoot
-Set-Location $ProjectRoot
+Set-Location -LiteralPath $ProjectRoot
 
 function Write-Step([string]$Message) {
     Write-Host ""
@@ -28,6 +28,11 @@ function Find-Tesseract {
 function Get-CompatiblePython {
     $pyLauncher = Get-Command py -ErrorAction SilentlyContinue
     if ($pyLauncher) {
+        # Prefer the version used by the Windows build when several are installed.
+        $installed = (& $pyLauncher.Source "-0") -join " "
+        if ($installed -match '3\.11(?!\d)') {
+            return [pscustomobject]@{ Executable = $pyLauncher.Source; Arguments = @("-3.11") }
+        }
         $versionText = (& $pyLauncher.Source -3 --version 2>$null) -join " "
         if ($LASTEXITCODE -eq 0 -and $versionText -match "Python\s+(\d+)\.(\d+)") {
             $major = [int]$Matches[1]
@@ -61,22 +66,45 @@ try {
     $wingetAvailable = [bool](Get-Command winget -ErrorAction SilentlyContinue)
 
     Write-Step "Checking Python 3.11 or newer"
-    $pythonInfo = Get-CompatiblePython
-    if (-not $pythonInfo) {
-        if (-not $wingetAvailable) {
-            throw "Python 3.11 or newer was not found and winget is unavailable. Install Python 3.11+ and rerun this launcher."
+    $venvRoot = Join-Path $ProjectRoot ".venv"
+    $venvPython = $null
+    foreach ($name in @(".venv311", ".venv")) {
+        $candidate = Join-Path $ProjectRoot "$name\Scripts\python.exe"
+        if (!(Test-Path -LiteralPath $candidate -PathType Leaf)) { continue }
+        & $candidate -c "import sys; sys.exit(int(sys.version_info < (3, 11)))"
+        if ($LASTEXITCODE -eq 0) {
+            $venvRoot = Join-Path $ProjectRoot $name
+            $venvPython = $candidate
+            Write-Host "Reusing $venvPython"
+            break
         }
-        Write-Host "Installing Python 3.11 with winget..." -ForegroundColor Yellow
-        winget install --id Python.Python.3.11 -e --accept-package-agreements --accept-source-agreements
-        if ($LASTEXITCODE -ne 0) { throw "Python installation failed. Check the winget message and retry." }
+        Write-Host "Cannot use $candidate. Check its base Python installation." -ForegroundColor Yellow
+    }
+    if (!$venvPython) {
+        if (Test-Path -LiteralPath (Join-Path $venvRoot "Scripts\python.exe")) {
+            throw "Existing .venv is unusable. Repair it or create a Python 3.11 .venv311."
+        }
         $pythonInfo = Get-CompatiblePython
+        if (-not $pythonInfo) {
+            if (-not $wingetAvailable) {
+                throw "Python 3.11 or newer was not found and winget is unavailable. Install Python 3.11+ and rerun this launcher."
+            }
+            Write-Host "Installing Python 3.11 with winget..." -ForegroundColor Yellow
+            winget install --id Python.Python.3.11 -e --accept-package-agreements --accept-source-agreements
+            if ($LASTEXITCODE -ne 0) { throw "Python installation failed. Check the winget message and retry." }
+            $pythonInfo = Get-CompatiblePython
+        }
+        if (-not $pythonInfo) {
+            throw "Python 3.11+ is still unavailable. Close and reopen VS Code after installation, then rerun this launcher."
+        }
+        $pythonArgs = $pythonInfo.Arguments
+        & $pythonInfo.Executable @pythonArgs --version
+        if ($LASTEXITCODE -ne 0) { throw "Could not launch the detected Python interpreter." }
+
+        & $pythonInfo.Executable @pythonArgs -m venv $venvRoot
+        if ($LASTEXITCODE -ne 0) { throw "Could not create .venv." }
+        $venvPython = Join-Path $venvRoot "Scripts\python.exe"
     }
-    if (-not $pythonInfo) {
-        throw "Python 3.11+ is still unavailable. Close and reopen VS Code after installation, then rerun this launcher."
-    }
-    $pythonArgs = $pythonInfo.Arguments
-    & $pythonInfo.Executable @pythonArgs --version
-    if ($LASTEXITCODE -ne 0) { throw "Could not launch the detected Python interpreter." }
 
     Write-Step "Checking Tesseract OCR"
     $tesseractPath = Find-Tesseract
@@ -102,22 +130,13 @@ try {
         Write-Host "Tesseract was not detected. The app will still open; install Tesseract to enable OCR." -ForegroundColor Yellow
     }
 
-    Write-Step "Creating or reusing the project virtual environment"
-    if (-not (Test-Path (Join-Path $ProjectRoot ".venv\Scripts\python.exe"))) {
-        & $pythonInfo.Executable @pythonArgs -m venv .venv
-        if ($LASTEXITCODE -ne 0) { throw "Could not create .venv." }
-    } else {
-        Write-Host "Existing .venv found; reusing it."
-    }
-
-    $venvPython = Join-Path $ProjectRoot ".venv\Scripts\python.exe"
-
-    $stamp = Join-Path $ProjectRoot ".venv\panelguard-requirements.txt"
+    Write-Step "Checking project dependencies"
+    $stamp = Join-Path $venvRoot "panelguard-requirements.txt"
     $requirements = (Get-FileHash "requirements.txt").Hash
-    if (!(Test-Path $stamp) -or (Get-Content $stamp -Raw).Trim() -ne $requirements) {
+    if (!(Test-Path -LiteralPath $stamp) -or ([string](Get-Content -LiteralPath $stamp -Raw)).Trim() -ne $requirements) {
         & $venvPython -m pip install -r requirements.txt
         if ($LASTEXITCODE -ne 0) { throw "Project dependency installation failed." }
-        Set-Content $stamp $requirements
+        Set-Content -LiteralPath $stamp -Value $requirements
     }
     Write-Step "Preparing private AI libraries and models"
     & $venvPython scripts/stage_ai.py ai-runtime
@@ -132,7 +151,7 @@ try {
 catch {
     Write-Host ""
     Write-Host "SETUP STOPPED: $($_.Exception.Message)" -ForegroundColor Red
-    Write-Host "Fix the reported issue, then run START_PANEL_GUARD.bat again. Existing .venv and downloads are reused."
+    Write-Host "Fix the reported issue, then run START_PANEL_GUARD.bat again. Existing environments and downloads are reused."
 }
 finally {
     Write-Host ""

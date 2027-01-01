@@ -1591,7 +1591,7 @@ def test_phone_upload_routes_per_photo_and_returns_marked_results(monkeypatch, q
     import json
     import urllib.request
     from PIL import Image
-    from PySide6.QtTest import QTest
+    import time
     from desktop.app import main_window as ui
     from desktop.services import component_pipeline, mobile_transfer
 
@@ -1637,10 +1637,13 @@ def test_phone_upload_routes_per_photo_and_returns_marked_results(monkeypatch, q
                                             headers={**headers, "X-Panel-Scan": mode})
             with urllib.request.urlopen(upload, timeout=5) as response:
                 jobs.append(json.load(response)["job"])
-        for _ in range(600):
-            QTest.qWait(10)
-            if page.file_list.count() == 3 and page._worker is None:
+        # Let the Python inference worker run between Qt event dispatches.
+        deadline = time.monotonic() + 6
+        while time.monotonic() < deadline:
+            qapp.processEvents()
+            if page.file_list.count() == 3 and len(calls) == 3 and page._worker is None:
                 break
+            time.sleep(0.01)
         assert calls == ["grounding", "yolo", "defects"]
         assert page._worker is None
         results = []
