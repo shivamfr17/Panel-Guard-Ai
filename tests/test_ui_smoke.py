@@ -1671,3 +1671,39 @@ def test_phone_upload_routes_per_photo_and_returns_marked_results(monkeypatch, q
     finally:
         page.stop_phone()
         page.close()
+
+
+def test_zoom_and_quarter_turns_keep_photo_corners(qapp, tmp_path):
+    from PIL import Image
+    from PySide6.QtWidgets import QLabel, QScrollArea
+    from desktop.app.main_window import NewInspectionPage
+
+    photo = tmp_path / "panel.png"
+    source = Image.new("RGB", (1600, 800), "white")
+    source.paste("red", (0, 0, 400, 200))
+    source.save(photo)
+    page = NewInspectionPage()
+    scroll = QScrollArea()
+    label = QLabel()
+    scroll.setWidget(label)
+    scroll.resize(480, 360)
+    scroll.show()
+    qapp.processEvents()
+    try:
+        for angle, right, bottom in [(0, False, False), (90, True, False),
+                                     (180, True, True), (270, False, True)]:
+            sizes = []
+            for zoom in (1, 2):
+                page._draw_image_in_scroll(label, scroll, photo, zoom, angle)
+                preview = label.pixmap().toImage()
+                assert preview.size() == label.size()
+                assert (preview.width() > preview.height()) == (angle % 180 == 0)
+                x = preview.width() - 5 if right else 5
+                y = preview.height() - 5 if bottom else 5
+                assert preview.pixelColor(x, y).name() == "#ff0000"
+                sizes.append(preview.size())
+            assert sizes[1] == sizes[0] * 2
+        assert page._photo_image(photo).width() == 1600
+    finally:
+        scroll.close()
+        page.close()

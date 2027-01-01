@@ -1,3 +1,4 @@
+import hashlib
 import json
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -17,17 +18,27 @@ WIRE_PROMPT = "cut wire . damaged wire insulation . exposed conductor . burn mar
 
 
 def _trained_yolo_classes(weights: Path) -> set[str] | None:
-    provenance = weights.parent / "panel_components.provenance.json"
+    # A custom checkpoint can share a directory with the bundled fuse pilot.
+    provenance = weights.with_suffix(".provenance.json")
     if not provenance.is_file():
-        return None
+        provenance = weights.parent / "panel_components.provenance.json"
+        if not provenance.is_file():
+            return None
     try:
-        payload = json.loads(provenance.read_text(encoding="utf-8"))
-        classes = payload.get("trained_classes")
-        if isinstance(classes, list):
-            return {str(value) for value in classes}
-    except (OSError, json.JSONDecodeError, TypeError):
-        pass
-    return None
+        payload = json.loads(provenance.read_text(encoding="utf-8-sig"))
+    except (OSError, ValueError) as exc:
+        raise RuntimeError("Cannot read component model metadata. Restore its provenance JSON.") from exc
+    classes = payload.get("trained_classes") if isinstance(payload, dict) else None
+    if not isinstance(classes, list) or not classes or not all(
+        isinstance(label, str) and label in DISPLAY_NAMES for label in classes
+    ):
+        raise RuntimeError("Component model metadata has an invalid trained_classes list.")
+    if "sha256" in payload:
+        with weights.open("rb") as stream:
+            actual = hashlib.file_digest(stream, "sha256").hexdigest()
+        if actual != str(payload["sha256"]).lower():
+            raise RuntimeError("Component weights and provenance do not match. Restore the matching pair.")
+    return set(classes)
 
 
 def _intersection_over_union(a: OpenVocabularyProposal, b: OpenVocabularyProposal) -> float:

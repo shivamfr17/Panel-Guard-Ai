@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from PIL import Image, ImageOps
+from desktop.services.image_store import load_oriented_rgb
 
 from desktop.services.marked_image import EXPECTED, Markup, save_png
 
@@ -56,8 +56,7 @@ def create_comparison_overlay(
         key = (word.get("block", 0), word.get("paragraph", 0), word.get("line", 0))
         grouped.setdefault(key, []).append(word)
 
-    with Image.open(source) as opened:
-        image = ImageOps.exif_transpose(opened).convert("RGB")
+    image = load_oriented_rgb(source)
 
     marks = Markup(image)
     # A matching label must not turn unrelated neighbouring words green.

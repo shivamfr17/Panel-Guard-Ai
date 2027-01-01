@@ -4608,18 +4608,18 @@ class NewInspectionPage(QWidget):
             key = None
         if key and self._photo_cache and self._photo_cache[0] == key:
             return self._photo_cache[1]
+        self._photo_cache = None
         reader = QImageReader(str(path))
         reader.setAutoTransform(True)
         image = reader.read()
-        self._photo_cache = None
         if key and not image.isNull() and image.sizeInBytes() <= 64 * 1024 * 1024:
             self._photo_cache = (key, image)
         return image
 
     def _draw_image_in_scroll(self, label: QLabel, scroll: QScrollArea, image_path: Path,
                               zoom: float, rotation: int) -> None:
-        pixmap = QPixmap.fromImage(self._photo_image(image_path))
-        if pixmap.isNull():
+        image = self._photo_image(image_path)
+        if image.isNull():
             label.setPixmap(QPixmap())
             label.setText("Image preview unavailable")
             label.setMinimumSize(0, 0)
@@ -4627,25 +4627,26 @@ class NewInspectionPage(QWidget):
             label.resize(scroll.viewport().size())
             return
 
-        if rotation:
-            pixmap = pixmap.transformed(
-                QTransform().rotate(rotation), Qt.TransformationMode.SmoothTransformation
-            )
+        # All preview rotations are quarter turns. Scale in source coordinates
+        # first so rotation and QPixmap conversion only need display-sized pixels.
         viewport = scroll.viewport().size()
         available = QSize(max(1, viewport.width() - 12), max(1, viewport.height() - 12))
-        fit_size = pixmap.size().scaled(available, Qt.AspectRatioMode.KeepAspectRatio)
+        if rotation % 180:
+            available.transpose()
+        fit_size = image.size().scaled(available, Qt.AspectRatioMode.KeepAspectRatio)
         target_size = QSize(
             max(1, int(fit_size.width() * zoom)),
             max(1, int(fit_size.height() * zoom)),
         )
+        display = image.scaled(target_size, Qt.AspectRatioMode.IgnoreAspectRatio,
+                               Qt.TransformationMode.SmoothTransformation)
+        if rotation:
+            display = display.transformed(QTransform().rotate(rotation))
         label.setText("")
         label.setMinimumSize(0, 0)
         label.setMaximumSize(16777215, 16777215)
-        label.setFixedSize(target_size)
-        label.setPixmap(pixmap.scaled(
-            target_size, Qt.AspectRatioMode.KeepAspectRatio,
-            Qt.TransformationMode.SmoothTransformation,
-        ))
+        label.setFixedSize(display.size())
+        label.setPixmap(QPixmap.fromImage(display))
 
     def _refresh_results_view(self, image_key: str | None = None) -> None:
         image_key = image_key or self._current_image_key()

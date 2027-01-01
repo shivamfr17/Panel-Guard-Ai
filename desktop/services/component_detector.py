@@ -125,9 +125,8 @@ def detect_components(
     validate_model_class_map(getattr(model, "names", None))
     image_size = prediction_size(model, image_size)
     # Use the same oriented pixel coordinates as the preview and saved overlay.
-    from PIL import Image, ImageOps
-    with Image.open(image) as original:
-        source = ImageOps.exif_transpose(original).convert("RGB")
+    from desktop.services.image_store import load_oriented_rgb
+    source = load_oriented_rgb(image)
     predictions, _actual_execution = run_with_device_fallback(
         lambda device: model.predict(
             source=source, conf=confidence_threshold, imgsz=image_size,

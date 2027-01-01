@@ -11,6 +11,8 @@ from pathlib import Path
 
 from PIL import Image, ImageDraw, ImageOps
 
+from desktop.services.image_store import load_oriented_rgb
+
 
 def _candidate_tesseract_paths() -> list[str]:
     """Find Tesseract from an explicit setting, PATH, or common install locations."""
@@ -137,6 +139,7 @@ def _scan_label_words(original: Image.Image) -> list[dict]:
     scale = min(2.0, 2600 / max(gray.size))
     size = tuple(max(1, round(n * scale)) for n in gray.size)
     prepared = ImageOps.autocontrast(gray.resize(size, Image.Resampling.LANCZOS))
+    del gray
     import pytesseract
 
     data = pytesseract.image_to_data(
@@ -183,10 +186,8 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     output.mkdir(parents=True, exist_ok=True)
 
     try:
-        with Image.open(source) as opened:
-            # Respect camera orientation metadata while keeping the source file untouched.
-            original = ImageOps.exif_transpose(opened).convert("RGB")
-            words = _scan_label_words(original)
+        original = load_oriented_rgb(source)
+        words = _scan_label_words(original)
     except pytesseract.TesseractNotFoundError as exc:
         raise RuntimeError(
             "Tesseract was found earlier but could not be started. Check antivirus "
@@ -197,8 +198,8 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
     except (OSError, ValueError) as exc:
         raise ValueError(f"Could not open or decode the selected image: {exc}") from exc
 
-    annotated = original.copy()
-    draw = ImageDraw.Draw(annotated)
+    # Recognition is finished. Only the in-memory pixels receive marks.
+    draw = ImageDraw.Draw(original)
     for word in words:
         box = word["box"]
         draw.rectangle(
@@ -247,7 +248,7 @@ def run_tesseract_ocr(image_path: str | Path, output_dir: str | Path) -> dict:
         preview = staging / "preview.png"
         result = staging / "scan.json"
         backup = staging / "previous.png"
-        annotated.save(preview, format="PNG")
+        original.save(preview, format="PNG")
         result.write_text(json.dumps(payload, indent=2, ensure_ascii=False), encoding="utf-8")
         if annotated_path.exists():
             shutil.copyfile(annotated_path, backup)
