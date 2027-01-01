@@ -82,14 +82,16 @@ def detect_cable_defects(
         )
 
     import torch
+    from desktop.services.image_store import load_oriented_rgb
     from desktop.services.ai_device import run_with_device_fallback, select_execution_device
 
     execution = select_execution_device(
         "auto", torch_module=torch, minimum_free_memory_mb=768
     )
+    source = load_oriented_rgb(image)
     predictions, _ = run_with_device_fallback(
         lambda device: model.predict(
-            source=str(image),
+            source=source,
             conf=confidence_threshold,
             imgsz=image_size,
             verbose=False,

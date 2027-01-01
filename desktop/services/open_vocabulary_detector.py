@@ -209,11 +209,10 @@ def save_proposal_overlay(
     filename_suffix: str = "groundingdino_review",
 ) -> Path:
     """Save a review overlay separately; never modify the original photograph."""
-    from PIL import Image, ImageOps
+    from desktop.services.image_store import load_oriented_rgb
     from desktop.services.marked_image import Markup, save_png
 
-    with Image.open(image_path) as original:
-        source = ImageOps.exif_transpose(original).convert("RGB")
+    source = load_oriented_rgb(image_path)
     marks = Markup(source)
     for index, item in enumerate(proposals, 1):
         marks.proposal(index, item)

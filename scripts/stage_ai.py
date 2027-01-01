@@ -46,7 +46,7 @@ def stage(target):
     services = target / "desktop" / "services"
     services.mkdir(parents=True, exist_ok=True)
     for module in ("component_detector.py", "ai_device.py", "component_catalog.py",
-                   "cable_defect_detector.py", "open_vocabulary_detector.py"):
+                   "cable_defect_detector.py", "open_vocabulary_detector.py", "image_store.py"):
         shutil.copyfile(Path(__file__).resolve().parents[1] / "desktop/services" / module,
                         services / module)
     # Verify the embedded Python can resolve both the adapter and Ultralytics.
@@ -54,6 +54,7 @@ def stage(target):
         str(python), "-c",
         "from desktop.services.component_detector import detect_components; "
         "from desktop.services.cable_defect_detector import detect_cable_defects; "
+        "from desktop.services.image_store import load_oriented_rgb; "
         "from ultralytics import YOLO",
     ], check=True)
     for name, repo in MODELS.items():

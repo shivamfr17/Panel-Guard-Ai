@@ -51,3 +51,26 @@ def test_inspection_root_uses_user_data_location(tmp_path, monkeypatch):
 
     assert root == expected_base / "Panel Guard AI" / "inspections"
     assert root.is_dir()
+
+
+@pytest.mark.parametrize("orientation", range(1, 9))
+@pytest.mark.parametrize("mode", ["RGB", "RGBA", "L"])
+def test_decoded_photo_matches_review_coordinates(tmp_path, orientation, mode):
+    from PIL import ImageOps
+
+    path = tmp_path / "photo.png"
+    image = Image.new("RGB", (48, 24), "white")
+    image.paste("red", (0, 0, 12, 6))
+    exif = Image.Exif()
+    exif[274] = orientation
+    image.convert(mode).save(path, exif=exif)
+    before = path.read_bytes()
+    with Image.open(path) as opened:
+        expected = ImageOps.exif_transpose(opened).convert("RGB")
+    decoded = image_store.load_oriented_rgb(path)
+    assert decoded.mode == "RGB"
+    assert decoded.size == expected.size
+    assert decoded.tobytes() == expected.tobytes()
+    assert decoded.getexif().get(274, 1) == 1
+    decoded.paste("blue", (0, 0, 8, 8))
+    assert path.read_bytes() == before

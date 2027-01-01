@@ -6,12 +6,22 @@ import sys
 from pathlib import Path
 from uuid import uuid4
 
-from PIL import Image, UnidentifiedImageError
+from PIL import Image, ImageOps, UnidentifiedImageError
 
 
 ALLOWED_SUFFIXES = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
 MAX_IMAGE_BYTES = 40 * 1024 * 1024
 MAX_IMAGE_PIXELS = 80_000_000
+
+
+def load_oriented_rgb(path: str | Path) -> Image.Image:
+    """Decode one writable photo in the coordinate system used by review boxes."""
+    with Image.open(path) as photo:
+        # Pillow loads the pixels before transposing. Keep the existing RGB
+        # buffer for upright photos instead of copying it twice.
+        ImageOps.exif_transpose(photo, in_place=True)
+        photo.load()
+        return photo if photo.mode == "RGB" else photo.convert("RGB")
 
 
 def inspection_root() -> Path:

@@ -12,7 +12,9 @@ from html import escape
 from pathlib import Path
 from typing import Any, Callable
 
-from PIL import Image, ImageOps
+from PIL import Image
+
+from desktop.services.image_store import load_oriented_rgb
 
 
 OLLAMA_CHAT_URL = "http://127.0.0.1:11434/api/chat"
@@ -109,8 +111,7 @@ def _prepare_image(image_path: str | Path) -> tuple[str, str]:
         raise ValueError("Photograph must be non-empty and no larger than 40 MB.")
 
     try:
-        with Image.open(path) as source:
-            image = ImageOps.exif_transpose(source).convert("RGB")
+        with load_oriented_rgb(path) as image:
             image.thumbnail((MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), Image.Resampling.LANCZOS)
             buffer = io.BytesIO()
             image.save(buffer, format="JPEG", quality=88, optimize=True)
