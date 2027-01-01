@@ -51,3 +51,7 @@ Remove customer names, serial numbers, addresses, confidential cabinet labels an
 ## Safety note
 
 Do not use a software result as permission to touch, energize, isolate or modify electrical equipment. A qualified person must verify the installation using appropriate procedures and instruments.
+
+## Real phone OCR loopback
+
+With Tesseract and English data installed, set PANEL_GUARD_OCR_TEST_FONT to the absolute path of DejaVuSansMono.ttf. Run python -m pytest tests/test_phone_ocr_integration.py -q. The test sends three orientations of a generated label sheet to a loopback receiver and checks the stored originals, real OCR readings, returned coordinates and preview sizes. It uses a temporary SQLite database. A separate phone on the same Wi-Fi network is still needed to test QR pairing and firewall access.

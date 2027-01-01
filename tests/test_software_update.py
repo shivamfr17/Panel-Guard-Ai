@@ -222,3 +222,22 @@ def test_confirmed_restart_only_closes_on_success(project, monkeypatch, result):
         assert main.isVisible() == (result in (False, (False, 0)))
     finally:
         main.close()
+
+
+def test_worker_modules_require_full_installation(tmp_path, monkeypatch):
+    """Every service copied to the embedded interpreter must stay in sync."""
+    from scripts import stage_ai
+
+    (tmp_path / "python.exe").touch()
+    (tmp_path / "dependencies.json").write_text(json.dumps(stage_ai.DEPENDENCIES))
+    for name, revision in stage_ai.REVISIONS.items():
+        directory = tmp_path / name
+        directory.mkdir()
+        (directory / ".complete").write_text(revision)
+        (directory / "placeholder.safetensors").touch()
+    monkeypatch.setattr(stage_ai.subprocess, "run", lambda *args, **kwargs: None)
+    stage_ai.stage(tmp_path)
+    staged = {file.relative_to(tmp_path).as_posix()
+              for file in (tmp_path / "desktop/services").glob("*.py")}
+    assert "desktop/services/image_store.py" in staged
+    assert not {module for module in staged if sw.patchable(module)}

@@ -30,6 +30,7 @@ FIXED = {
     "desktop/services/ai_worker.py", "desktop/services/ai_device.py",
     "desktop/services/component_catalog.py", "desktop/services/component_detector.py",
     "desktop/services/cable_defect_detector.py", "desktop/services/open_vocabulary_detector.py",
+    "desktop/services/image_store.py",
 }
 MAX_FILE = 2 * 1024 * 1024
 MAX_PACKAGE = 8 * 1024 * 1024
