@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://tdsraftjzatcqhpknuva.supabase.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; base-uri 'none'; form-action 'none'">
+<title>Panel Guard AI · Connect phone</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#eef4fa;color:#122f50;font:16px/1.5 system-ui,sans-serif}
+main{max-width:480px;margin:auto;padding:32px 18px}header{display:flex;align-items:center;gap:10px;font-weight:750;font-size:19px}
+svg{width:36px}article{margin-top:28px;background:white;border:1px solid #dae4ef;border-radius:22px;padding:23px;box-shadow:0 12px 40px #1233550c}
+h1{font-size:26px;letter-spacing:-.7px;margin:6px 0}p,footer{color:#506780;margin:8px 0 18px}footer{font-size:13px;padding:18px 5px}
+b{font-size:12px;color:#066d6d;letter-spacing:1.4px}input,select,button,.pick{display:block;border-radius:12px;padding:14px;width:100%;font:inherit;margin:12px 0;border:1px solid #bbcee0;background:white;color:inherit}
+button,.pick{background:#125cc0;color:white;cursor:pointer;text-align:center;border:0;font-weight:650}button:disabled{opacity:.55}
+.pick{background:#e7f0ff;color:#154e9d}#code,#check{text-align:center;font:700 30px monospace;letter-spacing:6px}#check{display:block;padding:14px;background:#eef5ff}
+img{width:100%;max-height:47vh;object-fit:contain;border-radius:10px}#status{font-weight:600;color:#136463;margin:15px 0 0}#status.error{color:#aa3323}li{overflow-wrap:anywhere}
+[hidden]{display:none!important}a{color:#125cc0}
+</style>
+<main>
+<header><svg viewBox="0 0 40 44" aria-hidden="true"><path fill="#125cc0" d="M20 1 38 8v12q0 14-18 23Q2 34 2 20V8Z"/><path d="M10 21l7 7 13-15" fill="none" stroke="white" stroke-width="4"/></svg>Panel Guard AI</header>
+<article>
+<section id="pair"><b>PHONE TRANSFER</b><h1>Connect to your PC</h1>
+<p>Open an inspection on your computer. Select <strong>Connect phone over internet</strong> and enter the code shown.</p>
+<form id="form"><label for="code">6-digit code</label><input id="code" inputmode="numeric" autocomplete="off" required maxlength="6" pattern="[0-9]{6}" placeholder="000000">
+<button id="connect">Connect</button></form></section>
+<section id="verify" hidden><b>CHECK BOTH SCREENS</b><h1>Confirm on your PC</h1><output id="check"></output><p>Only approve if the characters on the PC match these exactly.</p></section>
+<section id="upload" hidden><b>CONNECTED</b><h1>Scan a photo</h1>
+<label for="mode">Inspection tool</label><select id="mode"></select>
+<label class="pick">Take photo<input type="file" id="camera" accept="image/*" capture="environment" hidden></label>
+<label class="pick">Choose from gallery<input type="file" id="gallery" accept="image/*" hidden></label>
+<img id="preview" alt="Selected photograph" hidden><button disabled id="send">Send and scan</button></section>
+<section id="result" hidden><b>PC RESULTS</b><h1 id="title">Scan complete</h1><img id="marked" alt="Marked scan" hidden><ul id="items"></ul><p>Check the original photo. A scan can miss defects.</p></section>
+<p id="status" role="status"></p>
+<a id="again" href="./" hidden>Use a new code</a>
+</article>
+<footer>One photo per session · 10 minutes<br>Encrypted transfer via Supabase. A resized copy stays on the PC. Use only photos you have permission to share.</footer>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id), bytes=s=>new TextEncoder().encode(s);
+const hex=b=>Array.from(new Uint8Array(b),x=>x.toString(16).padStart(2,'0')).join('');
+const decode=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+function encode(arr){
+ let s='';
+ for(let i=0;i<arr.length;i+=16384)s+=String.fromCharCode(...arr.subarray(i,i+16384));
+ return btoa(s);
+}
+const token=hex(crypto.getRandomValues(new Uint8Array(32)));
+let key,photo,previewURL;
+function show(name){
+ for(const section of document.querySelectorAll('section'))section.hidden=section.id!==name;
+ el('again').hidden=name==='pair';
+}
+function status(text,error=false){
+ el('status').textContent=text;
+ el('status').className=error?'error':'';
+}
+async function api(action,fields={}){
+ const r=await fetch('https://tdsraftjzatcqhpknuva.supabase.co/rest/v1/rpc/phone_link',{
+  method:'POST',headers:{apikey:'sb_publishable_rv2YGGH3N1mUHnQQF7kp1Q_NoOSj6mq','Content-Type':'application/json'},
+  body:JSON.stringify({p:{action,token,...fields}}),signal:AbortSignal.timeout(20000)
+ });
+ if(!r.ok)throw Error('Relay unavailable. Try a fresh code.');
+ const data=await r.json();
+ if(data.error)throw Error(data.error);
+ return data;
+}
+async function waitFor(wanted){
+ const end=Date.now()+600000;
+ while(Date.now()<end){
+  await new Promise(resolve=>setTimeout(resolve,2500));
+  const reply=await api('status');
+  if(reply.state===wanted)return reply;
+  if(reply.state==='scanning')status('Received. Scanning on your PC…');
+ }
+ throw Error('Session expired. Start again.');
+}
+el('form').onsubmit=async e=>{
+ e.preventDefault();
+ el('connect').disabled=true;
+ status('Connecting…');
+ try{
+  const code=el('code').value;
+  const {pub,modes}=await api('lookup',{code});
+  const rsa=await crypto.subtle.importKey('spki',decode(pub),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+  const secret=crypto.getRandomValues(new Uint8Array(32));
+  const wrapped=encode(new Uint8Array(await crypto.subtle.encrypt({name:'RSA-OAEP'},rsa,secret)));
+  key=await crypto.subtle.importKey('raw',secret,'AES-GCM',false,['encrypt','decrypt']);
+  el('check').textContent=hex(await crypto.subtle.digest('SHA-256',secret)).slice(0,8).toUpperCase();
+  await api('join',{code,pub,wrapped});
+  show('verify');status('Waiting for approval…');
+  await waitFor('approved');
+  for(const [value,label] of Object.entries(modes))el('mode').add(new Option(label,value));
+  show('upload');status('');
+ }catch(err){status(err.message,true);el('connect').disabled=false;el('again').hidden=false}
+};
+async function choose(e){
+ const f=e.target.files[0];if(!f)return;
+ el('send').disabled=true;status('Preparing photo…');
+ try{
+  if(f.size>41943040)throw Error('Choose a photo under 40 MB.');
+  const img=await createImageBitmap(f);
+  const canvas=document.createElement('canvas');
+  const scale=Math.min(1,2048/Math.max(img.width,img.height));
+  canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+  canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);img.close();
+  let blob;
+  for(const q of [.9,.76,.6,.45]){
+   blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',q));
+   if(blob&&blob.size<=2000000)break;
+  }
+  if(!blob||blob.size>2000000)throw Error('Choose a smaller photo.');
+  photo=await blob.arrayBuffer();
+  if(previewURL)URL.revokeObjectURL(previewURL);
+  el('preview').src=previewURL=URL.createObjectURL(blob);
+  el('preview').hidden=false;el('send').disabled=false;status('');
+ }catch(err){status('Could not prepare this image. Try a smaller JPEG.',true)}
+}
+el('camera').onchange=el('gallery').onchange=choose;
+el('send').onclick=async()=>{
+ show('busy');status('Sending encrypted photo…');
+ try{
+  const mode=el('mode').value,iv=crypto.getRandomValues(new Uint8Array(12));
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:bytes('photo:'+mode)},key,photo);
+  const packet=new Uint8Array(12+encrypted.byteLength);
+  packet.set(iv);packet.set(new Uint8Array(encrypted),12);
+  await api('send',{mode,data:encode(packet)});
+  status('Sent. Keep this page open…');
+  const res=decode((await waitFor('ready')).data);
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:res.slice(0,12),additionalData:bytes('result')},key,res.slice(12));
+  const data=JSON.parse(new TextDecoder().decode(plain));
+  api('ack').catch(()=>{});
+  if(data.state==='failed')throw Error(data.message||'Check the PC scan.');
+  show('result');status('');
+  el('title').textContent=data.detector||'Label readings';
+  if(data.preview){el('marked').src='data:image/jpeg;base64,'+data.preview;el('marked').hidden=false}
+  for(const row of data.readings||[]){
+   const li=document.createElement('li');
+   li.textContent=row.text+(row.confidence==null?'':' · '+Math.round(row.confidence)+'%');
+   el('items').append(li);
+  }
+  if(!data.readings?.length)status('No candidates returned. Review the photo manually.');
+ }catch(err){status(err.message,true)}
+};
+</script>
+</html>
